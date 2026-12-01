@@ -166,13 +166,13 @@ function toggleFullscreen() {
 document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement) fsLeftAt = performance.now(); fit(); });
 // Items every menu shares, after its own.
 const sharedItems = () => ['CONTROLLER SETTINGS'].concat(fsAvail() ? [fsLabel()] : []);
-const titleItems = () => MENU.concat(sharedItems());
+const titleItems = () => MENU.concat(['SETTINGS'], sharedItems());
 
 // ---------- mouse ----------
 // Canvas menus register clickable boxes while they draw; a dialog drawn on top clears the ones
 // under it (modal), so only what is visible on top answers the mouse.
 const hits = [];
-const hit = (x, y, w, h, act, hover) => hits.push({ x, y, w, h, act, hover });
+const hit = (x, y, w, h, act, hover, label) => hits.push({ x, y, w, h, act, hover, label });
 const modal = () => { hits.length = 0; };
 function hitAt(e) {
   const r = cv.getBoundingClientRect(), x = (e.clientX - r.left) * S.W / r.width, y = (e.clientY - r.top) * S.H / r.height;
@@ -188,6 +188,57 @@ cv.addEventListener('mousemove', e => {
 });
 
 // ---------- slots ----------
+// Native controls mirror the visible canvas targets. The canvas owns directional navigation,
+// while these controls provide named actions for assistive technology and larger portrait targets.
+const actionPanel = document.getElementById('pier-actions');
+let actionKey = '',
+  actionHits = [];
+function syncActions() {
+  actionHits = app.frozen || app.screen === 'join' ? [] : hits.filter((h) => h.label);
+  if (!actionPanel) return;
+  const key = actionHits.map((h) => h.label + ':' + [h.x, h.y, h.w, h.h].join(',')).join('|');
+  if (key === actionKey) return;
+  const focus = document.activeElement;
+  const previous = focus?.getAttribute('aria-label');
+  const sameAction = (label) => label?.replace(/: (?:ON|OFF|\d+%)$/, '');
+
+  actionKey = key;
+  actionPanel.replaceChildren();
+  actionPanel.hidden = !actionHits.length;
+  actionHits.forEach((h, i) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.textContent = h.label;
+    b.setAttribute('aria-label', h.label);
+    b.style.setProperty('--x', (h.x / S.W) * 100 + '%');
+    b.style.setProperty('--y', (h.y / S.H) * 100 + '%');
+    b.style.setProperty('--w', (h.w / S.W) * 100 + '%');
+    b.style.setProperty('--h', (h.h / S.H) * 100 + '%');
+    b.addEventListener('click', (e) => {
+      if (!app.frozen && actionHits[i]) {
+        A.ensure();
+        actionHits[i].act();
+      }
+      if (e.detail) b.blur();
+    });
+    b.addEventListener('focus', () => actionHits[i]?.hover?.());
+    b.addEventListener('pointerenter', (e) => {
+      if (e.pointerType === 'mouse') actionHits[i]?.hover?.();
+    });
+    b.addEventListener('keydown', (e) => {
+      if (e.code === 'Enter' || e.code === 'Space') {
+        e.preventDefault();
+        e.stopPropagation();
+        I.swallow(e.code);
+        if (!e.repeat) b.click();
+      } else if (e.code === 'Tab') e.stopPropagation();
+      else if (e.code.startsWith('Arrow')) b.blur();
+    });
+    actionPanel.append(b);
+    if (previous && sameAction(previous) === sameAction(h.label)) b.focus({ preventScroll: true });
+  });
+}
+
 const cpuSeat = s => s.ctrl === 'cpu' || s.ctrl === 'none';
 function slotOf(owner, dev) { return app.slots.findIndex(s => !cpuSeat(s) && s.owner === owner && s.dev === dev); }
 function claimSlot(ctrl, owner, dev) {
@@ -202,6 +253,25 @@ function claimSlot(ctrl, owner, dev) {
   toast(`P${i + 1} joined (${ctrl === 'remote' ? (app.guestNames[owner] || 'online') : I.DEVICE_NAMES[dev]})`);
   return i;
 }
+function nextCrewDevice() {
+  if (!app.slots.some(cpuSeat)) return null;
+  const owner = app.role === 'guest' ? app.myId : app.role === 'banked' ? app.authority?.accountId() : 0;
+  return I.devices().find((d) => slotOf(owner, d) < 0) || null;
+}
+function claimCrewDevice(dev) {
+  if (dev !== nextCrewDevice()) return;
+  if (app.role === 'banked') app.authority?.claim(dev);
+  else if (app.role === 'guest') app.net?.send({ t: 'want', dev });
+  else claimSlot('local', 0, dev);
+}
+function releaseCrewSeat(i) {
+  const seat = app.slots[i];
+  if (!seat || cpuSeat(seat) || !canEditSeat(seat)) return;
+  if (app.role === 'banked') app.authority?.release(seat.dev);
+  else if (app.role === 'guest') app.net?.send({ t: 'leave', dev: seat.dev });
+  else releaseSlot(i);
+}
+
 function releaseSlot(i) {
   Object.assign(app.slots[i], { ctrl: 'cpu', owner: 0, dev: '', label: '' });
   if (app.sim) S.seatOut(app.sim, i);
@@ -514,6 +584,8 @@ function localDevicesInput() {
   if (menu && (app.screen !== menu.screen || (menu.dev !== 'keys' && devs.indexOf(menu.dev) < 0))) closePauseMenu();
   if (app.controls && app.screen !== app.controls.screen) app.controls = null;
   if (app.controls) { controlsInput(devs); return; }
+  if (app.radio && (app.screen!==app.radio.screen || (app.radio.dev!=='keys' && !devs.includes(app.radio.dev)))) app.radio=null;
+  if (app.radio) { radioInput(devs); return; }
   if (app.roster) { rosterInput(devs); return; }
   const keysMenu = !!(app.pauseMenu && app.pauseMenu.dev === 'keys');
   if (keysMenu) {
@@ -531,8 +603,8 @@ function localDevicesInput() {
     if (I.isPad(d) && p.view && MENU_SCREENS.indexOf(app.screen) >= 0) { openPauseMenu(d); return; }
     if (app.screen === 'title') {
       const n = titleItems().length;
-      if (p.u) { app.menu = (app.menu + n - 1) % n; A.play('menu'); }
-      if (p.d) { app.menu = (app.menu + 1) % n; A.play('menu'); }
+      if (p.u || p.l) { app.menu = (app.menu + n - 1) % n; A.play('menu'); }
+      if (p.d || p.r) { app.menu = (app.menu + 1) % n; A.play('menu'); }
       if (p.ok || p.start) { A.ensure(); chooseMenu(app.menu, d); return; }
     } else if (app.screen === 'lobby') {
       if (p.s && !p.back) {
@@ -581,12 +653,8 @@ function localDevicesInput() {
       if (p.u) app.stageSel = (sel + M.bosses.length - 4) % M.bosses.length; if (p.d) app.stageSel = (sel + 4) % M.bosses.length;
       if (app.stageSel !== sel) { A.play('menu'); app.lobbyDirty = true; }
       // Power toggles free play: every stage open, for groups that just want to pick one.
-      if (p.p) { app.settings.freePlay = !app.settings.freePlay; P.saveSettings(app.settings); A.play('menu'); }
-      if (p.ok || p.start) {
-        if (!P.isOpen(app.progress.get(), app.stageSel, app.settings.freePlay)) { A.play('hurt'); return; } // the screen says why
-        if (storyQuery().story && !app.briefSeen) { openBriefing(() => startGame()); return; }
-        startGame(); return;
-      }
+      if (p.p) toggleFreePlay();
+      if (p.ok || p.start) { startChartStage(); return; }
       if (p.back) { app.screen = 'lobby'; app.lobbyDirty = true; return; }
     } else if (app.screen === 'game') {
       if (app.role === 'banked' && app.authority) {
@@ -641,7 +709,7 @@ const MENU_SCREENS = ['lobby', 'stages', 'game'];
 const menuDevs = dev => (dev === 'keys' ? KEY_DEVS : [dev]);
 function pauseMenuItems() {
   const game = app.screen === 'game';
-  const items = [game ? 'RESUME' : 'BACK', A.isMuted && A.isMuted() ? 'SOUND: OFF' : 'SOUND: ON'];
+  const items = [game ? 'RESUME' : 'BACK', 'SETTINGS'];
   if (game && F && F.ready() && app.hub.kind === 'account') items.push('SEND FEEDBACK'); // signed-in hub players only
   return items.concat(sharedItems(), ['MAIN MENU', 'RETURN TO BAR']);
 }
@@ -660,7 +728,7 @@ function openPauseMenu(dev) {
 function closePauseMenu() {
   const m = app.pauseMenu;
   if (!m) return;
-  app.pauseMenu = null; app.controls = null; app.confirmMain = false;
+  app.pauseMenu = null; app.controls = null; app.radio = null; app.confirmMain = false;
   if (m.screen === 'game') {
     if (app.role === 'local') app.paused = false;
     else if (m.held && app.role === 'banked' && app.authority && app.authority.view().held) app.authority.toggleHold();
@@ -680,7 +748,7 @@ function pauseMenuInput(p, keyboard) {
 function pauseMenuChoose(item) {
   const m = app.pauseMenu;
   if (item === 'RESUME' || item === 'BACK') closePauseMenu();
-  else if (item.startsWith('SOUND')) { A.toggle(); A.play('menu'); }
+  else if (item === 'SETTINGS') openRadio(m.dev);
   else if (item === 'SEND FEEDBACK') {
     // Close the menu so the screenshot shows the game, and put it back when the window closes.
     const dev = m.dev;
@@ -718,6 +786,67 @@ function openControls(dev, from) {
   A.play('menu');
 }
 function closeControls() { app.controls = null; A.play('menu'); }
+function openRadio(dev) {
+  app.radio = { dev, screen: app.screen, sel: 0, pad: I.isPad(dev) ? Number(dev.slice(2)) : 0 };
+  A.play('menu');
+}
+function radioItems() {
+  const i = app.radio.pad;
+  return [
+    'SOUND: ' + (A.isMuted() ? 'OFF' : 'ON'),
+    'GAMEPAD ' + (i + 1) + ' DEAD ZONE: ' + Math.round(CC.get().dz[i] * 100) + '%'
+  ].concat(fsAvail() ? [fsLabel()] : [], ['CONTROLLER SETTINGS', 'BACK']);
+}
+function adjustRadioZone(dir, wrap) {
+  const i = app.radio.pad,
+    cfg = CC.get();
+  const value = Math.round((cfg.dz[i] + dir * CC.DZ.step) * 100) / 100;
+  cfg.dz[i] = value > CC.DZ.max && wrap ? CC.DZ.min : Math.max(CC.DZ.min, Math.min(CC.DZ.max, value));
+  CC.apply(cfg);
+  CC.save(cfg);
+  A.play('menu');
+}
+function chooseRadio(i) {
+  const r = app.radio,
+    item = radioItems()[i];
+  r.sel = i;
+  if (item.startsWith('SOUND')) {
+    A.toggle();
+    A.play('menu');
+  } else if (item.includes('DEAD ZONE')) adjustRadioZone(1, true);
+  else if (item.startsWith('FULL SCREEN')) toggleFullscreen();
+  else if (item === 'CONTROLLER SETTINGS') openControls(r.dev);
+  else {
+    app.radio = null;
+    A.play('menu');
+  }
+}
+function radioInput(devs) {
+  const r = app.radio;
+  for (const dev of devs) {
+    if (r.dev === 'keys' ? I.isPad(dev) : r.dev !== dev) continue;
+    const p = I.pressed(dev),
+      n = radioItems().length;
+    if (p.back || p.view || (p.start && I.isPad(dev))) {
+      app.radio = null;
+      return;
+    }
+    if (p.u || p.d) {
+      r.sel = (r.sel + n + (p.d ? 1 : -1)) % n;
+      A.play('menu');
+      return;
+    }
+    if ((p.l || p.r) && r.sel === 1) {
+      adjustRadioZone(p.r ? 1 : -1, false);
+      return;
+    }
+    if (p.ok || p.start) {
+      chooseRadio(r.sel);
+      return;
+    }
+  }
+}
+
 function setControls(cfg, msg) {
   CC.apply(cfg);
   app.controls.msg = CC.save(CC.get()) ? msg || 'SAVED' : 'APPLIED (THIS BROWSER CANNOT SAVE IT)';
@@ -865,6 +994,7 @@ function loadErrorPadInput() {
 
 function chooseMenu(k, dev) {
   const item = titleItems()[k];
+  if (item === 'SETTINGS') { openRadio(I.isPad(dev) ? dev : 'keys'); return; }
   if (item === 'RETURN TO BAR') { requestHubReturn(false); return; }
   if (item === 'CONTROLLER SETTINGS') { openControls('any', dev); return; }
   if (item && item.startsWith('FULL SCREEN')) { toggleFullscreen(); return; }
@@ -883,6 +1013,10 @@ function showJoin(kind) {
   const title = document.getElementById('joinTitle');
   const note = document.getElementById('joinNote');
   code.maxLength = app.joinKind === 'hub' ? 12 : 4;
+  code.minLength = code.maxLength;
+  code.pattern = '[A-HJ-NP-Za-hj-np-z2-9]{' + code.maxLength + '}';
+  code.title = 'Enter the '+code.maxLength+' letters or digits from the room code.';
+  code.setCustomValidity('');
   code.value = app.joinKind === 'hub' ? '' : (new URLSearchParams(location.search).get('room') || '');
   if (title) title.textContent = app.joinKind === 'hub' ? 'JOIN HUB ROOM' : 'JOIN ONLINE';
   if (note) note.textContent = app.joinKind === 'hub' ? '12-character code. It finds the match. It does not sign you in.' : 'Practice relay. No Tickets.';
@@ -891,10 +1025,14 @@ function showJoin(kind) {
   if (padHint) padHint.hidden = !I.devices().some(I.isPad);
   code.focus();
 }
+document.getElementById('code').addEventListener('input', e=>e.target.setCustomValidity(''));
 document.getElementById('joinForm').addEventListener('submit', e => {
   e.preventDefault();
   const code = document.getElementById('code').value.trim().toUpperCase(), name = document.getElementById('name').value.trim() || 'Guest';
-  if (!code) return;
+  const len=app.joinKind==='hub'?12:4, field=document.getElementById('code');
+  if (code.length!==len || Array.from(code).some(ch=>!CODE_ALPHABET.includes(ch))) {
+    field.setCustomValidity('Enter the '+len+'-character room code.'); field.reportValidity(); field.focus(); return;
+  }
   hideJoin(); A.ensure();
   if (app.joinKind === 'hub' && app.authority) {
     const ctl = app.authority;
@@ -935,7 +1073,7 @@ let lastNine = -Infinity;
 function fsKey(e) {
   if (e.repeat || app.frozen || app.hub.confirming || app.confirmMain || app.controls) return false;
   const m = app.pauseMenu;
-  const item = m ? (m.dev === 'keys' ? pauseMenuItems()[m.sel] : '') : app.screen === 'title' ? titleItems()[app.menu] : '';
+  const item = app.radio ? radioItems()[app.radio.sel] : m ? (m.dev === 'keys' ? pauseMenuItems()[m.sel] : '') : app.screen === 'title' ? titleItems()[app.menu] : '';
   if (!item || !item.startsWith('FULL SCREEN')) return false;
   const L = I.LAYOUTS;
   if ([].concat(L.k1.a, L.k1.start, L.k2.a, L.k2.start).indexOf(e.code) < 0) return false;
@@ -949,6 +1087,8 @@ function onKeyDown(e) {
   // In browser full screen Esc belongs to the browser: it leaves full screen and does nothing else.
   if (e.code === 'Escape' && (document.fullscreenElement || performance.now() - fsLeftAt < 500)) return;
   if (app.controls) { if (e.code === 'Escape' && !e.repeat) closeControls(); if (e.code === 'Tab') e.preventDefault(); return; }
+  if (app.radio && (e.code==='Escape' || e.code==='KeyP')) { if(!e.repeat) app.radio=null; return; }
+  if (app.screen==='title' && e.code==='Tab' && !app.controls) return;
   if (app.confirmMain) { if (e.code === 'Escape') app.confirmMain = false; return; }
   if (e.code === 'Tab') {
     if (e.preventDefault) e.preventDefault();
@@ -993,35 +1133,36 @@ addEventListener('keydown', onKeyDown);
 const T = R.text;
 const padUI = () => I.lastKind() === 'pad'; // the last device used picks the prompts
 function drawTitle() {
-  R.drawBackground(g, Math.floor(app.t / 600) % M.bosses.length, app.t * 0.6);
-  g.fillStyle = 'rgba(0,0,0,.35)'; g.fillRect(0, 0, S.W, S.H);
-  T(g, 'SPROTO', S.W / 2, 56, 34, '#ffd23d', 'center');
-  T(g, 'COOP BATTLE', S.W / 2, 96, 22, '#ff5a5a', 'center');
-  T(g, S.SLOTS + ' SPROTOS VS ' + M.bosses.length + ' MACHINE BOSSES', S.W / 2, 124, 8, '#fff', 'center');
-  if (storyQuery().story && window.Story) {
-    g.fillStyle = 'rgba(0,0,0,.55)'; g.fillRect(90, 132, 460, 16);
-    T(g, window.Story.titleLine(), S.W / 2, 140, 8, '#7aff8a', 'center');
-  }
-  for (let i = 0; i < S.SLOTS; i++) {
-    const o = { f: i % M.fighters.length, st: 'idle', t: app.t + i * 13, z: 0, fc: 1 };
-    R.drawFighter(g, o, S.W / 2 - (S.SLOTS - 1) * 40 + i * 80, 214, 0, S.WEAPONS[i].id, S.WEAPONS[i]);
-  }
-  const items = titleItems();
-  if (app.menu >= items.length) app.menu = 0;
-  g.fillStyle = 'rgba(10,8,22,.94)';
-  g.fillRect(S.W / 2 - 128, 220, 256, items.length * 12 + 8);
-  items.forEach((s, i) => {
-    const y = 230 + i * 12;
-    if (app.menu === i) {
-      g.fillStyle = '#403425'; g.fillRect(S.W / 2 - 119, y - 5, 238, 11);
-    }
-    T(g, (app.menu === i ? '> ' : '  ') + s, S.W / 2 - 110, y, 8, app.menu === i ? '#ffd23d' : '#fff');
-    hit(S.W / 2 - 114, y - 6, 240, 12, () => { app.menu = i; chooseMenu(i, 'k1'); }, () => { app.menu = i; });
-  });
-  g.fillStyle = '#0a0816'; g.fillRect(0, 339, S.W, 21);
-  T(g, padUI() ? 'A SELECTS   ·   X ATTACK   A JUMP   B SPECIAL   Y POWER' : 'ENTER SELECTS   ·   F ATTACK   G JUMP   H SPECIAL   R POWER', S.W / 2, 349, 7, '#e8e6f8', 'center');
+  PierMenus.title(
+    g,
+    { hit, storyLine: storyQuery().story && window.Story.titleLine() },
+    app,
+    titleItems(),
+    chooseMenu
+  );
 }
-const lobbyUI = { T, hit, modal, padUI, cpuSeat, canEditSeat, tierForSlot, openRoster, closeRoster, confirmLobby, pickLobby, selectFighter, bankedPayLine, practiceTag: 'PRACTICE — NO TICKETS' };
+const lobbyUI = {
+  T,
+  hit,
+  modal,
+  padUI,
+  cpuSeat,
+  canEditSeat,
+  tierForSlot,
+  leave: leaveLobby,
+  practice: abandonBanked,
+  nextDevice: nextCrewDevice,
+  claim: claimCrewDevice,
+  release: releaseCrewSeat,
+  openRoster,
+  closeRoster,
+  confirmLobby,
+  pickLobby,
+  selectFighter,
+  bankedPayLine,
+  practiceTag: 'PRACTICE — NO TICKETS'
+};
+
 function drawLobby() {
   if (window.PartyPicker) PartyPicker.draw(g, app, lobbyUI);
   else {
@@ -1032,37 +1173,42 @@ function drawLobby() {
     }
   }
 }
-function drawStages() {
-  const prog = app.progress.get();
-  R.drawBackground(g, app.stageSel, app.t * 0.4);
-  g.fillStyle = 'rgba(0,0,0,.6)'; g.fillRect(0, 0, S.W, S.H);
-  T(g, 'CHOOSE A STAGE', 12, 22, 12, '#ffd23d');
-  T(g, M.bosses[app.stageSel].stage, S.W / 2 + 40, 22, 8, '#fff', 'center', 250);
-  T(g, 'STAGE ' + (app.stageSel + 1) + ' OF ' + M.bosses.length, S.W - 12, 22, 8, '#c8c6e0', 'right');
-  const cw = 148, ch = M.bosses.length > 12 ? 60 : 82, picture = ch - 20;
-  for (let i = 0; i < M.bosses.length; i++) {
-    const c = i % 4, r = Math.floor(i / 4), x = 8 + c * (cw + 8), y = 34 + r * (ch + 8), on = i === app.stageSel;
-    const back = R.img('assets/stages/' + String(M.bosses[i].scenery || i + 1).padStart(2, '0') + '-back.jpg');
-    g.fillStyle = '#000'; g.fillRect(x, y, cw, ch);
-    if (R.ready(back)) { const sh = back.height, sw = Math.min(back.width, sh * (cw / picture)); g.drawImage(back, 0, 0, sw, sh, x, y, cw, picture); }
-    const open = P.isOpen(prog, i, app.settings.freePlay);
-    g.fillStyle = !open ? 'rgba(0,0,0,.8)' : on ? 'rgba(0,0,0,.25)' : 'rgba(0,0,0,.55)'; g.fillRect(x, y, cw, ch);
-    if (!open) T(g, 'LOCKED', x + cw / 2, y + 32, 8, '#8a88a8', 'center');
-    g.fillStyle = 'rgba(8,6,16,.9)'; g.fillRect(x, y + picture, cw, 20);
-    T(g, String(i + 1), x + 6, y + 10, 8, on ? '#ffd23d' : '#fff');
-    T(g, M.bosses[i].stage, x + 6, y + picture + 10, 7, on ? '#ffd23d' : '#fff', 'left', cw - 12);
-    g.strokeStyle = on ? (Math.floor(app.t / 10) % 2 ? '#ffd23d' : '#fff') : 'rgba(255,255,255,.18)'; g.lineWidth = on ? 3 : 1;
-    g.strokeRect(x + 0.5, y + 0.5, cw - 1, ch - 1);
-  }
-  const b = M.bosses[app.stageSel];
-  const stageWarn = window.Story && storyQuery().story ? window.Story.stageWarn(app.stageSel, false) : '';
-  if (stageWarn) T(g, stageWarn, S.W / 2, 304, 6, '#ffd23d', 'center', S.W - 16);
-  if (P.isOpen(prog, app.stageSel, app.settings.freePlay)) T(g, 'BOSS: ' + b.machines.map(name => name.toUpperCase()).join('  >  ') + (b.phases.length === 1 ? '  (PHASE 1)' : ''), S.W / 2, 316, 8, '#ff8a8a', 'center');
-  else T(g, 'LOCKED: CLEAR STAGE ' + app.stageSel + ' FIRST, OR TURN ON FREE PLAY', S.W / 2, 316, 7, '#ff8a8a', 'center');
-  const fp = app.settings.freePlay;
-  T(g, (fp ? 'ALL STAGES OPEN' : prog.unlocked + ' OF ' + M.bosses.length + ' OPEN') + '   ·   ' + (padUI() ? 'Y' : 'POWER') + ' TO TOGGLE FREE PLAY', S.W / 2, 330, 7, fp ? '#7aff8a' : '#ffd23d', 'center');
-  T(g, padUI() ? 'D-PAD CHOOSES   ·   A FIGHTS   ·   B GOES BACK' : 'ARROWS CHOOSE   ·   ATTACK FIGHTS   ·   ESC GOES BACK', S.W / 2, 345, 7, '#eeeaff', 'center');
+function setChartStage(i) {
+  app.stageSel = i;
+  app.lobbyDirty = true;
+  A.play('menu');
 }
+function toggleFreePlay() {
+  app.settings.freePlay = !app.settings.freePlay;
+  P.saveSettings(app.settings);
+  A.play('menu');
+}
+function startChartStage() {
+  if (!P.isOpen(app.progress.get(), app.stageSel, app.settings.freePlay)) {
+    A.play('hurt');
+    return;
+  }
+  if (storyQuery().story && !app.briefSeen) {
+    openBriefing(() => startGame());
+    return;
+  }
+  startGame();
+}
+function drawStages() {
+  PierMenus.stages(g, app, {
+    hit,
+    select: setChartStage,
+    isOpen: (i) => P.isOpen(app.progress.get(), i, app.settings.freePlay),
+    start: startChartStage,
+    toggle: toggleFreePlay,
+    back: () => {
+      app.screen = 'lobby';
+      app.lobbyDirty = true;
+    },
+    storyWarn: window.Story && storyQuery().story ? window.Story.stageWarn(app.stageSel, false) : ''
+  });
+}
+
 function lerpSnap(a, b, k) {
   return R.interpolateSnapshot(a, b, k);
 }
@@ -1185,34 +1331,57 @@ function drawBrief() {
   hit(200, 270, 240, 36, () => { window.Story.advanceBrief(app.brief, 'next'); if (app.brief && app.brief.done) closeBrief(false); });
 }
 function drawPauseMenu() {
-  const m = app.pauseMenu, items = pauseMenuItems(), game = m.screen === 'game';
+  const m = app.pauseMenu,
+    items = pauseMenuItems();
   if (m.sel >= items.length) m.sel = 0;
   modal();
-  g.fillStyle = 'rgba(0,0,0,.6)'; g.fillRect(0, 0, S.W, S.H);
-  const w = 280, h = 64 + items.length * 18, x = (S.W - w) / 2, y = (S.H - h) / 2;
-  g.fillStyle = 'rgba(10,8,22,.95)'; g.fillRect(x, y, w, h);
-  g.fillStyle = '#ffd23d'; g.fillRect(x, y, w, 3);
-  T(g, game && app.role === 'local' ? 'PAUSED' : 'MENU', S.W / 2, y + 18, 12, '#ffd23d', 'center');
-  const held = app.role === 'banked' ? 'YOUR INPUTS ARE HELD' : (m.dev === 'keys' ? 'KEYBOARD' : I.DEVICE_NAMES[m.dev] || m.dev).toUpperCase() + ' IS HELD';
-  if (game && app.role !== 'local') T(g, held, S.W / 2, y + 34, 7, '#e8e6f8', 'center');
-  items.forEach((s, i) => {
-    const iy = y + 50 + i * 18;
-    if (m.sel === i) { g.fillStyle = '#403425'; g.fillRect(x + 18, iy - 8, w - 36, 16); }
-    T(g, (m.sel === i ? '> ' : '  ') + s, x + 28, iy, 9, m.sel === i ? '#ffd23d' : '#fff');
-    hit(x, iy - 9, w, 18, () => { m.sel = i; pauseMenuChoose(s); }, () => { m.sel = i; });
-  });
-  T(g, m.dev === 'keys' ? 'ENTER SELECT   ESC ' + (game ? 'RESUME' : 'BACK') : 'A SELECT   B ' + (game ? 'RESUME' : 'BACK'), S.W / 2, y + h - 10, 7, '#c8c6e0', 'center');
+  PierMenus.radio(
+    g,
+    app,
+    { hit },
+    m.screen === 'game' && app.role === 'local' ? 'PAUSED' : 'CREW RADIO',
+    items,
+    m.sel,
+    (i) => {
+      m.sel = i;
+      pauseMenuChoose(items[i]);
+    },
+    (i) => {
+      m.sel = i;
+    },
+    closePauseMenu
+  );
 }
+function drawRadioSettings() {
+  const r = app.radio;
+  modal();
+  PierMenus.radio(
+    g,
+    app,
+    { hit },
+    'SETTINGS',
+    radioItems(),
+    r.sel,
+    chooseRadio,
+    (i) => {
+      r.sel = i;
+    },
+    () => {
+      app.radio = null;
+    }
+  );
+}
+
 // A small MENU box for the mouse (and a reminder of the keys) on the lobby, stage select and runs.
 function drawMenuButton() {
-  if (app.pauseMenu || app.controls || MENU_SCREENS.indexOf(app.screen) < 0) return;
+  if (app.pauseMenu || app.controls || app.roster || MENU_SCREENS.indexOf(app.screen) < 0) return;
   const game = app.screen === 'game';
-  if (game && performance.now() - app.mouseAt > 3000) return; // in a run only while the mouse is used
+  if (game && matchMedia('(pointer: fine)').matches && performance.now() - app.mouseAt > 3000) return; // in a run only while the mouse is used
   const label = (padUI() ? 'VIEW' : game ? 'ESC' : 'TAB') + ' MENU', w = label.length * 5 + 10, x = S.W - w - 2, y = game ? 54 : 1;
   g.fillStyle = 'rgba(10,8,22,.85)'; g.fillRect(x, y, w, 12);
   g.strokeStyle = '#ffd23d'; g.lineWidth = 1; g.strokeRect(x + 0.5, y + 0.5, w - 1, 11);
   T(g, label, x + w / 2, y + 6, 5, '#ffd23d', 'center');
-  hit(x, y, w, 12, () => openPauseMenu('keys'));
+  hit(x, y, w, 12, () => openPauseMenu('keys'), null, 'Open crew radio');
 }
 // A yes / no question in the style of the RETURN TO THE BAR? box, with mouse buttons.
 function drawConfirm(title, yes, no) {
@@ -1224,7 +1393,7 @@ function drawConfirm(title, yes, no) {
   [['YES', yes, S.W / 2 - 70], ['NO', no, S.W / 2 + 10]].forEach(([s, act, bx]) => {
     g.strokeStyle = '#ffd23d'; g.lineWidth = 1; g.strokeRect(bx + 0.5, 186.5, 59, 15);
     T(g, s, bx + 30, 194, 7, '#fff', 'center');
-    hit(bx, 186, 60, 16, act);
+    hit(bx, 186, 60, 16, act, null, s);
   });
 }
 function drawControls() {
@@ -1240,14 +1409,14 @@ function drawControls() {
     g.fillStyle = on ? 'rgba(255,210,61,.22)' : 'rgba(255,255,255,.08)'; g.fillRect(x, 28, 99, 14);
     if (on) { g.strokeStyle = '#ffd23d'; g.lineWidth = 1; g.strokeRect(x + 0.5, 28.5, 98, 13); }
     T(g, devName(t), x + 50, 35, 6, on ? '#ffd23d' : live ? '#fff' : '#6a6888', 'center');
-    hit(x, 28, 99, 14, () => { c.tab = i; c.cap = null; c.msg = ''; });
+    hit(x, 28, 99, 14, () => { c.tab = i; c.cap = null; c.msg = ''; },null,devName(t)+' bindings');
   });
   const list = pad ? cfg.pads[+d.slice(2)] : cfg.keys[d];
   rows.forEach((r, i) => {
     const y = 54 + i * 17, on = i === c.row, capping = on && c.cap;
     if (on) { g.fillStyle = capping ? 'rgba(255,90,90,.25)' : 'rgba(255,210,61,.14)'; g.fillRect(12, y - 8, S.W - 24, 16); }
     const col = on ? '#ffd23d' : '#e8e6f8';
-    hit(12, y - 8, S.W - 24, 16, () => { c.row = i; controlsChoose(r); }, () => { if (!c.cap) c.row = i; });
+    hit(12, y - 8, S.W - 24, 16, () => { c.row = i; controlsChoose(r); }, () => { if (!c.cap) c.row = i; },ACTION_NAMES[r]?'Rebind '+ACTION_NAMES[r]:r==='back'?'Back to menu':r==='reset'?'Reset bindings':'Adjust dead zone');
     if (r === 'back') { T(g, 'BACK', 24, y, 7, col); return; }
     if (r === 'reset') { T(g, 'RESET TO DEFAULTS' + (pad ? '' : ' (BOTH KEYBOARD SIDES)'), 24, y, 7, col); return; }
     if (r === 'dz') {
@@ -1329,22 +1498,24 @@ function frameStep(now) {
   else if (app.screen === 'lobby') drawLobby();
   else if (app.screen === 'stages') drawStages();
   else if (app.screen === 'game') drawGame();
-  if (!app.controls) drawHubStatus();
+  if (!app.controls && (app.screen==='game' || app.hub.kind==='account' || app.hub.kind==='guest')) drawHubStatus();
   drawMenuButton();
   if (app.pauseMenu) drawPauseMenu();
+  if (app.radio) drawRadioSettings();
   if (app.controls) drawControls();
   if (app.confirmMain) drawConfirm('LEAVE THE RUN FOR THE MAIN MENU?', () => toMainMenu(true), () => { app.confirmMain = false; });
   if (app.msgT > 0) {
     app.msgT--;
-    if (app.screen !== 'lobby' || !window.PartyPicker) {
+    if (!app.radio && !app.controls && !app.pauseMenu && !app.roster) {
       // The title menu fills the lower screen, so its messages go above the Sprotos instead of
       // over a menu item.
-      const my = app.screen === 'title' ? 132 : S.H - 52;
+      const my = app.screen === 'title' ? 93 : app.screen==='lobby' ? 46 : S.H - 52;
       g.fillStyle = 'rgba(0,0,0,.7)'; g.fillRect(0, my, S.W, 16);
       T(g, app.msg, S.W / 2, my + 8, 6, '#fff', 'center');
     }
   }
   if (app.hub.confirming) drawConfirm('RETURN TO THE BAR?', () => requestHubReturn(true), cancelHubReturn);
+  syncActions();
   return judged;
 }
 function bankedPayLine() {
@@ -1364,8 +1535,9 @@ function drawHubStatus() {
     g.fillStyle = 'rgba(0,0,0,.55)'; g.fillRect(0, 41, line.length * 5 + 12, 10);
     T(g, line, 6, 46, 5, '#c8c6e0');
   } else {
-    g.fillStyle = 'rgba(0,0,0,.55)'; g.fillRect(0, 0, S.W, 14);
-    T(g, who + bal + mode, 6, 4, 5, '#c8c6e0');
+    const line=who+bal+mode, w=Math.min(286,line.length*5+12);
+    g.fillStyle='rgba(0,0,0,.75)'; g.fillRect(S.W-w-7,38,w,11);
+    T(g,line,S.W-12,44,5,'#f8e6c2','right',w-8);
   }
 }
 function cancelHubReturn() {
@@ -1420,6 +1592,6 @@ addEventListener('storage', e => { if (app.progress.watches(e.key)) app.progress
 if (F && hubJob) F.boot(app, hubJob);
 bootAssets();
 // The labels of the menu on screen (title or pause menu), for browser tests.
-app.menuItems = () => (app.pauseMenu ? pauseMenuItems() : app.screen === 'title' ? titleItems() : []);
+app.menuItems = () => (app.radio ? radioItems() : app.pauseMenu ? pauseMenuItems() : app.screen === 'title' ? titleItems() : []);
 window.SprotoApp = app; // handy for debugging and browser tests
 })();
