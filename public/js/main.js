@@ -203,7 +203,16 @@ function hostOnline() {
     open: n => n.send({ t: 'host' }),
     message: onHostMessage,
     error: e => { toast(e); app.screen = 'title'; },
-    close: () => { if (app.role === 'host') toast('Disconnected from server — playing locally'); app.role = 'local'; app.net = null; },
+    close: () => {
+      if (app.role === 'host') {
+        toast('Disconnected from server — playing locally');
+        // No guest can reach this host any more: hand their seats to the CPU instead of replaying
+        // the last input each guest sent forever.
+        app.slots.forEach((s, i) => { if (s.ctrl === 'remote') releaseSlot(i); });
+        app.remoteIn = {}; app.code = ''; // the room is gone with the server
+      }
+      app.role = 'local'; app.net = null;
+    },
   });
   app.role = 'host'; app.screen = 'lobby'; app.slots = defaultSlots();
 }
