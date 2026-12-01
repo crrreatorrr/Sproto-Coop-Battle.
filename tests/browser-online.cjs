@@ -247,6 +247,21 @@ async function main() {
     await guest.screenshot({ path: path.join(out, 'online-game-guest.png') });
     await host.screenshot({ path: path.join(out, 'online-game-host.png') });
     summary.screenshots.push('online-game-guest.png', 'online-game-host.png');
+    // The host loses the relay while the guest holds a direction: the guest's Sproto goes to a CPU
+    // instead of walking on the last input it got, and the dead room code leaves the screen.
+    await guest.keyboard.down('ArrowRight');
+    const remoteSlot = moved.slot;
+    await host.waitForFunction(i => window.SprotoApp.sim.players[i].in.r === 1, remoteSlot, { timeout: 5000 });
+    await host.evaluate(() => window.SprotoApp.net.ws.close());
+    await host.waitForFunction(() => window.SprotoApp.role === 'local', null, { timeout: 5000 });
+    await guest.keyboard.up('ArrowRight');
+    const dropped = await host.evaluate(i => {
+      const app = window.SprotoApp;
+      return { ctrl: app.slots[i].ctrl, simCtrl: app.sim.players[i].ctrl, code: app.code };
+    }, remoteSlot);
+    summary.hostDrop = dropped;
+    if (dropped.ctrl !== 'cpu' || dropped.simCtrl !== 'cpu') throw new Error('after the host lost the relay the guest seat kept replaying its last input: ' + JSON.stringify(dropped));
+    if (dropped.code) throw new Error('the host still shows the closed room code');
     const health = await fetch(acquired.url + 'healthz');
     summary.health = { status: health.status, body: await health.text(), relay: health.headers.get('x-sproto-relay') };
     if (summary.health.status !== 200 || summary.health.body !== 'ok') throw new Error('healthz failed during the smoke');

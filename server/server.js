@@ -92,10 +92,25 @@ function takeToken(state, now, rate, burst) {
   return { ok: true, state: bucket };
 }
 
+// Per-IP buckets are kept only while they matter: every limit above refills to its burst in a few
+// seconds, so a record idle this long is the same as a fresh one and is dropped. Without this the
+// map grew by one record per client address for the life of the process.
+const IP_IDLE_MS = 60 * 1000;
+let ipSweepAt = 0;
+function sweepIps(now) {
+  if (now - ipSweepAt < IP_IDLE_MS) return;
+  ipSweepAt = now;
+  for (const [ip, rec] of ipBuckets) {
+    if (Object.keys(rec).every(key => now - rec[key].ts >= IP_IDLE_MS)) ipBuckets.delete(ip);
+  }
+}
+
 function allowIp(ip, key, rate, burst, now) {
+  if (now == null) now = Date.now();
+  sweepIps(now);
   let rec = ipBuckets.get(ip);
   if (!rec) { rec = {}; ipBuckets.set(ip, rec); }
-  const result = takeToken(rec[key], now == null ? Date.now() : now, rate, burst);
+  const result = takeToken(rec[key], now, rate, burst);
   rec[key] = result.state;
   return result.ok;
 }
@@ -523,6 +538,8 @@ module.exports = {
   limits,
   resolvePublic,
   takeToken,
+  allowIp,
+  ipBucketCount: () => ipBuckets.size,
   resetForTests,
   setLimitsForTests,
   restoreLimits,

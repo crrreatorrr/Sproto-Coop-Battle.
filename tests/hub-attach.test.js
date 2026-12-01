@@ -1,0 +1,112 @@
+// NetHub.attach: once main.js has let go of a banked controller (MAIN MENU, Esc, a new practice
+// run, an account change), that controller's late updates must not move the app back into the
+// match, and a hub that went dark must not keep its realtime socket open.
+'use strict';
+
+const assert = require('assert');
+const path = require('path');
+
+global.window = global;
+const NetHub = require(path.join(__dirname, '..', 'public/js/net-hub.js'));
+const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
+
+function fakeHub(opts) {
+  opts = opts || {};
+  const handle = {
+    send() {}, onMessage(fn) { this.m = fn; }, onClose(fn) { this.c = fn; },
+    async leave() { await wait(20); },
+  };
+  const rt = {
+    disconnects: 0,
+    async rpc(id) {
+      await wait(10);
+      if (id === 'coop.version') return opts.version || { enabled: true, protocol: NetHub.PROTOCOL, fingerprint: NetHub.FINGERPRINT };
+      if (id === 'coop.room_create') return { code: 'ABCDEFGHJKLM', matchId: 'm1' };
+      return {};
+    },
+    async joinMatch() { return handle; },
+    async connect() {},
+    disconnect() { rt.disconnects++; },
+    addMatchmaker() {}, removeMatchmaker() {},
+  };
+  global.SPROTO_COOP_REALTIME = () => rt;
+  return { rt, handle };
+}
+
+function welcome(handle) {
+  handle.m({
+    opCode: NetHub.OP.WELCOME, generation: 1, yours: ['k1'], phase: 'playing',
+    seats: [{ slot: 0, accountId: 'acct', device: 'k1', human: 1 }],
+    snapshot: { state: { players: [] }, tick: 5 },
+  });
+}
+
+(async () => {
+  // MAIN MENU / Esc from a live server run: leave() finishes a round trip later.
+  {
+    const { handle } = fakeHub();
+    const app = { slots: [], role: 'banked', screen: 'lobby' };
+    const ctl = NetHub.attach(app, {});
+    ctl.claim('k1');
+    await ctl.createRoom();
+    welcome(handle);
+    assert.strictEqual(app.screen, 'game');
+    ctl.leave(); app.authority = null; app.role = 'local'; app.screen = 'title'; app.sim = null; // main.js leaveLobby
+    await wait(120);
+    assert.strictEqual(app.screen, 'title', 'a controller main.js let go of pulled the title back into the match');
+    console.log('leaving a server run stays on the title');
+  }
+
+  // START: new practice run (abandonBanked) keeps its own practice seats.
+  {
+    const { handle } = fakeHub();
+    const app = { slots: [], role: 'banked', screen: 'lobby' };
+    const ctl = NetHub.attach(app, {});
+    ctl.claim('k1');
+    await ctl.createRoom();
+    welcome(handle);
+    ctl.abandonToPractice();
+    const practice = [{ ctrl: 'local', owner: 0, dev: 'k1' }, { ctrl: 'cpu' }, { ctrl: 'cpu' }, { ctrl: 'cpu' }];
+    Object.assign(app, { authority: null, role: 'local', sim: null, snap: null, screen: 'lobby', slots: practice });
+    await wait(120);
+    assert.strictEqual(app.slots, practice, 'the server seats replaced the new practice lobby');
+    assert.strictEqual(app.snap, null);
+    console.log('a new practice run keeps its own lobby');
+  }
+
+  // A version mismatch sends the app to the title and closes the realtime socket.
+  {
+    const { rt } = fakeHub({ version: { enabled: true, protocol: NetHub.PROTOCOL, fingerprint: 'other' } });
+    const app = { slots: [], role: 'banked', screen: 'lobby' };
+    const ctl = NetHub.attach(app, {});
+    ctl.claim('k1');
+    await ctl.createRoom();
+    await wait(80);
+    assert.strictEqual(app.screen, 'title');
+    assert.strictEqual(app.role, 'local');
+    assert.strictEqual(app.authority, null, 'a dark controller stayed attached');
+    assert.ok(rt.disconnects >= 1, 'the dark hub socket was left open');
+    console.log('a dark hub returns to the title and closes its socket');
+  }
+  // Leaving while the join is still in flight must not take the seat afterwards.
+  {
+    const { rt, handle } = fakeHub();
+    let left = 0;
+    const slowJoin = rt.joinMatch;
+    rt.joinMatch = async () => { await wait(40); return slowJoin(); };
+    handle.leave = async () => { left++; };
+    const app = { slots: [], role: 'banked', screen: 'lobby' };
+    const ctl = NetHub.attach(app, {});
+    ctl.claim('k1');
+    const job = ctl.createRoom();
+    await wait(25); // version and room_create answered, joinMatch pending
+    ctl.leave(); app.authority = null; app.role = 'local'; app.screen = 'title';
+    await job;
+    await wait(40);
+    assert.strictEqual(ctl.view().matchId, '', 'a join that finished after leave() still took the match');
+    assert.strictEqual(left, 1, 'the late match handle was not left');
+    assert.strictEqual(app.screen, 'title');
+    console.log('leaving during a join does not take the seat');
+  }
+  console.log('hub attach ok');
+})().catch(err => { console.error(err); process.exit(1); });

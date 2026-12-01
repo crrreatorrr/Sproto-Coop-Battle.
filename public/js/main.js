@@ -271,7 +271,16 @@ function hostOnline() {
     open: n => n.send({ t: 'host' }),
     message: onHostMessage,
     error: e => { toast(e); app.screen = 'title'; },
-    close: () => { if (app.role === 'host') toast('Disconnected from server — playing locally'); app.role = 'local'; app.net = null; },
+    close: () => {
+      if (app.role === 'host') {
+        toast('Disconnected from server — playing locally');
+        // No guest can reach this host any more: hand their seats to the CPU instead of replaying
+        // the last input each guest sent forever.
+        app.slots.forEach((s, i) => { if (s.ctrl === 'remote') releaseSlot(i); });
+        app.remoteIn = {}; app.code = ''; // the room is gone with the server
+      }
+      app.role = 'local'; app.net = null;
+    },
   });
   app.role = 'host'; app.screen = 'lobby'; app.slots = defaultSlots();
 }
@@ -423,6 +432,7 @@ function startHub(item, dev) {
     if (app.role === 'banked' && (!app.authority || !app.authority.view().matchId)) {
       app.role = 'local';
       app.screen = 'title';
+      if (app.authority === ctl) ctl.leave(); // close the realtime socket the failed call opened
       app.authority = null;
     }
   });
@@ -887,15 +897,24 @@ document.getElementById('joinForm').addEventListener('submit', e => {
   if (!code) return;
   hideJoin(); A.ensure();
   if (app.joinKind === 'hub' && app.authority) {
-    app.authority.joinCode(code).catch(err => {
+    const ctl = app.authority;
+    ctl.joinCode(code).catch(err => {
       toast((err && err.message) || 'Room not found');
-      if (!app.authority || !app.authority.view().matchId) { app.role = 'local'; app.screen = 'title'; }
+      if (app.authority !== ctl) return; // already let go (a dark hub, or the player left)
+      if (!ctl.view().matchId) {
+        // A wrong code: close the socket the lookup opened, and leave the server role.
+        ctl.leave(); app.authority = null; app.role = 'local'; app.screen = 'title';
+      }
     });
     return;
   }
   joinOnline(code, name);
 });
-document.getElementById('cancelJoin').addEventListener('click', () => { hideJoin(); app.screen = 'title'; });
+document.getElementById('cancelJoin').addEventListener('click', () => {
+  hideJoin(); app.screen = 'title';
+  // JOIN HUB attached an idle server controller before the dialog: cancelling drops it again.
+  if (app.joinKind === 'hub' && app.role === 'banked') { if (app.authority) app.authority.leave(); app.authority = null; app.role = 'local'; }
+});
 // Esc backs out of the dialog. The page key handler skips text fields, so it is caught here.
 joinBox.addEventListener('keydown', e => {
   if (e.code !== 'Escape') return;

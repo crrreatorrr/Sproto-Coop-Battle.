@@ -739,6 +739,12 @@
       var opened = await openTransport();
       state.serverPhase = '';
       var handle = await opened.joinMatch(matchId, meta());
+      if (leaving) {
+        // The player left while this join was in flight: do not take a seat they will never drive.
+        try { var gone = handle && handle.leave && handle.leave(); if (gone && gone.catch) gone.catch(function () {}); } catch (err) { /* already gone */ }
+        if (opened.disconnect && !opts.keepSocket) { try { opened.disconnect(); } catch (err) { /* already closed */ } }
+        return null;
+      }
       state.matchId = matchId;
       state.banked = true;
       if (state.phase !== 'playing') state.phase = 'lobby';
@@ -1010,6 +1016,9 @@
     });
     var lastStage = -1;
     ctl.subscribe(function (view) {
+      // main.js let go of this controller (MAIN MENU, Esc, a new practice run, an account change).
+      // leave() still emits a round trip later; that must not pull the app back into the match.
+      if (app.authority !== ctl) return;
       app.code = view.code || app.code;
       app.snap = view.snapshot;
       app.prevSnap = view.prevSnapshot;
@@ -1020,7 +1029,12 @@
         app._authMsg = view.message;
         if (hooks.toast) hooks.toast(view.message);
       }
-      if (view.phase === 'dark') { app.role = 'local'; app.screen = 'title'; app.sim = null; return; }
+      if (view.phase === 'dark') {
+        // Let go of the controller too, so its realtime socket closes instead of reconnecting.
+        app.authority = null; app.role = 'local'; app.screen = 'title'; app.sim = null;
+        ctl.leave();
+        return;
+      }
       if (view.phase === 'playing' || view.phase === 'reconnecting' || view.phase === 'ended') {
         app.screen = 'game';
         if (root.Render && view.snapshot && view.stageIndex !== lastStage) {

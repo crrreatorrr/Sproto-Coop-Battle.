@@ -312,6 +312,16 @@ async function main() {
     await assert.rejects(openWs(port), err => err.status === 429 || /429/.test(String(err && err.message)));
     sockets.forEach(sock => sock.close());
 
+    // Idle per-IP rate records are dropped instead of piling up for the life of the process.
+    const later = Date.now() + 120000;
+    relay.allowIp('203.0.113.7', 'http', 1, 5, later);
+    const withOld = relay.ipBucketCount();
+    relay.allowIp('203.0.113.8', 'http', 1, 5, later + 61000);
+    check(relay.ipBucketCount() === withOld, 'idle per-ip records are swept ' + withOld + ' -> ' + relay.ipBucketCount());
+    let left = 0;
+    for (let i = 0; i < 6; i++) if (relay.allowIp('203.0.113.8', 'http', 0, 5, later + 61000)) left++;
+    check(left === 4, 'a live record keeps its spent bucket ' + left);
+
     console.log('relay security ok');
   } finally {
     await new Promise(resolve => relay.wss.close(() => relay.server.close(resolve)));
