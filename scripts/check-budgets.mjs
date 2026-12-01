@@ -46,6 +46,8 @@ const SYNTAX = [
   'public/js/boss-morph.js',
   'public/js/boss-morph-field.js',
   'public/js/sim.js',
+  'public/js/story.js',
+  'tests/story.test.js',
   'tests/sim.test.js',
   'tests/browser-online.cjs',
   'tests/relay-security.test.js',

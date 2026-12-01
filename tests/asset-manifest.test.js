@@ -60,7 +60,7 @@ async function main() {
   assert.ok(/globalThis\.CoopFxBundle="fx\.bundle\.js"/.test(indexHtml));
   const rows = Object.fromEntries(built.manifest.bundles.map(row => [row.path, row]));
   assert.deepStrictEqual(rows[build.APP_BUNDLE].sources, build.startupScripts());
-  assert.strictEqual(rows[build.APP_BUNDLE].sources.length, 17);
+  assert.strictEqual(rows[build.APP_BUNDLE].sources.length, 18);
   assert.deepStrictEqual(rows[build.FX_BUNDLE].sources, build.fxScripts());
   assert.strictEqual(rows[build.FX_BUNDLE].sources.length, 9);
   for (const row of built.manifest.bundles) {
