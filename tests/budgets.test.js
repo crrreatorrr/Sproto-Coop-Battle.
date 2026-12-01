@@ -20,8 +20,8 @@ async function main() {
   assert.strictEqual(live.atlasCount, 16);
   assert.ok(live.atlasEdge <= 1024);
   assert.strictEqual(live.poseCount, 240);
-  assert.strictEqual(live.startupImages, 8);
-  assert.strictEqual(report.preloadCount, 8);
+  assert.strictEqual(live.startupImages, 2);
+  assert.strictEqual(report.preloadCount, 2);
   const result = budgets.assertBudgets(report, null);
   assert.deepStrictEqual(result.problems, [], result.problems.join('\n'));
   console.log('budgets ok', live.titleBytes, live.firstStageBytes, live.criticalRequests,

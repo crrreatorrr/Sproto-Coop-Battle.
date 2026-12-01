@@ -34,59 +34,13 @@ function preview(g, seat, fid, time, x, y, variant) {
 function button(g, ui, x, y, w, h, label, action) {
   rect(g, x, y, w, h, action ? GOLD : '#4f4661');
   ui.T(g, label, x + w / 2, y + h / 2, 7, action ? '#21152d' : TEXT, 'center');
-  if (action) ui.hit(x, y, w, h, action);
+  if (action) ui.hit(x, y, w, h, action,null,label);
 }
 
 function notice(g, app, T, x, w) {
   if (app.msgT <= 0 || !app.msg) return;
   rect(g, x, 17, w, 23, '#130f24ef');
   T(g, trimLabel(app.msg, Math.floor((w - 12) / 6)), x + w / 2, 28, 6, TEXT, 'center');
-}
-
-function drawParty(g, app, ui) {
-  const { T, hit } = ui;
-  T(g, 'CO-OP PARTY', 14, 28, 13, GOLD);
-  if (app.code) T(g, 'ROOM ' + app.code, S.W - 14, 28, 9, '#90f7ad', 'right');
-  notice(g, app, T, 167, app.code ? 271 : 459);
-  const first = app.slots.findIndex(ui.canEditSeat);
-  app.slots.forEach((seat, i) => {
-    if (!M.fighters[seat.fid]) return;
-    const x = 10 + i * 156, y = 48, w = 148, edge = S.SLOT_COLORS[i];
-    const editable = ui.canEditSeat(seat), label = seatLabel(app, seat, ui);
-    rect(g, x, y, w, 208, '#100e1ceb');
-    rect(g, x, y, w, 3, edge);
-    T(g, 'P' + (i + 1), x + 8, y + 17, 10, edge);
-    T(g, label, x + w - 8, y + 17, 7, label === 'CPU' ? MUTED : TEXT, 'right');
-    const variant = app.slots.slice(0, i).filter(other => other.fid === seat.fid).length;
-    const { role, index, weapon } = preview(g, seat, seat.fid, app.t + i * 9, x + w / 2 - 6, y + 112, variant);
-    T(g, trimLabel(M.fighters[seat.fid].name, 18), x + w / 2, y + 126, 7, TEXT, 'center');
-    T(g, role.name.toUpperCase(), x + w / 2, y + 144, 8, weapon.tint || edge, 'center');
-    T(g, trimLabel(weapon.name, 20), x + w / 2, y + 157, 6.5, TEXT, 'center');
-    T(g, S.classShotPower(role.id, index, false) + ' DMG · TIER ' + weapon.tier, x + w / 2, y + 170, 6.2, MUTED, 'center');
-    if (editable) {
-      hit(x, y, w, 181, () => ui.openRoster(i));
-      button(g, ui, x + 10, y + 183, w - 20, 17, 'EDIT LOADOUT', () => ui.openRoster(i));
-    }
-  });
-
-  const next = app.role === 'guest' ? 'WAITING FOR HOST' : app.role === 'banked' ? 'READY' : 'CHOOSE STAGE';
-  button(g, ui, 145, 266, 170, 24, 'OPEN ROSTER', first < 0 ? null : () => ui.openRoster(first));
-  button(g, ui, 325, 266, 170, 24, next, app.role === 'guest' ? null : ui.confirmLobby);
-  const pad = ui.padUI();
-  rect(g, 31, 294, 578, 57, '#130f24ef');
-  T(g, pad ? 'A JOIN · LB ROSTER · Y CLASS · START CONTINUE' : 'ATTACK JOIN · SPECIAL ROSTER · POWER CLASS · ENTER CONTINUE',
-    S.W / 2, 304, 7, TEXT, 'center');
-  const tier = first < 0 ? 1 : ui.tierForSlot(app.slots[first]);
-  T(g, tier < 13 ? 'CLEAR STAGE ' + tier + ' TO UNLOCK THE NEXT WEAPON SET' : 'ALL WEAPONS UNLOCKED',
-    S.W / 2, 321, 6, GOLD, 'center');
-  T(g, app.role === 'banked' ? ui.bankedPayLine() : ui.practiceTag, S.W / 2, 340, 6, MUTED, 'center');
-
-  if (app.role === 'guest' && app.hostChoosing != null) {
-    ui.modal();
-    rect(g, 0, 147, S.W, 52, '#0c0916eb');
-    const stage = M.bosses[app.hostChoosing];
-    T(g, 'HOST IS CHOOSING' + (stage ? ' · ' + stage.stage.toUpperCase() : ''), S.W / 2, 173, 8, GOLD, 'center');
-  }
 }
 
 function drawRoster(g, app, ui) {
@@ -102,7 +56,7 @@ function drawRoster(g, app, ui) {
     const label = 'P' + (i + 1) + ' ' + seatLabel(app, slot, ui);
     rect(g, x, 45, 146, 26, current ? S.SLOT_COLORS[i] : PANEL);
     T(g, label, x + 73, 58, 8, current ? '#21152d' : MUTED, 'center');
-    if (ui.canEditSeat(slot)) hit(x, 45, 146, 26, () => ui.openRoster(i, focus.dev));
+    if (ui.canEditSeat(slot)) hit(x, 45, 146, 26, () => ui.openRoster(i, focus.dev),null,label);
   });
 
   M.fighters.forEach((fighter, fid) => {
@@ -125,7 +79,7 @@ function drawRoster(g, app, ui) {
     hit(x, y, 90, 55, () => {
       const current = focusPortrait();
       if (current) ui.selectFighter(current.slot, fid);
-    }, focusPortrait);
+    }, focusPortrait,fighter.name);
   });
 
   rect(g, 400, 81, 226, 238, PANEL);
@@ -146,7 +100,7 @@ function drawRoster(g, app, ui) {
       if (!app.roster) return;
       app.roster.gear = key;
       ui.pickLobby(app.roster.slot, key, dir);
-    });
+    }, null, (dir<0?'Previous ':'Next ')+(key==='classId'?'class':'weapon'));
   };
   adjust('classId', 226, role.name, role.text);
   adjust('weapon', 267, weapon.name, 'TIER ' + weapon.tier + ' · ' + S.classShotPower(role.id, index, false) + ' DMG');
@@ -158,10 +112,9 @@ function drawRoster(g, app, ui) {
 }
 
 function draw(g, app, ui) {
-  R.drawBackground(g, 4, app.t * 0.3);
-  rect(g, 0, 0, S.W, S.H, '#080612b5');
-  if (app.roster) drawRoster(g, app, ui);
-  else drawParty(g, app, ui);
+  if (app.roster) {
+    root.PierMenus.plate(g,'crew'); rect(g, 0, 0, S.W, S.H, '#080612dc'); drawRoster(g, app, ui);
+  } else root.PierMenus.crew(g, app, ui);
 }
 
 function input(app, ui, keys) {

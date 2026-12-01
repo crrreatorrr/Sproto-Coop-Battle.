@@ -197,8 +197,7 @@ async function check(browser, base, size, shots) {
   await page.mouse.move(...at(320, 200)); await frames(page, 2);
   await page.mouse.click(...at(620, 60)); await frames(page, 2);
   assert.ok((await state(page)).menu, 'the MENU box opens the menu');
-  const list = await items(page), y0 = (360 - (64 + list.length * 18)) / 2;
-  await page.mouse.click(...at(320, y0 + 50 + list.indexOf('MAIN MENU') * 18)); await frames(page, 2);
+  await page.getByRole('button', {name:'MAIN MENU',exact:true}).click(); await frames(page,2);
   assert.ok((await state(page)).confirm, 'mouse MAIN MENU asks');
   await page.mouse.click(...at(290, 194)); await frames(page, 2);
   assert.strictEqual((await state(page)).screen, 'title', 'YES goes to the title');
@@ -254,11 +253,61 @@ async function check(browser, base, size, shots) {
   await ctx.close();
 }
 
+async function checkPortrait(browser, base) {
+  const page = await browser.newPage({ viewport: {width: 390, height: 844}, hasTouch: true, isMobile: true });
+  const button = name => page.getByRole('button', {name, exact: typeof name === 'string'});
+  await page.goto(base);
+  await button('SETTINGS').tap();
+  const sound = button(/^SOUND:/), zone = button(/GAMEPAD 1 DEAD ZONE/);
+  await sound.tap(); await zone.tap(); await frames(page, 2);
+  const soundLabel = await sound.textContent(), zoneLabel = await zone.textContent();
+  await page.reload();
+  await button('SETTINGS').tap();
+  assert.strictEqual(await sound.textContent(), soundLabel, 'sound persists on reload');
+  assert.strictEqual(await zone.textContent(), zoneLabel, 'per-device dead zone persists');
+  await button('BACK').tap();
+  await button('JOIN ONLINE').tap();
+  await page.getByLabel('Room code').fill('A1');
+  await button('Join').tap();
+  assert.strictEqual(await page.evaluate(() => SprotoApp.screen), 'join', 'invalid practice code stays editable');
+  await button('Cancel').tap();
+  await button('LOCAL PLAY').tap();
+  await button(/^Claim seat/).tap();
+  await page.waitForFunction(() => SprotoApp.slots[1].ctrl === 'local');
+  await button(/^Release P2/).tap();
+  await page.waitForFunction(() => SprotoApp.slots[1].ctrl === 'cpu');
+  await button('Edit loadout P3').tap();
+  await button('Next class').tap(); await button('DONE').tap();
+  await button('CHOOSE STAGE').tap();
+  await button(/^Stage 1 ·/).waitFor();
+  assert.strictEqual(await button(/^Stage \d+ ·/).count(), 13);
+  await button(/^Stage 13 ·/).tap();
+  await button('START STAGE').waitFor({state:'hidden'});
+  assert.strictEqual(await button('START STAGE').count(), 0, 'locked stop has no launch action');
+  await button('FREE PLAY: OFF').tap();
+  await button('START STAGE').waitFor();
+  await button('Next stage').tap();
+  await button('START STAGE').tap();
+  await page.waitForFunction(() => SprotoApp.screen === 'game');
+  await button('Open crew radio').tap();
+  await button('SETTINGS').tap();
+  const tick = await page.evaluate(() => SprotoApp.sim.t);
+  await frames(page, 8);
+  assert.strictEqual(await page.evaluate(() => SprotoApp.sim.t), tick, 'local radio freezes the simulation');
+  await button('BACK').tap();
+  await button('MAIN MENU').tap(); await button('NO').tap();
+  assert.ok(await page.evaluate(() => SprotoApp.paused));
+  await button('RESUME').tap();
+  await page.waitForFunction(t => SprotoApp.sim.t > t, tick);
+  await page.close();
+}
+
 (async () => {
   fs.mkdirSync(out, { recursive: true });
   const server = await startServer();
   const browser = await chromium.launch({ headless: true, args: ['--no-sandbox', '--disable-dev-shm-usage'] });
   try {
+    await checkPortrait(browser, 'http://127.0.0.1:' + server.port);
     for (const size of [{ width: 1920, height: 1080 }, { width: 1280, height: 720 }, { width: 1366, height: 768 }, { width: 900, height: 560 }]) {
       await check(browser, 'http://127.0.0.1:' + server.port, size, true);
       console.log('menus ok at ' + size.width + 'x' + size.height);

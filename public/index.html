@@ -14,6 +14,15 @@
   html, body { margin: 0; height: 100%; background: #07060d; overflow: hidden; }
   body { display: flex; align-items: center; justify-content: center; font-family: "Press Start 2P", ui-monospace, monospace; color: #fff; }
   canvas { image-rendering: pixelated; image-rendering: crisp-edges; display: block; background: #000; }
+  #pier-actions { position:absolute; width:min(100vw,177.7778vh); height:min(56.25vw,100vh); pointer-events:none; }
+  #pier-actions[hidden] {display:none}
+  #pier-actions button { position:absolute; left:var(--x); top:var(--y); width:var(--w); height:var(--h); cursor:pointer; touch-action:manipulation; background:transparent; border:0; color:transparent; font-size:0; pointer-events:auto; }
+  #pier-actions button:focus-visible {outline:3px solid #fff1a8; outline-offset:-2px}
+  @media (orientation:portrait) and (max-width:720px) {
+    body:has(#pier-actions:not([hidden])) {flex-direction:column}
+    #pier-actions { position:relative; box-sizing:border-box; display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:6px; width:100%; height:auto; max-height:calc(100dvh - 56.25vw); padding:8px; overflow:auto; pointer-events:auto; }
+    #pier-actions button {position:static; width:100%; min-height:44px; height:auto; padding:7px; border:2px solid #9b784a; color:#ffebb6; background:#15243b; font:9px/1.5 "Press Start 2P",monospace;}
+  }
   #join { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; background: rgba(0,0,0,.6); }
   #join[hidden] { display: none; }
   #join form { box-sizing: border-box; width: min(390px, calc(100vw - 22px)); background: #14112a; border: 3px solid #ffd23d; padding: 20px; display: grid; gap: 14px; }
@@ -31,6 +40,7 @@
 </head>
 <body>
 <canvas id="game" width="640" height="360"></canvas>
+<nav id="pier-actions" aria-label="Game menu" hidden></nav>
 <div id="join" hidden>
   <form id="joinForm">
     <div id="joinTitle" style="font-size:12px;color:#ffd23d">JOIN ONLINE</div>
@@ -59,6 +69,7 @@
 <script src="js/feedback-link.js"></script>
 <script src="js/net-hub.js"></script>
 <script src="js/story.js"></script>
+<script src="js/pier.js"></script>
 <script src="js/main.js"></script>
 </body>
 </html>

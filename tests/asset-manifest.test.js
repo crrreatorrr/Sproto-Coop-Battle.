@@ -12,7 +12,7 @@ async function main() {
   const build = await import('../scripts/build.mjs');
   const report = assets.inventory();
   assert.strictEqual(report.categories.shadow.count, 12, 'each stage has a Shadow atlas');
-  assert.strictEqual(report.preloadCount, 8);
+  assert.strictEqual(report.preloadCount, 2);
   const prefetchedBossBanks = 11 * 4;
   assert.strictEqual(report.categories.boss.count, prefetchedBossBanks + report.optionalMediaCount,
     'prefetched legacy banks, on-entry banks, and registered effect pages remain inventoried');
@@ -60,7 +60,7 @@ async function main() {
   assert.ok(/globalThis\.CoopFxBundle="fx\.bundle\.js"/.test(indexHtml));
   const rows = Object.fromEntries(built.manifest.bundles.map(row => [row.path, row]));
   assert.deepStrictEqual(rows[build.APP_BUNDLE].sources, build.startupScripts());
-  assert.strictEqual(rows[build.APP_BUNDLE].sources.length, 18);
+  assert.strictEqual(rows[build.APP_BUNDLE].sources.length, 19);
   assert.deepStrictEqual(rows[build.FX_BUNDLE].sources, build.fxScripts());
   assert.strictEqual(rows[build.FX_BUNDLE].sources.length, 9);
   for (const row of built.manifest.bundles) {
