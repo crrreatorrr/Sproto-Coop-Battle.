@@ -108,5 +108,34 @@ function welcome(handle) {
     assert.strictEqual(app.screen, 'title');
     console.log('leaving during a join does not take the seat');
   }
+  // The server pays a banked boss clear inside the match and never sends a receipt; the pay line
+  // says SEE BALANCE. The shown balance must be read again after each clear and at the end, or it
+  // stays at the value from sign-in for the whole run.
+  {
+    const { handle } = fakeHub();
+    let reads = 0;
+    const app = { slots: [], role: 'banked', screen: 'lobby' };
+    const ctl = NetHub.attach(app, { refreshBalance: () => { reads++; } });
+    ctl.claim('k1');
+    await ctl.createRoom();
+    welcome(handle);
+    const snap = (mode, tick) => handle.m({ opCode: NetHub.OP.SNAPSHOT, state: { mode, si: 0, players: [] }, tick });
+    snap('play', 6); snap('boss', 7);
+    assert.strictEqual(reads, 0, 'the balance was read before anything was paid');
+    snap('clear', 8); snap('clear', 9); snap('clear', 10);
+    assert.strictEqual(reads, 1, 'a stage clear did not read the balance exactly once');
+    snap('play', 11); snap('clear', 12);
+    assert.strictEqual(reads, 2, 'the next stage clear did not read the balance');
+    snap('victory', 13);
+    assert.strictEqual(reads, 3, 'the final boss did not read the balance');
+    handle.m({ opCode: NetHub.OP.END, reason: 'victory', matchId: 'm1' });
+    assert.strictEqual(reads, 4, 'the end of the match did not read the balance');
+    handle.m({ opCode: NetHub.OP.END, reason: 'victory', matchId: 'm1' });
+    assert.strictEqual(reads, 4, 'a repeated END read the balance again');
+    ctl.leave(); app.authority = null; app.role = 'local'; app.screen = 'title';
+    snap('play', 14); snap('clear', 15);
+    assert.strictEqual(reads, 4, 'a controller main.js let go of still read the balance');
+    console.log('a banked clear and the match end read the Ticket balance again');
+  }
   console.log('hub attach ok');
 })().catch(err => { console.error(err); process.exit(1); });

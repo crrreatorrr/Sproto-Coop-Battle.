@@ -1015,10 +1015,24 @@
       accountId: hooks.accountId || '',
     });
     var lastStage = -1;
+    var paidMode = '', endedRead = false;
     ctl.subscribe(function (view) {
       // main.js let go of this controller (MAIN MENU, Esc, a new practice run, an account change).
       // leave() still emits a round trip later; that must not pull the app back into the match.
       if (app.authority !== ctl) return;
+      // The server settles a boss clear in the same tick the sim enters 'clear' or 'victory',
+      // before that tick's snapshot, and sends no receipt. Read the balance again once per clear
+      // and once at the end, so the TICKETS figure beside SEE BALANCE is what the server paid.
+      var mode = view.snapshot && view.snapshot.mode || '';
+      var paying = mode === 'clear' || mode === 'victory';
+      if (paying && paidMode !== mode && hooks.refreshBalance) {
+        try { hooks.refreshBalance(); } catch (err) { /* the balance stays as it was */ }
+      }
+      paidMode = paying ? mode : '';
+      if (view.phase === 'ended' && !endedRead && hooks.refreshBalance) {
+        endedRead = true;
+        try { hooks.refreshBalance(); } catch (err) { /* the balance stays as it was */ }
+      }
       app.code = view.code || app.code;
       app.snap = view.snapshot;
       app.prevSnap = view.prevSnapshot;

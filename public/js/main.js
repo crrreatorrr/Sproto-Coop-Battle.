@@ -493,7 +493,8 @@ function startHub(item, dev) {
   app.snap = null;
   app.slots = defaultSlots();
   app.screen = 'lobby';
-  const ctl = NetHub.attach(app, { toast, accountId: app._hubPlayer || '' });
+  const refreshBalance = () => { const hub = window.CoopHub && window.CoopHub.session; if (hub && hub.refreshBalance) hub.refreshBalance(); };
+  const ctl = NetHub.attach(app, { toast, accountId: app._hubPlayer || '', refreshBalance });
   ctl.claim(dev);
   const job = item === 'HUB QUICK' ? ctl.quickQueue() : item === 'HUB ROOM' ? ctl.createRoom() : Promise.resolve();
   if (item === 'JOIN HUB') { showJoin('hub'); return; }

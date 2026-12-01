@@ -30,6 +30,7 @@ Nakama's HTTP key is not in this repo. The client server key is left empty excep
 - A saved session whose profile did not load (`serverTime === 0`) is **Hub error**, not connected.
 - Account swap, expiry, logout, and another tab taking the hub tab key clear the balance and the displayed identity. An in-flight balance for the previous player is dropped.
 - At most one `getTicketBalance` read is in flight. The number on screen is that result. There is no local cash balance.
+- The balance is read at sign-in, and in a banked match again when a stage clear or the final boss shows in a snapshot (the server has settled that clear by then) and once when the match ends. The client never adds +20 itself.
 
 Offline, a failed init, and a rejected ticket still reach local play.
 
