@@ -18,7 +18,7 @@ The look to match is the **shipped pixel art**, not a new style. Title and menus
 | Type in the UI (never inside the picture) | Press Start 2P | `index.html` preload `fonts/press-start-2p-latin-400.woff2`; `render.js` `FONT` |
 | Where later text sits | Under or over the picture, never inside it. The briefing is a full-screen page (`drawBrief`). The finale is a panel from y 28 to near the bottom (`drawCutscene`). In-fight lines are a box from y 96 (`drawCallout`) | `public/js/main.js` |
 
-Generate masters at **640×360**. If a generator returns a larger 16:9 raster, the pixels must still be chunky enough to nearest-neighbor down to 640×360 without becoming a painting. Drop PNG masters in `public/assets/cutscenes/`. The brief’s target path is the WebP a later change would load from that same folder. This PR does not add those WebPs and does not point the game at them.
+Generate masters at **640×360**. If a generator returns a larger 16:9 raster, the pixels must still be chunky enough to nearest-neighbor down to 640×360 without becoming a painting. Drop PNG masters in `art/cutscenes/`. The brief’s target path is the WebP a later change would load from `public/assets/cutscenes/`. This PR does not add those WebPs and does not point the game at them. A file under `public/assets/` that nothing loads fails `tests/asset-manifest.test.js`.
 
 **Safe area.** Faces, hands, cockpit glass, and the one important prop stay out of the bottom 56 pixels (about y 304–360) and out of the top 24 pixels. Those bands are sky, ceiling, or floor only. Later lines will be drawn there in Press Start 2P. Do not paint a title, a name, a numeral, or a letter anywhere in the picture.
 

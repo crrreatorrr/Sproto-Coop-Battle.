@@ -14,7 +14,7 @@ The game on screen is Sproto Coop Battle. The GitHub repo name ends with a dot. 
 | [IMPLEMENTATION_MAP.md](IMPLEMENTATION_MAP.md) | Trigger, hook, asset path, neighbour lines, new vs re-art |
 | [cutscenes/](cutscenes/) | One file per stretch. Every still has a shot, a hook, and a prompt |
 
-`public/assets/cutscenes/` is an empty inbox (`.gitkeep` only). Finished files belong at `public/assets/cutscenes/<id>.webp`, next to the other shipped art under `public/assets/`. Do not hotlink a chat image. Do not wire the path into `main.js` until Ken says the images exist.
+`art/cutscenes/` is an empty inbox (`.gitkeep` only). Unused art stays out of `public/` until the game requests it: `tests/asset-manifest.test.js` fails on any file under `public/assets/` that no script loads. Finished WebPs belong at `public/assets/cutscenes/<id>.webp`, next to the other shipped art, and only after a later change adds the load. Do not hotlink a chat image. Do not wire the path into `main.js` until Ken says the images exist.
 
 ## How to generate
 
@@ -22,7 +22,7 @@ The game on screen is Sproto Coop Battle. The GitHub repo name ends with a dot. 
 2. New chat per still. Attach only the sheet for whoever is in that frame. Paste the style anchor, then **one** scene prompt. Do not paste two scenes into the same message.
 3. Ask for a single 16:9 picture, 640×360. The game canvas is that size (`index.html`, `#game`).
 4. If a plate, a buckle, a screen, a banner, or a pumpkin comes back with writing, reject it and send the same prompt again with the negative block repeated. Do not paint the letters out by hand in a way that leaves a scar of text.
-5. Save the PNG under `public/assets/cutscenes/<id>.png`. The brief’s target path is the WebP. This PR adds neither the PNG nor the WebP.
+5. Save the PNG under `art/cutscenes/<id>.png`. The brief’s target path is the WebP under `public/assets/cutscenes/`. This PR adds neither the PNG nor the WebP.
 
 The caption is not part of the picture. Today the briefing and the finale are text on a flat panel. Each brief keeps faces and the key prop out of the bottom 56 pixels so a later line can sit there.
 

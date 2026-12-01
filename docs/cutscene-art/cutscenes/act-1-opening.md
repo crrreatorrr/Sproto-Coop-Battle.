@@ -32,7 +32,7 @@ Later lines sit in the bottom 56 pixels, the same sentences `drawBrief` already 
 
 - Filename: `cs-01-heartbeat-door.webp`
 - Target path: `public/assets/cutscenes/cs-01-heartbeat-door.webp`
-- Master inbox: `public/assets/cutscenes/cs-01-heartbeat-door.png`
+- Master inbox: `art/cutscenes/cs-01-heartbeat-door.png`
 - Aspect: 16:9. Pixel size: 640×360, the canvas in `index.html`.
 
 ### Shot
