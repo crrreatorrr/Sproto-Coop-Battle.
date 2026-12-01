@@ -1033,10 +1033,11 @@ function drawBanner(g, snap) {
     g.restore();
     return;
   }
+  const shown = (root.Story && root.Story.bannerSub(snap)) || bn.sub;
   g.globalAlpha = a;
-  g.fillStyle = 'rgba(0,0,0,.5)'; g.fillRect(0, 128, W, bn.sub ? 62 : 44);
+  g.fillStyle = 'rgba(0,0,0,.5)'; g.fillRect(0, 128, W, shown ? 62 : 44);
   text(g, name || bn.text, W / 2, 150, bn.boss ? 18 : 22, bn.power ? '#8ef8ff' : bn.boss ? '#ff6a6a' : '#ffd23d', 'center');
-  if (bn.sub) text(g, bn.sub, W / 2, 176, 8, '#fff', 'center');
+  if (shown) text(g, shown, W / 2, 176, 8, '#fff', 'center', W - 24);
   g.globalAlpha = 1;
 }
 

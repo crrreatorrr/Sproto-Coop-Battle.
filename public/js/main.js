@@ -42,6 +42,73 @@ app.slots = defaultSlots();
 const MENU = (window.SPROTO_OFFLINE ? ['LOCAL PLAY'] : ['LOCAL PLAY', 'HOST ONLINE', 'JOIN ONLINE']).concat(['HUB QUICK', 'HUB ROOM', 'JOIN HUB', 'RETURN TO BAR']);
 const fname = fid => M.fighters[fid].name;
 function toast(s) { app.msg = s; app.msgT = 240; }
+function storyQuery() {
+  if (!window.Story) return { story: false, hubStory: false, warrant: false };
+  if (!app.storyQuery) app.storyQuery = window.Story.enabledFromQuery(location.search);
+  return app.storyQuery;
+}
+function noteLobby() {
+  if (!window.Story || !storyQuery().story || app.lobbyNoted) return;
+  app.lobbyNoted = true;
+  toast(window.Story.lobbyLine());
+}
+function noteHue() {
+  if (!window.Story || !storyQuery().story || app.hueNoted) return;
+  const ids = app.slots.map(s => s.fid);
+  if (ids.some((fid, i) => ids.indexOf(fid) !== i)) { app.hueNoted = true; toast(window.Story.hueLine()); }
+}
+function openBriefing(done) {
+  const Story = window.Story;
+  // Playwright sets navigator.webdriver. Those runs start straight away; a person
+  // still gets the pre-fight page, and the in-run lines play either way.
+  if (!Story || !storyQuery().story || app.briefSeen || navigator.webdriver) { done(); return; }
+  const humans = app.slots.filter(s => !cpuSeat(s)).length;
+  app.brief = Story.briefingFor({ story: true, solo: humans <= 1, mid: app.role !== 'banked' && app.stageSel > 0 });
+  if (!app.brief) { done(); return; }
+  app.briefAfter = done;
+  app.screen = 'brief';
+}
+function closeBrief(cancel) {
+  const done = app.briefAfter;
+  app.brief = null;
+  app.briefAfter = null;
+  if (cancel) { app.screen = app.role === 'banked' ? 'lobby' : 'stages'; return; }
+  app.briefSeen = true;
+  if (done) done();
+}
+function ensureStory(startStage) {
+  const Story = window.Story;
+  if (!Story) return;
+  if (!app.runId) app.runId = newRunId();
+  if (app.story && app.story.runKey === app.runId) return;
+  const q = storyQuery();
+  app.story = Story.createRun({ story: q.story, hubStory: q.hubStory, startStage: startStage | 0, warrant: q.warrant, persist: true });
+  app.story.runKey = app.runId;
+}
+function noteStory(snap) {
+  try { noteStoryNow(snap); } catch (err) { console.warn('[story]', err); }
+}
+function noteStoryNow(snap) {
+  const Story = window.Story;
+  if (!Story || !snap) return;
+  ensureStory(app.story && app.story.runKey === app.runId ? app.story.startStage : (snap.si | 0));
+  if (!app.story) return;
+  app.storyView = Story.feed(app.story, snap);
+  (app.storyView.relics || []).forEach(relic => { if (relic.toast) toast(relic.toast); });
+}
+function wrapStory(text, size, width) {
+  const words = String(text || '').split(' ');
+  const lines = [];
+  let cur = '';
+  g.font = Math.round(size) + 'px ' + R.FONT;
+  words.forEach(word => {
+    const next = cur ? cur + ' ' + word : word;
+    if (cur && g.measureText(next).width > width) { lines.push(cur); cur = word; }
+    else cur = next;
+  });
+  if (cur) lines.push(cur);
+  return lines.slice(0, 5);
+}
 const newRunId = () => Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 10);
 // Marina Anchor Relic: a stage 1 clear in local, hosted or relay play is reported once per run
 // through the hub link, only when the hub opened this page and this device has a human in the run.
@@ -175,6 +242,7 @@ function nextLobbyPick(s, key, d, tier) {
 }
 function cycle(i, key, d, tier) {
   applyLobbyPick(i, key, nextLobbyPick(app.slots[i], key, d, tier), tier);
+  if (key === 'fid') noteHue();
 }
 function selectFighter(i, fid) {
   const s = app.slots[i];
@@ -254,6 +322,7 @@ function onGuestMessage(m) {
     if (app.screen !== 'game') app.runId = newRunId();
     app.slots = m.slots || app.slots; app.screen = 'game';
     for (const e of m.ev || []) { A.play(e); if (e === 'bossdown' && m.s) latchKill(m.s.si, m.s.players); if (e === 'clear' && m.s) stageClear(m.s.si, m.s.god === 1, m.s.players); }
+    if (m.s) noteStory(m.s);
   }
 }
 function broadcastLobby() {
@@ -275,8 +344,11 @@ function startGame() {
     return;
   }
   const cfg = app.slots.map(s => ({ fid: s.fid, weapon: s.weapon, classId: s.classId, ctrl: s.ctrl, owner: s.owner, name: fname(s.fid) }));
+  if (window.Story && storyQuery().story && app.role !== 'banked') window.Story.coverOriginals(cfg);
   app.sim = S.create(cfg, (Math.random() * 2 ** 31) | 0, app.stageSel, { cpuParty: true });
   app.runId = newRunId();
+  app.story = null;
+  ensureStory(app.stageSel);
   app.screen = 'game'; app.paused = false; app.acc = 0;
   R.enterStage(app.sim.stageIdx); // C2: current stage + next, not the old eager pair
 }
@@ -291,6 +363,7 @@ function hostStep() {
   // Boss sheets load through Render.enterStage (drawWorld calls it every frame), which pins the
   // current stage and prefetches the next only when AssetLoader.canPrefetchNext allows it.
   for (const e of sim.events) { A.play(e); app.pendingEv.push(e); if (e === 'bossdown') latchKill(sim.stageIdx, sim.players); if (e === 'clear') stageClear(sim.stageIdx, sim.god, sim.players); }
+  noteStory(S.snapshot(sim));
   sim.events.length = 0;
   if (app.role === 'host' && app.net && app.net.open && ++app.sendTick % 2 === 0) {
     app.net.send({ t: 'snap', s: S.snapshot(sim), ev: app.pendingEv.splice(0), slots: app.slots });
@@ -383,7 +456,12 @@ function openRoster(slot, dev) {
 }
 function closeRoster() { app.roster = null; A.play('menu'); }
 function confirmLobby() {
-  if (app.role === 'banked') { if (app.authority) app.authority.ready(); return; }
+  if (app.role === 'banked') {
+    const ready = () => { if (app.authority) app.authority.ready(); };
+    if (storyQuery().story && !app.briefSeen) { openBriefing(ready); return; }
+    ready();
+    return;
+  }
   if (app.role === 'guest') return;
   if (app.slots.every(cpuSeat)) { toast('Take a seat before starting.'); return; }
   app.screen = 'stages'; app.msgT = 0; app.lobbyDirty = true; A.play('menu');
@@ -401,6 +479,15 @@ function rosterInput(devs) {
 }
 function localDevicesInput() {
   const devs = I.devices();
+  if (app.screen === 'brief') {
+    for (const d of devs) {
+      const p = I.pressed(d);
+      if (p.back) { closeBrief(true); return; }
+      if (p.start) { window.Story.advanceBrief(app.brief, 'skip'); if (app.brief && app.brief.done) closeBrief(false); return; }
+      if (p.ok || p.a) { window.Story.advanceBrief(app.brief, 'next'); if (app.brief && app.brief.done) closeBrief(false); return; }
+    }
+    return;
+  }
   const owner = app.role === 'guest' ? app.myId : app.role === 'banked' && app.authority ? app.authority.accountId() : 0;
   if (app.hub.confirming) {
     for (const d of devs) {
@@ -497,6 +584,7 @@ function localDevicesInput() {
       if (p.p) { app.settings.freePlay = !app.settings.freePlay; P.saveSettings(app.settings); A.play('menu'); }
       if (p.ok || p.start) {
         if (!P.isOpen(app.progress.get(), app.stageSel, app.settings.freePlay)) { A.play('hurt'); return; } // the screen says why
+        if (storyQuery().story && !app.briefSeen) { openBriefing(() => startGame()); return; }
         startGame(); return;
       }
       if (p.back) { app.screen = 'lobby'; app.lobbyDirty = true; return; }
@@ -518,6 +606,13 @@ function localDevicesInput() {
       }
       const mode = app.role === 'guest' ? app.snap && app.snap.mode : app.sim && app.sim.mode;
       const over = mode === 'gameover' || mode === 'victory';
+      const cut = over && app.story && app.story.cutscene && !app.story.cutscene.done && window.Story;
+      if (cut) {
+        if (p.l || p.r) window.Story.cutsceneAdvance(app.story, p.l ? 'left' : 'right');
+        else if (p.start) window.Story.cutsceneAdvance(app.story, 'skip');
+        else if (p.ok || p.a) window.Story.cutsceneAdvance(app.story, 'next');
+        return;
+      }
       if (p.start && over && app.role !== 'guest') {
         // A lost run continues from the stage it ended on: the stage select opens there, not on
         // the stage the run began from (when that stage is open to this player).
@@ -773,8 +868,8 @@ function chooseMenu(k, dev) {
   if (item === 'RETURN TO BAR') { requestHubReturn(false); return; }
   if (item === 'CONTROLLER SETTINGS') { openControls('any', dev); return; }
   if (item && item.startsWith('FULL SCREEN')) { toggleFullscreen(); return; }
-  if (item === 'LOCAL PLAY') { app.role = 'local'; app.screen = 'lobby'; app.slots = defaultSlots(); claimSlot('local', 0, dev); }
-  else if (item === 'HOST ONLINE') { hostOnline(); claimSlot('local', 0, dev); }
+  if (item === 'LOCAL PLAY') { app.role = 'local'; app.screen = 'lobby'; app.slots = defaultSlots(); claimSlot('local', 0, dev); noteLobby(); }
+  else if (item === 'HOST ONLINE') { hostOnline(); claimSlot('local', 0, dev); noteLobby(); }
   else if (item === 'JOIN ONLINE') showJoin('practice');
   else if (item === 'HUB QUICK' || item === 'HUB ROOM' || item === 'JOIN HUB') startHub(item, dev);
 }
@@ -877,6 +972,7 @@ function onKeyDown(e) {
       else if (app.sim) S.toggleGod(app.sim);
     } else lastNine = e.timeStamp;
   } else if (!e.repeat) lastNine = -Infinity;
+  if (e.code === 'Escape' && app.screen === 'brief') { closeBrief(true); return; }
   if (e.code === 'Escape' && app.screen === 'stages') { app.screen = 'lobby'; app.lobbyDirty = true; return; }
   if (e.code === 'Escape' && app.screen === 'lobby') {
     if (app.roster) closeRoster();
@@ -902,6 +998,10 @@ function drawTitle() {
   T(g, 'SPROTO', S.W / 2, 56, 34, '#ffd23d', 'center');
   T(g, 'COOP BATTLE', S.W / 2, 96, 22, '#ff5a5a', 'center');
   T(g, S.SLOTS + ' SPROTOS VS ' + M.bosses.length + ' MACHINE BOSSES', S.W / 2, 124, 8, '#fff', 'center');
+  if (storyQuery().story && window.Story) {
+    g.fillStyle = 'rgba(0,0,0,.55)'; g.fillRect(90, 132, 460, 16);
+    T(g, window.Story.titleLine(), S.W / 2, 140, 8, '#7aff8a', 'center');
+  }
   for (let i = 0; i < S.SLOTS; i++) {
     const o = { f: i % M.fighters.length, st: 'idle', t: app.t + i * 13, z: 0, fc: 1 };
     R.drawFighter(g, o, S.W / 2 - (S.SLOTS - 1) * 40 + i * 80, 214, 0, S.WEAPONS[i].id, S.WEAPONS[i]);
@@ -955,6 +1055,8 @@ function drawStages() {
     g.strokeRect(x + 0.5, y + 0.5, cw - 1, ch - 1);
   }
   const b = M.bosses[app.stageSel];
+  const stageWarn = window.Story && storyQuery().story ? window.Story.stageWarn(app.stageSel, false) : '';
+  if (stageWarn) T(g, stageWarn, S.W / 2, 304, 6, '#ffd23d', 'center', S.W - 16);
   if (P.isOpen(prog, app.stageSel, app.settings.freePlay)) T(g, 'BOSS: ' + b.machines.map(name => name.toUpperCase()).join('  >  ') + (b.phases.length === 1 ? '  (PHASE 1)' : ''), S.W / 2, 316, 8, '#ff8a8a', 'center');
   else T(g, 'LOCKED: CLEAR STAGE ' + app.stageSel + ' FIRST, OR TURN ON FREE PLAY', S.W / 2, 316, 7, '#ff8a8a', 'center');
   const fp = app.settings.freePlay;
@@ -970,6 +1072,7 @@ function drawGame() {
   if (app.role === 'banked') {
     banked = app.authority ? app.authority.view() : null;
     if (!banked || !banked.snapshot) return;
+    noteStory(banked.snapshot);
     snap = lerpSnap(banked.prevSnapshot, banked.snapshot, (performance.now() - banked.snapAt) / (banked.snapGap || 100));
   } else if (app.role === 'guest') {
     if (!app.snap) return;
@@ -982,6 +1085,7 @@ function drawGame() {
   app.slots.forEach((sl, i) => { if (app.role === 'guest' ? sl.ctrl === 'remote' && sl.owner === app.myId : sl.ctrl === 'local') mine.push(i); });
   // End of run: stage reached, time, per-player totals and this browser's best run.
   const over = snap.mode === 'gameover' || snap.mode === 'victory';
+  const cut = app.story && app.story.cutscene && !app.story.cutscene.done;
   A.music(over ? '' : snap.boss && snap.boss.st !== 'dead' ? 'boss' : 'stage', snap.si);
   if (snap.god) app.godSeen = true;
   if (!over) app.summary = null;
@@ -1001,8 +1105,10 @@ function drawGame() {
     }
   }
   R.drawWorld(g, snap, { local: mine, noBanner: over });
-  if (over) {
-    const why = String((snap.banner && snap.banner.sub) || '').replace(' · press START', '');
+  drawStoryFx(snap, over, cut);
+  if (over && !cut) {
+    let why = String((snap.banner && snap.banner.sub) || '').replace(' · press START', '');
+    if (snap.mode === 'gameover' && app.story && app.story.sting) why = (why ? why + ' · ' : '') + app.story.sting;
     const menuKey = (padUI() ? 'VIEW' : 'ESC') + ': MENU';
     const prompt = app.role === 'guest' ? 'WAITING FOR THE HOST · ' + menuKey : app.role === 'banked' ? menuKey : (padUI() ? 'START' : 'ENTER') + ': BACK TO THE LOBBY · ' + menuKey;
     R.drawSummary(g, app.summary.sum, { why, prompt, local: mine, best: app.summary.res.best, newBest: app.summary.res.newBest, god: app.godSeen, blink: Math.floor(app.t / 30) % 2 });
@@ -1018,6 +1124,66 @@ function drawGame() {
   if (app.code) T(g, 'ROOM ' + app.code, S.W - 6, S.H - 6, 6, '#7aff8a', 'right');
 }
 
+function drawCallout(line) {
+  const rows = wrapStory(line.text, 7, S.W - 40);
+  const h = 12 + (line.cap ? 12 : 0) + (line.name ? 12 : 0) + rows.length * 12;
+  const y = 96;
+  g.fillStyle = 'rgba(8,6,16,.92)'; g.fillRect(12, y, S.W - 24, h);
+  g.fillStyle = line.color || '#ffd23d'; g.fillRect(12, y, 3, h);
+  let yy = y + 11;
+  if (line.cap) { T(g, line.cap, 24, yy, 6, '#ffd23d', 'left', S.W - 40); yy += 12; }
+  if (line.name) { T(g, line.name.toUpperCase(), 24, yy, 6, line.color || '#fff', 'left', S.W - 40); yy += 12; }
+  rows.forEach(row => { T(g, row, 24, yy, 7, '#fff', 'left', S.W - 40); yy += 12; });
+}
+function drawStoryFx(snap, over, cut) {
+  try { drawStoryFxNow(snap, over, cut); } catch (err) { console.warn('[story]', err); }
+}
+function drawStoryFxNow(snap, over, cut) {
+  const seen = app.storyView;
+  if (seen && seen.flicker) { g.fillStyle = 'rgba(255,250,240,.22)'; g.fillRect(0, 0, S.W, S.H); }
+  if (seen && seen.orbit && !cut) {
+    g.fillStyle = 'rgba(4,6,18,.78)'; g.fillRect(0, 0, S.W, S.H);
+    T(g, 'A PRESS. A LEDGER.', S.W / 2, S.H / 2 - 8, 10, '#d2c4ff', 'center');
+    T(g, 'NO FACE. NO NAME.', S.W / 2, S.H / 2 + 14, 8, '#fff', 'center');
+  }
+  if (cut) { drawCutscene(); return; }
+  if (!over && seen && seen.line) drawCallout(seen.line);
+}
+function drawCutscene() {
+  const card = window.Story && window.Story.card(app.story);
+  if (!card) return;
+  g.fillStyle = 'rgba(6,5,16,.94)'; g.fillRect(24, 28, S.W - 48, S.H - 56);
+  g.fillStyle = '#ffd23d'; g.fillRect(24, 28, S.W - 48, 3);
+  const rows = wrapStory(card.text, 8, S.W - 80);
+  let y = 58;
+  if (card.name) { T(g, card.name.toUpperCase(), S.W / 2, y, 8, card.color || '#fff', 'center'); y += 22; }
+  rows.forEach(row => { T(g, row, S.W / 2, y, 8, '#fff', 'center', S.W - 80); y += 16; });
+  if (card.choice) {
+    [['WALK OUT', 0], ['THE BAR', 1]].forEach(([label, index]) => {
+      const x = S.W / 2 - 130 + index * 140;
+      g.fillStyle = card.choiceAt === index ? '#ffd23d' : '#241c38';
+      g.fillRect(x, 250, 120, 22);
+      T(g, label, x + 60, 261, 7, card.choiceAt === index ? '#1a1208' : '#fff', 'center');
+      hit(x, 250, 120, 22, () => { app.story.cutscene.choice = index; window.Story.cutsceneAdvance(app.story, 'next'); });
+    });
+    T(g, 'LEFT / RIGHT CHOOSES  ·  ATTACK CONFIRMS', S.W / 2, 292, 6, '#c8c6e0', 'center');
+  }
+  T(g, card.choice ? 'START SKIPS TO THE REVEAL' : 'ATTACK NEXT  ·  START SKIPS TO THE REVEAL', S.W / 2, S.H - 46, 6, '#ffd23d', 'center');
+}
+function drawBrief() {
+  const brief = app.brief;
+  if (!brief) return;
+  const row = brief.rows[brief.index];
+  g.fillStyle = '#100c1c'; g.fillRect(0, 0, S.W, S.H);
+  g.fillStyle = '#ffd23d'; g.fillRect(0, 0, S.W, 3);
+  T(g, 'THE BAR IS CLOSED', S.W / 2, 36, 12, '#ffd23d', 'center');
+  T(g, 'SAME FLOORS. WRONG LIGHT.', S.W / 2, 58, 7, '#fff', 'center');
+  if (row && row.name) T(g, row.name.toUpperCase(), S.W / 2, 110, 8, row.color || '#fff', 'center');
+  wrapStory(row ? row.text : '', 8, S.W - 80).forEach((text, i) => T(g, text, S.W / 2, 140 + i * 18, 8, '#fff', 'center', S.W - 80));
+  T(g, (brief.index + 1) + ' / ' + brief.rows.length, S.W / 2, 250, 7, '#c8c6e0', 'center');
+  T(g, padUI() ? 'A NEXT  ·  START SKIPS  ·  B BACK' : 'ATTACK NEXT  ·  ENTER SKIPS  ·  ESC BACK', S.W / 2, 300, 7, '#ffd23d', 'center');
+  hit(200, 270, 240, 36, () => { window.Story.advanceBrief(app.brief, 'next'); if (app.brief && app.brief.done) closeBrief(false); });
+}
 function drawPauseMenu() {
   const m = app.pauseMenu, items = pauseMenuItems(), game = m.screen === 'game';
   if (m.sel >= items.length) m.sel = 0;
@@ -1153,10 +1319,12 @@ function frameStep(now) {
   g.fillStyle = '#000'; g.fillRect(0, 0, S.W, S.H);
   if (app.screen === 'loading') {
     T(g, app.loadErr ? 'COULD NOT LOAD ART' : 'LOADING SPROTOS…', S.W / 2, S.H / 2 - 8, 10, '#fff', 'center');
+    if (!app.loadErr && storyQuery().story && window.Story) T(g, window.Story.loadingLine(), S.W / 2, S.H / 2 - 26, 7, '#7aff8a', 'center', S.W - 40);
     g.fillStyle = '#3a3558'; g.fillRect(170, S.H / 2 + 16, 300, 6);
     g.fillStyle = '#ffd23d'; g.fillRect(170, S.H / 2 + 16, 300 * (app.loadK || 0), 6);
     if (app.loadErr) T(g, padUI() ? 'A RETRIES' : 'ATTACK OR ENTER RETRIES', S.W / 2, S.H / 2 + 40, 7, '#ff8a8a', 'center');
   }
+  else if (app.screen === 'brief') drawBrief();
   else if (app.screen === 'title' || app.screen === 'join') drawTitle();
   else if (app.screen === 'lobby') drawLobby();
   else if (app.screen === 'stages') drawStages();
