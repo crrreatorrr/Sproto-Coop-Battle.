@@ -149,7 +149,7 @@ async function main() {
 
   const memory = harness();
   const plan = memory.AssetLoader.groups(memory.manifest);
-  assert.strictEqual(plan.startup.length, 8);
+  assert.strictEqual(Array.from(plan.startup).join(), "assets/menus/pier.webp,assets/menus/logo.webp");
   assert.strictEqual(plan.firstBoss.length, 4);
   assert.strictEqual(plan.ufo.length, 8);
   assert.ok(plan.all.includes('assets/fighters/vamp/atlas.webp'));
@@ -162,7 +162,7 @@ async function main() {
   const startup = memory.loader.preload(plan.startup);
   await memory.drain();
   await startup;
-  assert.strictEqual(memory.loader.status().resident.fighter, 4);
+  assert.strictEqual(memory.loader.status().resident.fighter, 0);
   for (let i = 0; i < memory.manifest.bosses.length; i++) {
     memory.loader.enterStage(i, memory.manifest);
     await memory.drain();
@@ -189,7 +189,7 @@ async function main() {
   assert.ok(stat.decoded.boss <= 8 * 1024 * 1024 * 4, 'boss decoded ' + stat.decoded.boss);
   assert.ok(stat.resident.stage <= plan.startup.filter(src => src.includes('/stages/')).length + 2 + memory.AssetLoader.STAGE_EXTRA);
   assert.ok((stat.resident.shadow || 0) <= 2, 'shadow resident ' + stat.resident.shadow);
-  assert.strictEqual(stat.resident.fighter, 4);
+  assert.strictEqual(stat.resident.fighter, 0);
   assert.strictEqual(stat.error, 0);
 
   // A late join gets a separate authored FX bank with its stage; repeated

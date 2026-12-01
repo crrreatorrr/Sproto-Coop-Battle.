@@ -155,8 +155,9 @@ function groups(manifest) {
     transformations.push.apply(transformations, transformPaths(manifest, i));
     actions.push.apply(actions, actionPaths(manifest, i));
   }
-  // The title shows the original first four. All other bodies load when selected.
-  const startup = atlas.slice(0, 4).concat(scenery(0, manifest), scenery(4, manifest));
+  // The boarding pier is character-free; load fighters on entry to the crew or to a stage.
+  const startup = ['assets/menus/pier.webp','assets/menus/logo.webp'];
+  const boards = ['assets/menus/crew-board.webp','assets/menus/chart.webp','assets/menus/radio.webp'];
   const firstBoss = bossPaths(manifest, 0);
   const enemyProjectiles = enemyProjectileSheet();
   const fx = enemyProjectiles ? FX.concat(enemyProjectiles) : FX.slice();
@@ -172,7 +173,8 @@ function groups(manifest) {
     bosses: bosses,
     transformations: transformations,
     actions: actions,
-    all: unique(atlas.concat(motion, [PORTRAITS], stages, bosses, transformations, actions, shadows, UFO, fx)),
+    boards: boards,
+    all: unique(startup.concat(boards, atlas, motion, [PORTRAITS], stages, bosses, transformations, actions, shadows, UFO, fx)),
     scenery: function (i) { return scenery(i, manifest); },
     boss: function (i) { return bossPaths(manifest, i); },
   };
@@ -217,7 +219,7 @@ function budgetOf(manifest, bytesOf, scriptPaths, htmlBytes, deferredScripts) {
   }).sort((a, b) => b - a).slice(0, 4).reduce((total, n) => total + n, 0);
   const deferred = (deferredScripts || DEFERRED_SCRIPTS).filter(path => !scriptPaths.includes(path));
   const firstTransform = transformPaths(manifest, 0).slice(0, 1);
-  const firstStageBytes = titleBytes + sum(firstTransform) + sum(deferred) + lineup + bytesOf(PORTRAITS) + sum(g.firstBoss.concat(g.ufo, g.fx, g.shadows.slice(0, 1)));
+  const firstStageBytes = titleBytes + sum(firstTransform) + sum(deferred) + sum(g.boards) + sum(g.scenery(0)) + lineup + bytesOf(PORTRAITS) + sum(g.firstBoss.concat(g.ufo, g.fx, g.shadows.slice(0, 1)));
   return {
     titleBytes: titleBytes,
     firstStageBytes: firstStageBytes,

@@ -3,8 +3,16 @@
 (function (root) {
 'use strict';
 let ctx = null, master = null, muted = false;
+const mutedKey='sproto-coop-muted-v1';
+try { muted=root.localStorage?.getItem(mutedKey)==='1'; } catch (_) { /* private storage */ }
+function toggle() {
+  muted=!muted;
+  if (master) master.gain.value=muted?0:0.22;
+  try { root.localStorage?.setItem(mutedKey,muted?'1':'0'); } catch (_) { /* session-only */ }
+  return muted;
+}
 function ensure() {
-  if (!ctx) { try { ctx = new (window.AudioContext || window.webkitAudioContext)(); master = ctx.createGain(); master.gain.value = 0.22; master.connect(ctx.destination); } catch (e) { return null; } }
+  if (!ctx) { try { ctx = new (window.AudioContext || window.webkitAudioContext)(); master = ctx.createGain(); master.gain.value = muted ? 0 : 0.22; master.connect(ctx.destination); } catch (e) { return null; } }
   if (ctx.state === 'suspended') ctx.resume();
   return ctx;
 }
@@ -111,5 +119,5 @@ function music(name, stage) {
   if (mus.name && !mus.timer) mus.timer = setInterval(pump, 40);
   if (!mus.name && mus.timer) { clearInterval(mus.timer); mus.timer = null; }
 }
-root.Audio2 = { play, ensure, music, toggle: () => (muted = !muted), isMuted: () => muted };
+root.Audio2 = { play, ensure, music, toggle, isMuted: () => muted };
 })(typeof window !== 'undefined' ? window : globalThis);

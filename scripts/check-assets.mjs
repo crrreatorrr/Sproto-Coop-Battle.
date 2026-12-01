@@ -71,6 +71,14 @@ function jpegSize(buf) {
 export function imageSize(file, buf) {
   if (file.endsWith('.png')) return pngSize(buf);
   if (file.endsWith('.jpg') || file.endsWith('.jpeg')) return jpegSize(buf);
+  // VP8 keyframes carry dimensions in the frame header; extended WebP carries its
+  // canvas in the VP8X chunk (including images with alpha).
+  if (file.endsWith('.webp') && buf.length >= 30 && buf.toString('ascii', 0, 4) === 'RIFF') {
+    const chunk = buf.toString('ascii', 8, 16);
+    if (chunk === 'WEBPVP8X') return { width: 1 + buf.readUIntLE(24, 3), height: 1 + buf.readUIntLE(27, 3) };
+    if (chunk === 'WEBPVP8 ' && buf[23] === 0x9d && buf[24] === 1 && buf[25] === 0x2a)
+      return { width: buf.readUInt16LE(26) & 0x3fff, height: buf.readUInt16LE(28) & 0x3fff };
+  }
   if (file.endsWith('.webp') && buf.length >= 25 && buf.toString('ascii', 0, 4) === 'RIFF' &&
       buf.toString('ascii', 8, 16) === 'WEBPVP8L' && buf[20] === 0x2f) {
     // Lossless WebP stores (width-1) and (height-1) in two 14-bit fields.
@@ -176,6 +184,7 @@ export function inventory() {
   const preloadSet = new Set(preload);
   const preloadCost = { count: 0, bytes: 0, gzipBytes: 0, decodedBytes: 0 };
   const categories = {
+    menu: { count: 0, bytes: 0, gzipBytes: 0, decodedBytes: 0 },
     fighter: { count: 0, bytes: 0, gzipBytes: 0, decodedBytes: 0 },
     stage: { count: 0, bytes: 0, gzipBytes: 0, decodedBytes: 0 },
     ufo: { count: 0, bytes: 0, gzipBytes: 0, decodedBytes: 0 },
@@ -202,7 +211,8 @@ export function inventory() {
       }
       const decoded = record.decodedBytes || 0;
       let cat = 'ufo';
-      if (rel.startsWith('assets/fighters/')) cat = 'fighter';
+      if (rel.startsWith('assets/menus/')) cat = 'menu';
+      else if (rel.startsWith('assets/fighters/')) cat = 'fighter';
       else if (rel.startsWith('assets/stages/')) cat = 'stage';
       else if (rel.startsWith('assets/bosses/')) cat = 'boss';
       else if (rel.startsWith('assets/fx/')) cat = 'fx';
