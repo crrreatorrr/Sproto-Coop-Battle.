@@ -439,11 +439,12 @@
       return state;
     }
 
-    function openRealtime() {
+    // extra: realtime options from net-hub.js, e.g. reconnect.giveUpAfterMs (SDK 0.12).
+    function openRealtime(extra) {
       var live = readLive();
       if (!live || !sdk || !root.HubSDK || !root.HubSDK.realtimeFromSdk) return null;
       var serverUrl = config.serverUrl != null ? config.serverUrl : '';
-      return root.HubSDK.realtimeFromSdk(sdk, { serverUrl: serverUrl });
+      return root.HubSDK.realtimeFromSdk(sdk, Object.assign({}, extra || {}, { serverUrl: serverUrl }));
     }
 
     // Marina Anchor Relic (hub SDK 0.6.4). The game calls this when the sim's 'clear' event fires in
