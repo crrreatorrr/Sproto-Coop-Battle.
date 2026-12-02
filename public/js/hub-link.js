@@ -94,6 +94,7 @@
     if (code === 'ticket_game') return 'Hub ticket was for another game';
     if (code === 'ticket_invalid') return 'Hub ticket was not accepted';
     if (code === 'init_failed') return 'Hub unavailable';
+    if (code === 'timeout') return 'Hub did not answer'; // SDK 0.12 request timeout (15 s)
     return '';
   }
 

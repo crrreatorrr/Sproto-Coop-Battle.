@@ -8,14 +8,21 @@ This phase is session init, Ticket balance, and return only. It does not award T
 
 | Item | Value |
 |---|---|
-| Package | `@metaverse/hub-sdk` 0.9.0 |
-| Hub commit | `a3d94f9` (`main`, merge of PR #196) |
+| Package | `@metaverse/hub-sdk` 0.12.0 |
+| Hub commit | `90dfad3` (branch `claude/fix-all-1201`, not merged yet: the hub pull request must merge first) |
 | Classic script | `vendor/hub-sdk/dist/hub-sdk.iife.js` |
 | Global | `HubSDK` |
-| IIFE sha256 | `d74ffe49c3a59390040e57ad0016d25db194bd68410fbcf5a0e199a1acbe17be` |
+| IIFE sha256 | `019543fa747ab0ee238cb38a414e06d94fff396782fe2217733cd4f82d28fc3c` |
 | Pin | `vendor/hub-sdk/SOURCE.pin.json` |
 
-Vendored with the hub repo's `node scripts/vendor-sdk.mjs` at that commit. 0.9.0 adds `ProgressStore.flushKeepalive()`, `writeSave(data, { keepalive })`, `InitResult.otherRelics` and `EventResult.grantedOther`, plus ESM entry points under `dist/entry/` that this page does not load; the game uses none of them yet, and the IIFE keeps the same `HubSDK` surface it relies on. The hub at that commit also answers `coop.version` with `features: { inputBatch: true, snapshotDelta: true }`; `tests/browser-hub-online.cjs` runs its stand-in the same way (`COOP_STANDIN_FEATURES=0` turns that off) and fails unless batches and deltas were both used. The page loads the file from the game origin (`vendor/hub-sdk/dist/hub-sdk.iife.js` in `dist/`). It is not loaded from a CDN. `npm run build` copies that file into `dist/` and refuses to build if the hash or pin drifts, or if the script contains an HTTP key.
+Vendored with the hub repo's `node scripts/vendor-sdk.mjs` at that commit. The page loads the file from the game origin (`vendor/hub-sdk/dist/hub-sdk.iife.js` in `dist/`). It is not loaded from a CDN. `npm run build` copies that file into `dist/` and refuses to build if the hash or pin drifts, or if the script contains an HTTP key.
+
+What this page uses from 0.10 to 0.12 (all backward compatible, and it still works against a hub that runs the older server):
+
+- **Request timeouts.** Every Nakama HTTP call gives up after 15 s with a retryable `HubSdkError` code `timeout`. A hung `init` with a `#t=` ticket now rejects instead of holding the title forever; the page goes on standalone with the message "Hub did not answer".
+- Not used: `earnTickets` (this page never earns), the `godMode` option, the send queue. The rest of 0.10 and 0.11 only adds game ids.
+
+0.9.0 added `ProgressStore.flushKeepalive()`, `writeSave(data, { keepalive })`, `InitResult.otherRelics` and `EventResult.grantedOther`, plus ESM entry points under `dist/entry/` that this page does not load. The hub also answers `coop.version` with `features: { inputBatch: true, snapshotDelta: true }`; `tests/browser-hub-online.cjs` runs its stand-in the same way (`COOP_STANDIN_FEATURES=0` turns that off) and fails unless batches and deltas were both used.
 
 Nakama's HTTP key is not in this repo. The client server key is left empty except on loopback, where the public dev value `defaultkey` is used. A deploy may set `window.SPROTO_COOP_HUB.serverKey` to the public server key before `hub-config.js`. Do not commit that value.
 
