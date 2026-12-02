@@ -790,13 +790,9 @@
     async function resume(matchId) {
       if (!matchId || leaving) return null;
       await openTransport();
+      // An error answer (maintenance, match_finished, ...) never comes back as a value: the SDK's
+      // rpc throws HubSdkError, which carries retryAt on details / err.retryAt since 0.12.
       var placed = await rpc('coop.resume', { matchId: matchId });
-      if (placed && typeof placed.error === 'string') {
-        var failed = new Error(placed.message || placed.error);
-        failed.code = placed.error;
-        if (placed.retryAt != null) failed.retryAt = placed.retryAt;
-        throw failed;
-      }
       if (!placed || !placed.matchId) throw new Error('checkpoint');
       if (placed.hostTakeover) state.hostTakeover = 0;
       return join(placed.matchId);

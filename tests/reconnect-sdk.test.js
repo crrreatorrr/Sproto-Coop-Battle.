@@ -61,7 +61,11 @@ function world(opts) {
       const env = JSON.parse(text);
       if (env.match_join) this.reply({ cid: env.cid, match: { match_id: env.match_join.match_id, self: { user_id: 'acct-ada', session_id: 'sess' + w.sockets.length, username: 'ada' }, presences: [] } });
       else if (env.match_leave) this.reply({ cid: env.cid });
-      else if (env.rpc) { w.rpcs.push(env.rpc.id); this.reply({ cid: env.cid, rpc: { id: env.rpc.id, payload: '{}' } }); }
+      else if (env.rpc) {
+        w.rpcs.push({ id: env.rpc.id, at: w.clock });
+        const answer = w.answer ? w.answer(env.rpc.id, w.rpcs.filter(r => r.id === env.rpc.id).length) : {};
+        this.reply({ cid: env.cid, rpc: { id: env.rpc.id, payload: JSON.stringify(answer) } });
+      }
       else if (env.match_data_send) w.sent.push({ op: Number(env.match_data_send.op_code), body: JSON.parse(Buffer.from(env.match_data_send.data, 'base64').toString('utf8')) });
       else if (env.cid) this.reply({ cid: env.cid });
     }
@@ -118,7 +122,7 @@ function world(opts) {
     assert.ok(w.sent.some(m => m.op === OP.HELLO), 'HELLO went out again after the re-join');
     await w.advance(30000);
     assert.strictEqual(w.ctl.view().phase, 'playing', 'the 15 s hold no longer runs');
-    assert.deepStrictEqual(w.rpcs.filter(id => id === 'coop.resume'), []);
+    assert.deepStrictEqual(w.rpcs.filter(r => r.id === 'coop.resume'), []);
     console.log('sdk socket drop: RECONNECTING, then the run goes on');
   }
 
@@ -143,8 +147,24 @@ function world(opts) {
     view = w.ctl.view();
     assert.strictEqual(w.sockets.length, opened, 'the SDK gave up: no new sockets');
     assert.strictEqual(view.phase, 'ended');
-    assert.deepStrictEqual(w.rpcs.filter(id => id === 'coop.resume'), [], 'a lost hold is not a server restart');
+    assert.deepStrictEqual(w.rpcs.filter(r => r.id === 'coop.resume'), [], 'a lost hold is not a server restart');
     console.log('sdk socket drop: the seat hold ends the run and the SDK gives up');
+  }
+
+  {
+    // coop.resume answers maintenance with retryAt (unix seconds). The SDK 0.12 error carries it on
+    // details / retryAt, so the next try waits for it instead of the 2 s backoff.
+    const w = world();
+    const wall = Date.now();
+    await w.start();
+    w.answer = (id, n) => (id === 'coop.resume' && n === 1 ? { error: 'maintenance', message: 'draining', retryAt: Math.floor(wall / 1000) + 60 } : id === 'coop.resume' ? { error: 'match_finished' } : {});
+    w.socket().deliver(OP.END, { t: 'end', reason: 'server_shutdown', resume: 'server', matchId: 'm1' });
+    await w.flush();
+    await w.advance(1000);
+    assert.deepStrictEqual(w.rpcs.filter(r => r.id === 'coop.resume').map(r => r.at), [1000]);
+    const wait = w.ctl.view().resumeMs;
+    assert.ok(wait > 50000 && wait <= 60000, 'waits for retryAt, not the 2 s backoff: ' + wait);
+    console.log('sdk maintenance retryAt reaches the resume backoff');
   }
 })().then(() => console.log('reconnect sdk ok'), err => {
   console.error(err);
