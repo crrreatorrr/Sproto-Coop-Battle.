@@ -12,7 +12,7 @@ const root = path.join(__dirname, '..');
 const IIFE = path.join(root, 'vendor/hub-sdk/dist/hub-sdk.iife.js');
 const PIN = path.join(root, 'vendor/hub-sdk/SOURCE.pin.json');
 const EXPECTED = 'd74ffe49c3a59390040e57ad0016d25db194bd68410fbcf5a0e199a1acbe17be';
-const SIM = '2a07199d2a5abbdfdc69bdc9efa538cf5076edfe330f1b22899764a3351de40a';
+const SIM = 'a149e2f86d62768ef58208f11505bd99b9795c4cd824c77cd484e10278a2f218';
 
 function memory() {
   const map = new Map();

@@ -392,7 +392,8 @@ function updatePlayer(state, p) {
 
   if (p.st === 'dead') return; // no automatic revives: dead Sprotos sit out the rest of the stage
   if (p.st === 'down') {
-    p.downT--;
+    // While the boss explodes the stage is already won: nobody bleeds out, the clear stands them up.
+    if (!bossFalling(state)) p.downT--;
     // Humans revive anyone, as often as they like. CPU Sprotos revive anyone too, humans and each
     // other, but each Sproto gets only one CPU revive per life and per stage (p.npcRevived).
     // A human who has pressed nothing for IDLE_AFTER ticks revives nobody: seats left standing
@@ -788,7 +789,7 @@ function meleeHit(state, p, reach, dmg, knockdown, knockF, around, opt) {
     const dx = p.x - b.x;
     if (Math.abs(dx) < half + reach * 0.8 && Math.abs(b.y - p.y) < 32) {
       hits.add('boss');
-      hurtBoss(state, b, p.ctrl === 'cpu' ? Math.ceil(dmg * cpuDmg(state)) : dmg, p);
+      hurtBoss(state, b, p.ctrl === 'cpu' ? Math.ceil(hit * cpuDmg(state)) : hit, p); // Brawler's +10% counts here too
       p.hs = Math.max(p.hs, 3);
     }
   }
@@ -844,8 +845,9 @@ function die(state, p) {
   }
   respawn(state, p, false);
 }
+const bossFalling = state => !!(state.boss && state.boss.st === 'dead');
 function gameOver(state, why) {
-  if (state.mode === 'gameover') return;
+  if (state.mode === 'gameover' || bossFalling(state)) return; // a dead boss must not end the run
   state.mode = 'gameover'; state.banner = { text: 'GAME OVER', sub: why + ' · press START', t: 99999 }; ev(state, 'bossdown');
 }
 
@@ -930,11 +932,20 @@ function breakCrate(state, it) {
 }
 
 // ---------------- UFO (from Sproto Arcade) ----------------
+// sin(x) for the UFO bob, x >= 0, from + - * / and % only (Bhaskara I, within 0.002). The engine's
+// sine can differ in its last bit between V8 and the hub's goja; these operations give the same bits.
+function bobSin(x) {
+  let a = x % (2 * Math.PI);
+  const neg = a > Math.PI;
+  if (neg) a -= Math.PI;
+  const v = 16 * a * (Math.PI - a) / (5 * Math.PI * Math.PI - 4 * a * (Math.PI - a));
+  return neg ? -v : v;
+}
 function updateUfoPilot(state, p, pressA, pressS) {
   const inp = p.in;
   const mx = (inp.r ? 1 : 0) - (inp.l ? 1 : 0), my = (inp.d ? 1 : 0) - (inp.u ? 1 : 0);
   p.vx = p.vx * 0.85 + mx * 0.6; p.vy = p.vy * 0.85 + my * 0.4; p.vz = 0;
-  p.z += (46 + Math.sin(state.t / 9) * 3 - p.z) * 0.2;
+  p.z += (46 + bobSin(state.t / 9) * 3 - p.z) * 0.2;
   if (mx) p.face = mx;
   if (p.shotCd > 0) p.shotCd--;
   if (p.ballCd > 0) p.ballCd--;
@@ -1320,7 +1331,7 @@ function updateBoss(state) {
   }
   // Contact damage, only once the rush has started: the wind-up is the warning, not a hit.
   const windup = arch === 'charger' ? CHARGER_WINDUP : 24;
-  for (const p of ps) if (Math.abs(p.x - b.x) < b.w * 0.35 && Math.abs(p.y - b.y) < 16 && p.z < 30 && b.st === 'charge' && b.t >= windup) hurtPlayer(state, p, arch === 'charger' ? 12 + Math.round(ramp(state.stageIdx)) : 16 + Math.round(ramp(state.stageIdx)) * 1.5, Math.sign(p.x - b.x) || 1, true); // the charger rushes more often, for less
+  for (const p of ps) if (Math.abs(p.x - b.x) < b.w * 0.35 && Math.abs(p.y - b.y) < 16 && p.z < 30 && b.st === 'charge' && b.t >= windup) hurtPlayer(state, p, arch === 'charger' ? 12 + Math.round(ramp(state.stageIdx)) : 16 + Math.round(ramp(state.stageIdx) * 1.5), Math.sign(p.x - b.x) || 1, true); // the charger rushes more often, for less; whole hit points
 
   if (b.st === 'idle') {
     // Drift toward a lane near the target, keep distance from the group.

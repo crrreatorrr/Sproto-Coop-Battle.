@@ -911,3 +911,91 @@ function drive(g, me, seq) { for (const inp of seq) { me.in = { ...PN, ...inp };
   assert.strictEqual(b.boss.maxHp, 3990);
   console.log('drop-in rescale ok');
 }
+
+// ---------- fix-all QA (re-pin) ----------
+// A boss that is already exploding must not end the run: downed Sprotos wait for the clear.
+{
+  const g = Sim.create(Array.from({ length: Sim.SLOTS }, (_, i) => ({ fid: i, weapon: i, ctrl: i < 1 ? 'local' : 'cpu' })), 7);
+  g.stage.waves.forEach(x => (x.done = true)); g.camX = g.stage.len; g.lockX = null;
+  for (let i = 0; i < 600 && !(g.boss && g.boss.st === 'idle'); i++) { g.players.forEach(p => { p.in = { ...PN }; p.inv = 9999; }); Sim.step(g); g.events.length = 0; }
+  assert.ok(g.boss && g.boss.st === 'idle', 'the boss fight started');
+  // The boss dies with its last hit while the only human is down on a last life and every CPU is out.
+  g.players.forEach((p, k) => {
+    if (k === 0) Object.assign(p, { hp: 0, st: 'down', downT: 5, revive: 0, lives: 1, inv: 0 });
+    else Object.assign(p, { hp: 0, st: 'dead', dead: true, lives: 0 });
+  });
+  Object.assign(g.boss, { hp: 0, st: 'dead', t: 0 });
+  for (let i = 0; i < 400 && g.mode === 'play'; i++) { g.players.forEach(p => { if (p.ctrl !== 'cpu') p.in = { ...PN }; }); Sim.step(g); g.events.length = 0; }
+  assert.strictEqual(g.mode, 'clear', 'a dead boss clears the stage instead of GAME OVER');
+  assert.strictEqual(g.players[0].st, 'idle', 'the downed human stands up at the clear');
+  console.log('dead boss never ends the run ok');
+}
+
+// Brawler's +10% applies to melee hits on a boss too, and boss charge hits are whole numbers.
+{
+  const fidOf = id => Sim.PASSIVES.findIndex(p => p.id === id);
+  const bossFight = (stage, fid) => {
+    const g = Sim.create(Array.from({ length: Sim.SLOTS }, (_, i) => ({ fid: i ? i : fid, weapon: 0, ctrl: i < 1 ? 'local' : 'cpu' })), 31, stage);
+    g.stage.waves.forEach(x => (x.done = true)); g.camX = g.stage.len; g.lockX = null;
+    for (let i = 0; i < 600 && !(g.boss && g.boss.st === 'idle'); i++) { g.players.forEach(p => { p.in = { ...PN }; p.inv = 9999; }); Sim.step(g); g.events.length = 0; }
+    g.players.forEach((p, k) => { if (k) Object.assign(p, { st: 'dead', dead: true }); });
+    return g;
+  };
+  const bossHit = fid => {
+    const g = bossFight(0, fid), b = g.boss, me = g.players[0];
+    Object.assign(me, { fid, x: b.x - b.w / 2 - 6, y: b.y, z: 0, st: 'idle', t: 0, inv: 9999, face: 1, combo: 0 });
+    Object.assign(b, { st: 'idle', t: 0, hp: b.maxHp });
+    const hp0 = b.hp;
+    me.in = { ...PN, a: 1 }; Sim.step(g);
+    for (let i = 0; i < 8; i++) { me.in = { ...PN }; Sim.step(g); }
+    return hp0 - b.hp;
+  };
+  const plain = bossHit(fidOf('medic')), brawler = bossHit(fidOf('brawler'));
+  assert.ok(plain > 0, 'the plain hit lands on the boss');
+  assert.strictEqual(brawler, Math.round(plain * 1.1), 'Brawler +10% on a boss: ' + plain + ' -> ' + brawler);
+  // Stage 4 (a bomber, ramp 3): 16 + 3 x 1.5 = 20.5 before the fix.
+  const g = bossFight(3, 0), b = g.boss, me = g.players[0];
+  assert.notStrictEqual(Sim.BOSS_ARCHETYPES[b.arch], 'charger');
+  Object.assign(me, { x: b.x, y: b.y, z: 0, st: 'idle', t: 0, inv: 0, hp: 100 });
+  Object.assign(b, { st: 'charge', t: 40 });
+  me.in = { ...PN }; Sim.step(g);
+  assert.ok(me.hp < 100, 'the charge hit');
+  assert.ok(Number.isInteger(me.hp), 'charge damage is a whole number: ' + me.hp);
+  console.log('Brawler on bosses and whole charge damage ok');
+}
+
+// The UFO bob uses no Math.sin (V8 and the hub's goja may differ in its last bit).
+{
+  const fs = require('fs'), path = require('path');
+  for (const f of ['sim.js', 'ai.js', 'combat.js', 'net-protocol.js']) {
+    const src = fs.readFileSync(path.join(__dirname, '..', 'public', 'js', f), 'utf8');
+    assert.ok(!/Math\.(sin|cos|tan|atan2?|exp|log)\b/.test(src), f + ' uses no engine-dependent transcendental Math');
+  }
+  const g = Sim.create(Array.from({ length: Sim.SLOTS }, (_, i) => ({ fid: i, weapon: i, ctrl: i < 1 ? 'local' : 'cpu' })), 12);
+  const me = g.players[0];
+  Object.assign(me, { st: 'ufo', ufoT: 99999, ufoShield: 9, z: 46 });
+  let lo = 99, hi = 0;
+  for (let i = 0; i < 400; i++) { me.in = { ...PN }; me.inv = 999; Sim.step(g); g.events.length = 0; if (i > 60) { lo = Math.min(lo, me.z); hi = Math.max(hi, me.z); } }
+  assert.ok(lo > 41 && lo < 45 && hi > 47 && hi < 51, 'the UFO still bobs about 46 +/- 3: ' + lo + '..' + hi);
+  console.log('UFO bob without Math.sin ok');
+}
+
+// A CPU tapping Special for the spin does not hold Down, so the tap is a spin, not a one-tick block.
+{
+  const g = Sim.create(Array.from({ length: Sim.SLOTS }, (_, i) => ({ fid: i, weapon: 0, ctrl: i < 1 ? 'local' : 'cpu' })), 61);
+  for (let i = 0; i < 60; i++) { g.players.forEach(p => { if (p.ctrl !== 'cpu') p.in = { ...PN }; }); Sim.step(g); g.events.length = 0; }
+  g.enemies.length = 0; g.items.length = 0; g.projs.length = 0; g.stage.waves.forEach(w => (w.done = true)); g.lockX = g.camX;
+  const cpu = g.players[1];
+  g.players.forEach((p, k) => { if (k > 1) Object.assign(p, { st: 'dead', dead: true }); });
+  Object.assign(g.players[0], { x: g.camX + 40, y: 20, st: 'idle', inv: 9999 });
+  Object.assign(cpu, { x: g.camX + 200, y: 60, z: 0, st: 'idle', t: 0, inv: 9999, hp: 100, face: 1, powers: [] });
+  cpu.ai.t = 3; // away from the 17-tick attack rhythm
+  for (let k = 0; k < 3; k++) foe(g, cpu.x + 20 + k * 6, cpu.y, { cd: 9999, st: 'idle' }); // a crowd; seat 1 lines up 6 below it
+  const rng = Sim.rng;
+  Sim.rng = () => 0; // the 2% spin roll
+  try { g.players[0].in = { ...PN }; Sim.step(g); g.events.length = 0; } finally { Sim.rng = rng; }
+  assert.strictEqual(cpu.st, 'block', 'the CPU pressed Special');
+  g.players[0].in = { ...PN }; Sim.step(g); g.events.length = 0;
+  assert.strictEqual(cpu.st, 'special', 'the released tap is the spin attack');
+  console.log('CPU spin tap ok');
+}
