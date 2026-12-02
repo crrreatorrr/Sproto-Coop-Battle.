@@ -133,7 +133,9 @@ function pad(down) {
   assert.strictEqual(I.pressed('gp0').ok, 0, 'the hub A press does not leak in');
   assert.strictEqual(I.read('gp0').j, 0);
   pads[0] = pad([]); I.poll(16); I.pressed('gp0');
+  assert.strictEqual(I.padPressed(), false, 'no pad press this frame');
   pads[0] = pad([0]); I.poll(32);
+  assert.strictEqual(I.padPressed(), true, 'a pad press this frame (main.js starts sound on it)');
   assert.strictEqual(I.lastKind(), 'pad', 'a pad press switches prompts to pad');
   let p = I.pressed('gp0');
   assert.strictEqual(p.ok, 1, 'a new A press confirms');

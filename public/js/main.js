@@ -1457,6 +1457,8 @@ function drawControls() {
 function frameStep(now) {
   const dt = Math.min(250, now - (app.last || now)); app.last = now; app.t++;
   I.poll(now);
+  // Gamepad-only players: try to start sound on a pad press, and say once if the browser wants a key or click.
+  if (I.padPressed() && !app.soundHinted && A.padNeedsGesture() && !A.isMuted()) { app.soundHinted = true; toast('SOUND IS OFF UNTIL A KEY PRESS OR CLICK'); }
   noteRole();
   if (app.screen === 'lobby') {
     if (!window.PartyPicker && !app.partyLoading) {
