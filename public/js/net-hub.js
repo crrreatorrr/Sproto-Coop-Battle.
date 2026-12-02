@@ -8,7 +8,7 @@
   var FINGERPRINT = '3fddedd1b65c0e2d71600e54822e0db5c66b45ac765535b7d0e88c2cf262e97b';
   var OP = {
     HELLO: 1, WELCOME: 2, READY: 3, START: 4, INPUT: 10, SNAPSHOT: 11, SEATS: 12,
-    REJECT: 13, RESUME: 14, END: 15, RELEASE: 16, PING: 17, PONG: 18, COMMAND: 19,
+    REJECT: 13, RESUME: 14, END: 15, RELEASE: 16, PING: 17, PONG: 18, COMMAND: 19, RECEIPT: 20,
   };
   var DEVICES = ['k1', 'k2', 'gp0', 'gp1', 'gp2', 'gp3'];
   var SEATS = 4; // Sim.SLOTS: up to four Sprotos; a seat nobody holds stays empty
@@ -313,10 +313,24 @@
     else if (reason === 'stale') { state.bias += 1; state.lastBias = now; }
   }
   // The match opcode rewards field stays 0 and is not a receipt. A message that
-  // claims rewards cannot become a displayed award. payoutCopy only names +20
-  // or a zero when a receipt object is passed in by a test or a future reader.
+  // claims rewards cannot become a displayed award. The hub's RECEIPT (opcode 20,
+  // one per account after its boss clear settles) is the only receipt: its status
+  // names the line, and the balance on screen still comes from tickets.balance.
+  var RECEIPT_STATUS = { paid: 1, already_claimed: 1, capped: 1, not_paid: 1 };
+  function takeReceipt(msg) {
+    if (!msg || msg.t !== 'receipt' || !RECEIPT_STATUS[msg.status]) return null;
+    var tickets = typeof msg.tickets === 'number' && isFinite(msg.tickets) ? msg.tickets : 0;
+    return { boss: String(msg.boss || ''), status: String(msg.status), tickets: tickets, reason: String(msg.reason || '') };
+  }
   function payoutCopy(receipt) {
     if (!receipt || typeof receipt !== 'object' || Array.isArray(receipt)) return 'TICKETS PAID BY SERVER, SEE BALANCE';
+    if (receipt.status) {
+      if (receipt.status === 'paid') return receipt.tickets === 20 ? '+20 TICKETS' : 'TICKETS PAID BY SERVER, SEE BALANCE';
+      if (receipt.status === 'already_claimed') return 'ALREADY CLAIMED TODAY';
+      if (receipt.status === 'capped') return 'TICKET CAP REACHED, 0 TICKETS';
+      if (receipt.status === 'not_paid') return '0 TICKETS';
+      return 'TICKETS PAID BY SERVER, SEE BALANCE';
+    }
     var reason = String(receipt.reason || '');
     if (reason === 'already_paid') return 'ALREADY CLAIMED TODAY';
     if (receipt.paid === true && receipt.tickets === 20 && reason === 'clear') return '+20 TICKETS';
@@ -349,8 +363,14 @@
       state.message = op === OP.RESUME ? 'Rejoined. Lives and items stayed on the server.' : '';
       return;
     }
+    if (op === OP.RECEIPT) {
+      var receipt = takeReceipt(msg);
+      if (receipt) state.receipt = receipt;
+      return;
+    }
     if (op === OP.START) {
       if (msg.stageIndex) state.importedRestart += 1;
+      state.receipt = null;
       state.phase = 'playing';
       state.banked = true;
       state.stageIndex = 0;
@@ -435,7 +455,7 @@
       banked: state.banked && !state.practiceFallback && !state.replaced,
       practiceFallback: state.practiceFallback,
       rewards: 0,
-      receipt: null,
+      receipt: state.receipt ? Object.assign({}, state.receipt) : null,
       payout: payoutCopy(state.receipt),
       hostTakeover: 0,
       acceptClientState: 0,

@@ -31,6 +31,31 @@ assert.strictEqual(view.receipt, null);
 assert.strictEqual(view.payout, NEUTRAL);
 assert.strictEqual(state.receipt, null);
 
+// The hub's per-account RECEIPT (opcode 20) after a boss clear settles: shown, never added up.
+assert.strictEqual(NetHub.OP.RECEIPT, 20);
+const receiptLine = body => {
+  const st = NetHub.createState();
+  st.banked = true; st.phase = 'playing';
+  NetHub.applyMessage(st, NetHub.OP.RECEIPT, body, 2);
+  return { view: NetHub.viewOf(st, 2), state: st };
+};
+assert.strictEqual(receiptLine({ t: 'receipt', boss: '01-marina-bront', status: 'paid', tickets: 20, reason: '', rewards: 0 }).view.payout, '+20 TICKETS');
+assert.strictEqual(receiptLine({ t: 'receipt', boss: '01-marina-bront', status: 'already_claimed', tickets: 0, reason: 'already_paid', rewards: 0 }).view.payout, 'ALREADY CLAIMED TODAY');
+assert.strictEqual(receiptLine({ t: 'receipt', boss: '01-marina-bront', status: 'capped', tickets: 0, reason: 'daily_ticket_cap', rewards: 0 }).view.payout, 'TICKET CAP REACHED, 0 TICKETS');
+assert.strictEqual(receiptLine({ t: 'receipt', boss: '01-marina-bront', status: 'not_paid', tickets: 0, reason: 'afk', rewards: 0 }).view.payout, '0 TICKETS');
+// Nonsense stays on the neutral line: an unknown status, a paid amount the hub never pays, no t.
+assert.strictEqual(receiptLine({ t: 'receipt', status: 'jackpot', tickets: 20 }).view.payout, NEUTRAL);
+assert.strictEqual(receiptLine({ t: 'receipt', status: 'paid', tickets: 500 }).view.payout, NEUTRAL);
+assert.strictEqual(receiptLine({ status: 'paid', tickets: 20 }).view.payout, NEUTRAL);
+{
+  const { view, state: st } = receiptLine({ t: 'receipt', boss: '01-marina-bront', status: 'paid', tickets: 20, reason: '', rewards: 20 });
+  assert.strictEqual(view.rewards, 0, 'a receipt never becomes a reward to add');
+  assert.deepStrictEqual(view.receipt, { boss: '01-marina-bront', status: 'paid', tickets: 20, reason: '' });
+  // A new run starts on the neutral line again.
+  NetHub.applyMessage(st, NetHub.OP.START, { t: 'start', seats: [] }, 3);
+  assert.strictEqual(NetHub.viewOf(st, 3).payout, NEUTRAL);
+}
+
 assert.ok(main.includes('PRACTICE — NO TICKETS'));
 assert.ok(!main.includes('NO HUB REWARDS'));
 assert.ok(main.includes(NEUTRAL));

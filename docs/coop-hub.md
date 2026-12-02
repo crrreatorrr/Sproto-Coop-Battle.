@@ -103,4 +103,6 @@ This page described phase C1. Since then:
 - The hub's Bar cabinet lists Coop Battle next to Sproto Fighter and Sproto Arcade (metaverse-hub `apps/hub/src/realms/plaza/config.ts`), so the hub menu launches it.
 - Banked play in the hub's `sproto_coop` match landed in C4 (`docs/coop-online.md`). Verified boss clears there pay 20 Tickets on the server (hub H3-C, migration `0041_coop_boss_receipt`; see `docs/coop-release.md`).
 
+- The hub (from its `claude/fix-all-1201` release) sends each account a RECEIPT (opcode 20, `{t:'receipt', boss, status, tickets, reason, rewards:0}`) after its boss clear settles. `net-hub.js` shows it on the banked pay line: `paid` with 20 is `+20 TICKETS`, `already_claimed` is `ALREADY CLAIMED TODAY`, `capped` is `TICKET CAP REACHED, 0 TICKETS`, `not_paid` is `0 TICKETS`; anything else, and every run until a receipt arrives (or an older hub that sends none), stays on `TICKETS PAID BY SERVER, SEE BALANCE`. A new run clears it. The receipt is never added to anything: the number on screen is still `tickets.balance`, read again at the clear. A `receipt` or `rewards` field on any other message is still ignored.
+
 Practice play on this page still pays nothing.

@@ -38,7 +38,7 @@ The pause menu (Esc or P on the keyboard, Start on a pad) and a background tab h
 - Rewards are still 0. This client has no payout, score, or ledger call. Do not treat a snapshot, a RESUME export, or a local practice clear as a receipt.
 - Eligibility facts stay on the server: present at encounter start, reconnect grace, AFK from neutral input, one row per account. Six local devices are one account. A join after START is not present at the start.
 - God Mode, stage select, pause, and client state are rejected. Practice still has them.
-- Terminal day, boss id, and the 200-session cap are server concerns. The client must keep showing 0 until a server receipt exists.
+- Terminal day, boss id, and the 200-session cap are server concerns. The client must keep showing 0 until a server receipt exists. The hub's per-account RECEIPT (opcode 20) is that receipt: it only names the pay line (see `docs/coop-hub.md`), and the balance still comes from `tickets.balance`.
 - The authoritative client was exercised against a stand-in that runs the C3 sim and the H2-C opcodes over the real SDK WebSocket. It was not a deployed Nakama process.
 
 ## Evidence
