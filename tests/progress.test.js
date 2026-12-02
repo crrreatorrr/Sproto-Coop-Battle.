@@ -138,4 +138,19 @@ function fakeStore(initial) {
   assert.strictEqual(old.victory, true);
 }
 
+// Clear toasts. A banked run's weapon tier is the server's (its own verified clears), so the toast
+// never comes from this browser's progress there; it follows the seat's tier from the server.
+{
+  const d = P.blank();
+  const c = P.clearStage(d, 1);
+  assert.ok(c.weaponOpened && c.opened);
+  assert.strictEqual(P.clearToast(c, c.data, false), 'TIER 2 WEAPONS UNLOCKED FOR ALL CLASSES');
+  assert.strictEqual(P.clearToast(c, c.data, true), 'STAGE 2 UNLOCKED', 'banked: no tier from client progress');
+  assert.strictEqual(P.clearToast(P.clearStage(c.data, 1), c.data, false), '', 'a repeat clear says nothing');
+  assert.strictEqual(P.serverTierToast(0, 3), '', 'the first tier seen is not a new unlock');
+  assert.strictEqual(P.serverTierToast(2, 2), '');
+  assert.strictEqual(P.serverTierToast(3, 2), '');
+  assert.strictEqual(P.serverTierToast(2, 3), 'TIER 3 WEAPONS UNLOCKED FOR ALL CLASSES');
+}
+
 console.log('progress ok');
