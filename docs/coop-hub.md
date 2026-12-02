@@ -8,14 +8,24 @@ This phase is session init, Ticket balance, and return only. It does not award T
 
 | Item | Value |
 |---|---|
-| Package | `@metaverse/hub-sdk` 0.9.0 |
-| Hub commit | `a3d94f9` (`main`, merge of PR #196) |
+| Package | `@metaverse/hub-sdk` 0.12.0 |
+| Hub commit | `90dfad3` (branch `claude/fix-all-1201`, not merged yet: the hub pull request must merge first) |
 | Classic script | `vendor/hub-sdk/dist/hub-sdk.iife.js` |
 | Global | `HubSDK` |
-| IIFE sha256 | `d74ffe49c3a59390040e57ad0016d25db194bd68410fbcf5a0e199a1acbe17be` |
+| IIFE sha256 | `019543fa747ab0ee238cb38a414e06d94fff396782fe2217733cd4f82d28fc3c` |
 | Pin | `vendor/hub-sdk/SOURCE.pin.json` |
 
-Vendored with the hub repo's `node scripts/vendor-sdk.mjs` at that commit. 0.9.0 adds `ProgressStore.flushKeepalive()`, `writeSave(data, { keepalive })`, `InitResult.otherRelics` and `EventResult.grantedOther`, plus ESM entry points under `dist/entry/` that this page does not load; the game uses none of them yet, and the IIFE keeps the same `HubSDK` surface it relies on. The hub at that commit also answers `coop.version` with `features: { inputBatch: true, snapshotDelta: true }`; `tests/browser-hub-online.cjs` runs its stand-in the same way (`COOP_STANDIN_FEATURES=0` turns that off) and fails unless batches and deltas were both used. The page loads the file from the game origin (`vendor/hub-sdk/dist/hub-sdk.iife.js` in `dist/`). It is not loaded from a CDN. `npm run build` copies that file into `dist/` and refuses to build if the hash or pin drifts, or if the script contains an HTTP key.
+Vendored with the hub repo's `node scripts/vendor-sdk.mjs` at that commit. The page loads the file from the game origin (`vendor/hub-sdk/dist/hub-sdk.iife.js` in `dist/`). It is not loaded from a CDN. `npm run build` copies that file into `dist/` and refuses to build if the hash or pin drifts, or if the script contains an HTTP key.
+
+What this page uses from 0.10 to 0.12 (all backward compatible, and it still works against a hub that runs the older server):
+
+- **Request timeouts.** Every Nakama HTTP call gives up after 15 s with a retryable `HubSdkError` code `timeout`. A hung `init` with a `#t=` ticket now rejects instead of holding the title forever; the page goes on standalone with the message "Hub did not answer".
+- **Reconnect state and cap.** `openRealtime` sets `reconnect.giveUpAfterMs` to the server's 15 s seat hold (`NetHub.RECONNECT_MS`). A socket drop turns the realtime `'reconnecting'` (the SDK's `onState`) while the match stays joined, and a banked run shows "RECONNECTING Ns — NOT A LOCAL HOST"; when every match has re-joined and the state is `'open'` again, the run goes back to playing. If the hold runs out first, the run ends as `reconnect_timeout`, the tab leaves the match and the SDK stops trying (a late `rejoin_failed` after the hold is not taken for a server restart). Before 0.12 an unlimited reconnect never closed the match, so the countdown never appeared. `tests/reconnect-sdk.test.js` drives the vendored IIFE over a fake socket.
+- **Error details.** `HubSdkError.details` and `err.retryAt` (epoch ms) carry the server's `retryAt`, so a `maintenance` answer from `coop.resume` waits until then. Older SDKs dropped it, and `net-hub.js` read `retryAt` from an error body the SDK never returns as a value (that dead branch is gone), so the resume fell back to its 1/2/4/8/15 s backoff.
+- **`MatchHandle.send`** returns `false` while reconnecting. Inputs are not queued: they are stamped for frames the server will have passed, and the server holds the seat while the socket is down. `onRejoin` sends HELLO again.
+- Not used: `earnTickets` (this page never earns), the `godMode` option, the send queue. The rest of 0.10 and 0.11 only adds game ids.
+
+0.9.0 added `ProgressStore.flushKeepalive()`, `writeSave(data, { keepalive })`, `InitResult.otherRelics` and `EventResult.grantedOther`, plus ESM entry points under `dist/entry/` that this page does not load. The hub also answers `coop.version` with `features: { inputBatch: true, snapshotDelta: true }`; `tests/browser-hub-online.cjs` runs its stand-in the same way (`COOP_STANDIN_FEATURES=0` turns that off) and fails unless batches and deltas were both used.
 
 Nakama's HTTP key is not in this repo. The client server key is left empty except on loopback, where the public dev value `defaultkey` is used. A deploy may set `window.SPROTO_COOP_HUB.serverKey` to the public server key before `hub-config.js`. Do not commit that value.
 
@@ -92,5 +102,7 @@ This page described phase C1. Since then:
 
 - The hub's Bar cabinet lists Coop Battle next to Sproto Fighter and Sproto Arcade (metaverse-hub `apps/hub/src/realms/plaza/config.ts`), so the hub menu launches it.
 - Banked play in the hub's `sproto_coop` match landed in C4 (`docs/coop-online.md`). Verified boss clears there pay 20 Tickets on the server (hub H3-C, migration `0041_coop_boss_receipt`; see `docs/coop-release.md`).
+
+- The hub (from its `claude/fix-all-1201` release) sends each account a RECEIPT (opcode 20, `{t:'receipt', boss, status, tickets, reason, rewards:0}`) after its boss clear settles. `net-hub.js` shows it on the banked pay line: `paid` with 20 is `+20 TICKETS`, `already_claimed` is `ALREADY CLAIMED TODAY`, `capped` is `TICKET CAP REACHED, 0 TICKETS`, `not_paid` is `0 TICKETS`; anything else, and every run until a receipt arrives (or an older hub that sends none), stays on `TICKETS PAID BY SERVER, SEE BALANCE`. A new run clears it. The receipt is never added to anything: the number on screen is still `tickets.balance`, read again at the clear. A `receipt` or `rewards` field on any other message is still ignored.
 
 Practice play on this page still pays nothing.

@@ -8,7 +8,7 @@
   var FINGERPRINT = '3fddedd1b65c0e2d71600e54822e0db5c66b45ac765535b7d0e88c2cf262e97b';
   var OP = {
     HELLO: 1, WELCOME: 2, READY: 3, START: 4, INPUT: 10, SNAPSHOT: 11, SEATS: 12,
-    REJECT: 13, RESUME: 14, END: 15, RELEASE: 16, PING: 17, PONG: 18, COMMAND: 19,
+    REJECT: 13, RESUME: 14, END: 15, RELEASE: 16, PING: 17, PONG: 18, COMMAND: 19, RECEIPT: 20,
   };
   var DEVICES = ['k1', 'k2', 'gp0', 'gp1', 'gp2', 'gp3'];
   var SEATS = 4; // Sim.SLOTS: up to four Sprotos; a seat nobody holds stays empty
@@ -16,6 +16,8 @@
   var RPC_OK = { 'coop.version': 1, 'coop.room_create': 1, 'coop.room_join': 1, 'coop.queue_cancel': 1, 'coop.resume': 1, 'coop.metrics': 1 };
   var SIM_MS = 1000 / 60;
   var RECONNECT_MS = 15000;
+  // The SDK stops reconnecting once the server's seat hold is over (SDK 0.12 giveUpAfterMs).
+  var REALTIME_OPTIONS = { reconnect: { giveUpAfterMs: RECONNECT_MS } };
   // After a server restart, coop.resume is retried with backoff for this long. A
   // maintenance answer with retryAt can stretch the window, up to RESUME_MAINT_MAX_MS.
   var RESUME_WINDOW_MS = 180000;
@@ -119,6 +121,7 @@
       livesAtDrop: null,
       enabled: null,
       reconnectUntil: 0,
+      dropPhase: '',
       restarting: false,
       resumeAt: 0,
       stageIndex: 0,
@@ -310,10 +313,24 @@
     else if (reason === 'stale') { state.bias += 1; state.lastBias = now; }
   }
   // The match opcode rewards field stays 0 and is not a receipt. A message that
-  // claims rewards cannot become a displayed award. payoutCopy only names +20
-  // or a zero when a receipt object is passed in by a test or a future reader.
+  // claims rewards cannot become a displayed award. The hub's RECEIPT (opcode 20,
+  // one per account after its boss clear settles) is the only receipt: its status
+  // names the line, and the balance on screen still comes from tickets.balance.
+  var RECEIPT_STATUS = { paid: 1, already_claimed: 1, capped: 1, not_paid: 1 };
+  function takeReceipt(msg) {
+    if (!msg || msg.t !== 'receipt' || !RECEIPT_STATUS[msg.status]) return null;
+    var tickets = typeof msg.tickets === 'number' && isFinite(msg.tickets) ? msg.tickets : 0;
+    return { boss: String(msg.boss || ''), status: String(msg.status), tickets: tickets, reason: String(msg.reason || '') };
+  }
   function payoutCopy(receipt) {
     if (!receipt || typeof receipt !== 'object' || Array.isArray(receipt)) return 'TICKETS PAID BY SERVER, SEE BALANCE';
+    if (receipt.status) {
+      if (receipt.status === 'paid') return receipt.tickets === 20 ? '+20 TICKETS' : 'TICKETS PAID BY SERVER, SEE BALANCE';
+      if (receipt.status === 'already_claimed') return 'ALREADY CLAIMED TODAY';
+      if (receipt.status === 'capped') return 'TICKET CAP REACHED, 0 TICKETS';
+      if (receipt.status === 'not_paid') return '0 TICKETS';
+      return 'TICKETS PAID BY SERVER, SEE BALANCE';
+    }
     var reason = String(receipt.reason || '');
     if (reason === 'already_paid') return 'ALREADY CLAIMED TODAY';
     if (receipt.paid === true && receipt.tickets === 20 && reason === 'clear') return '+20 TICKETS';
@@ -346,8 +363,14 @@
       state.message = op === OP.RESUME ? 'Rejoined. Lives and items stayed on the server.' : '';
       return;
     }
+    if (op === OP.RECEIPT) {
+      var receipt = takeReceipt(msg);
+      if (receipt) state.receipt = receipt;
+      return;
+    }
     if (op === OP.START) {
       if (msg.stageIndex) state.importedRestart += 1;
+      state.receipt = null;
       state.phase = 'playing';
       state.banked = true;
       state.stageIndex = 0;
@@ -432,7 +455,7 @@
       banked: state.banked && !state.practiceFallback && !state.replaced,
       practiceFallback: state.practiceFallback,
       rewards: 0,
-      receipt: null,
+      receipt: state.receipt ? Object.assign({}, state.receipt) : null,
       payout: payoutCopy(state.receipt),
       hostTakeover: 0,
       acceptClientState: 0,
@@ -624,10 +647,43 @@
       });
     }
     // A plain drop: the server holds the seats for RECONNECT_MS. After that this tab is out.
+    function holdSeats() {
+      state.livesAtDrop = lifeRows(state);
+      state.dropPhase = state.phase === 'lobby' ? 'lobby' : 'playing';
+      state.phase = 'reconnecting';
+      state.reconnectUntil = now() + RECONNECT_MS;
+      state.banked = true;
+      state.message = 'Reconnecting. The server holds your seats for 15s. This is not a local host.';
+      cancel(expiryTimer);
+      expiryTimer = later(function () { expiryTimer = null; expireReconnect(now()); }, RECONNECT_MS);
+    }
+    // The SDK (0.12) keeps the match joined through a socket drop and reports it on the realtime
+    // state: 'reconnecting' while the socket is down, 'open' once every match has re-joined. It
+    // gives up after RECONNECT_MS (reconnect.giveUpAfterMs) and closes the match with rejoin_failed.
+    function onTransportState(next) {
+      if (leaving || retry || !match) return;
+      if (next === 'reconnecting' && (state.phase === 'playing' || state.phase === 'lobby')) {
+        holdSeats();
+        emit();
+      } else if (next === 'open' && state.phase === 'reconnecting' && state.reconnectUntil) {
+        cancel(expiryTimer);
+        expiryTimer = null;
+        state.phase = state.dropPhase || 'playing';
+        state.reconnectUntil = 0;
+        state.message = 'Reconnected. The server kept your seats.';
+        emit();
+      }
+    }
     function expireReconnect(t) {
       if (state.phase !== 'reconnecting' || retry || !state.reconnectUntil || t < state.reconnectUntil) return false;
       cancel(expiryTimer);
       expiryTimer = null;
+      // The SDK may still be retrying the socket: stop it from re-joining a run this tab has left.
+      var gone = match;
+      match = null;
+      if (gone && gone.leave) {
+        try { var left = gone.leave(); if (left && left.catch) left.catch(function () {}); } catch (err) { /* already closed */ }
+      }
       state.phase = 'ended';
       state.endReason = 'reconnect_timeout';
       state.reconnectUntil = 0;
@@ -657,34 +713,32 @@
         state.message = 'Another tab took this account. This tab cannot host the banked run.';
       } else if (retry) {
         // A resume is in progress and owns the phase.
+      } else if (state.phase === 'reconnecting' && state.reconnectUntil && now() >= state.reconnectUntil) {
+        // The SDK gave up after the seat hold (reconnect.giveUpAfterMs): the server let the seats go.
+        expireReconnect(now());
+        return;
       } else if ((reason === 'rejoin_failed' || reason === 'ended') && live && state.matchId) {
         // The socket came back but the match did not (match_not_found): the server restarted.
         state.livesAtDrop = lifeRows(state);
         startResume(state.matchId);
       } else if (live) {
-        state.livesAtDrop = lifeRows(state);
-        state.phase = 'reconnecting';
-        state.reconnectUntil = now() + RECONNECT_MS;
-        state.banked = true;
-        state.message = 'Reconnecting. The server holds your seats for 15s. This is not a local host.';
-        cancel(expiryTimer);
-        expiryTimer = later(function () { expiryTimer = null; expireReconnect(now()); }, RECONNECT_MS);
+        if (state.phase !== 'reconnecting' || !state.reconnectUntil) holdSeats();
       }
       emit();
     }
     async function openTransport() {
       if (transport) return transport;
-      if (opts.transport) { transport = opts.transport; return transport; }
-      if (opts.openTransport) { transport = await opts.openTransport(); return transport; }
-      if (typeof root.SPROTO_COOP_REALTIME === 'function') {
-        transport = wrapSdk(root.SPROTO_COOP_REALTIME());
-        return transport;
+      if (opts.transport) transport = opts.transport;
+      else if (opts.openTransport) transport = await opts.openTransport();
+      else if (typeof root.SPROTO_COOP_REALTIME === 'function') transport = wrapSdk(root.SPROTO_COOP_REALTIME(REALTIME_OPTIONS));
+      else {
+        var session = root.CoopHub && root.CoopHub.session;
+        if (!session || !session.openRealtime) throw new Error('Hub session required');
+        var rt = session.openRealtime(REALTIME_OPTIONS);
+        if (!rt) throw new Error('Hub session required');
+        transport = wrapSdk(rt);
       }
-      var session = root.CoopHub && root.CoopHub.session;
-      if (!session || !session.openRealtime) throw new Error('Hub session required');
-      var rt = session.openRealtime();
-      if (!rt) throw new Error('Hub session required');
-      transport = wrapSdk(rt);
+      if (transport && transport.onState) transport.onState(onTransportState);
       return transport;
     }
     function wrapSdk(rt) {
@@ -703,6 +757,7 @@
         removeMatchmaker: function (id) { return rt.removeMatchmaker(id); },
         onMatched: function (fn) { matched.push(fn); },
         connect: function () { return rt.connect ? rt.connect() : Promise.resolve(); },
+        onState: function (fn) { return rt.onState ? rt.onState(fn) : null; },
         disconnect: function () { if (rt.disconnect) rt.disconnect(); },
       };
     }
@@ -755,13 +810,9 @@
     async function resume(matchId) {
       if (!matchId || leaving) return null;
       await openTransport();
+      // An error answer (maintenance, match_finished, ...) never comes back as a value: the SDK's
+      // rpc throws HubSdkError, which carries retryAt on details / err.retryAt since 0.12.
       var placed = await rpc('coop.resume', { matchId: matchId });
-      if (placed && typeof placed.error === 'string') {
-        var failed = new Error(placed.message || placed.error);
-        failed.code = placed.error;
-        if (placed.retryAt != null) failed.retryAt = placed.retryAt;
-        throw failed;
-      }
       if (!placed || !placed.matchId) throw new Error('checkpoint');
       if (placed.hostTakeover) state.hostTakeover = 0;
       return join(placed.matchId);

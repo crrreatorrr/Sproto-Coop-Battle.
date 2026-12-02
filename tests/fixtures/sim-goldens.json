@@ -10,20 +10,20 @@
       "kind": "cpu",
       "seed": 42,
       "stage": 0,
-      "tick": 17896,
+      "tick": 17276,
       "mode": "gameover",
       "stageNow": 2,
       "flags": {
         "ufo": 0,
-        "revive": 7,
-        "dead": 243,
+        "revive": 8,
+        "dead": 0,
         "power": 0,
-        "boss": 8427,
+        "boss": 7325,
         "bossPhase": 1
       },
-      "stateHash": "f762f872af68e8c8c13b414114fb0d294b6d4651beeb4cff0a3624aa9c916f3a",
-      "snapHash": "5d38536f2acbb2385bc03b9885941d3889f6ed9b0060f53bc869e5843cb81ba9",
-      "stateBytes": 6608,
+      "stateHash": "86a6d171c428fce366e97cd5d5d69a11b17f3cf2ecfe01f866792ee456de5864",
+      "snapHash": "794a0bd9b73d0c904e9883aade9d98d7031f1d31c2fde55b4b80c9fedfacf8a7",
+      "stateBytes": 6571,
       "resume": null
     },
     {
@@ -31,20 +31,20 @@
       "kind": "cpu",
       "seed": 1,
       "stage": 0,
-      "tick": 18507,
+      "tick": 19827,
       "mode": "gameover",
       "stageNow": 2,
       "flags": {
         "ufo": 0,
-        "revive": 8,
-        "dead": 579,
+        "revive": 7,
+        "dead": 2318,
         "power": 0,
-        "boss": 8683,
+        "boss": 10042,
         "bossPhase": 1
       },
-      "stateHash": "afd50be3bb6df3278f9095f27a4fd99cfe16b3ce80305e9f217421161a089785",
-      "snapHash": "808b7d5b1804dc1ee27d55417b7e889a979f2d7e107e693cc6e6b260e7d96a12",
-      "stateBytes": 6380,
+      "stateHash": "5fff62c0aa518f5807ac46135c3b2cc2717dbe36a540d609c5962064479957af",
+      "snapHash": "51adcdff85e151cd641bfbc95d08c2f15250ef3281268fe69667693db847f49a",
+      "stateBytes": 6954,
       "resume": null
     },
     {
@@ -105,8 +105,8 @@
         "boss": 8852,
         "bossPhase": 0
       },
-      "stateHash": "32f5876d6e9dda9b2e86193274058aff648bd7c174f36b8b3bbb9bce732943be",
-      "snapHash": "7b621f98bb529dab8b78532eace7682779200d832984fb945d56aff987ec1ab8",
+      "stateHash": "ef57e278efec36ec05808d03602c078f1a844665b46b1510427e953cc1f333ea",
+      "snapHash": "ea41777d57423eb84642975b2e6cc5e0360780eb8296015dd3747e4852436447",
       "stateBytes": 4544,
       "resume": {
         "lives": 8,
@@ -121,20 +121,20 @@
       "kind": "local",
       "seed": 64,
       "stage": 0,
-      "tick": 15375,
+      "tick": 10798,
       "mode": "gameover",
       "stageNow": 0,
       "flags": {
         "ufo": 1440,
-        "revive": 15,
-        "dead": 3575,
-        "power": 2892,
-        "boss": 12797,
+        "revive": 8,
+        "dead": 1121,
+        "power": 3003,
+        "boss": 8220,
         "bossPhase": 1
       },
-      "stateHash": "1fad6cfebc776a6cfe199f6935969a3165da74df62d7970e1d1702df0bd3d9c0",
-      "snapHash": "7c2faf78a5797178a53757d74f32d4d99bbf25a865cbd8ef4924cd4ad6ead6cd",
-      "stateBytes": 5217,
+      "stateHash": "c19589e511e5149285e6fb3fac3605256986778f9da1bff6a1a7ee3a6d8c0416",
+      "snapHash": "cc15883b5716714049a921234a4393b531a9e2bb8a189a0d37174974f987aba7",
+      "stateBytes": 5474,
       "resume": null
     },
     {
@@ -182,15 +182,15 @@
         "barAttacks": 7,
         "marlinAttacks": 7
       },
-      "stateHash": "015b8c4c61284f0d35e488e0dce71899e39e3d96bccb0558f2f26d96d4116905",
-      "snapHash": "024ca49af6037e302b7381b99f23d521e6efab399ba423a436517b862434e6ec",
+      "stateHash": "67e6c1235625d1f76a014569bc7cc25acd481b2f7457bb4947b1a62a73d363b9",
+      "snapHash": "53f0bf95872dc5e79a3351173c96befeb2d1c5b67b330d0f6c0a974fca9dd3af",
       "stateBytes": 5592,
       "resume": {
         "lives": 8,
         "powers": 0,
         "items": 4,
         "steps": 120,
-        "hash": "8ae9555e1570358d07aab5460a67f6b5b6e770f9e1634aa2704a7925c32c3832"
+        "hash": "4d4fb851e3c7c7c43850f08a96637fe65b13b8d9ef1cd9267ddcd4ff8fa3c41f"
       }
     },
     {
@@ -210,15 +210,15 @@
         "bossPhase": 0,
         "barAttacks": 31
       },
-      "stateHash": "393d53231dd56af3cf5ff01b3c19e0297319c36cb9f8b965e33b6547e59caa48",
-      "snapHash": "9b170e7ccf23363e3f8924e8876bf44cd930256a454629d9508dd91ec74015e6",
+      "stateHash": "3a273437d37e1eb8f2db889bf972078e0471961fcdf66cfd2bd048aa6ddd7015",
+      "snapHash": "187cb46ce2060f2611031da410803a4cd372d26d843a991d7d902264ccd70193",
       "stateBytes": 4647,
       "resume": {
         "lives": 8,
         "powers": 0,
         "items": 4,
         "steps": 120,
-        "hash": "55ca53b2f28d15a7b68cc1983b655bf4129e03e6968b6d998450714625153e8f"
+        "hash": "029d38daad8c9a92ab1dcee7cfddd15d910b312f6d6e0c30e5ffd66c41a25b4a"
       }
     },
     {
@@ -720,9 +720,9 @@
         "boss": 0,
         "bossPhase": 0
       },
-      "stateHash": "7963ee32728f5c45d1589be8d4816ce018b7f327a54a46e07a87207b2f3085fa",
-      "snapHash": "b5ec73eb817623327a81c3b56716dfdb5db15d2459e21d6ac12cfb63697dc490",
-      "stateBytes": 6797,
+      "stateHash": "80780b54e987b0fdb005106afd284bfdcdcadf9a9cf58d8a3916d5605bd669f9",
+      "snapHash": "99facfc5eacc3f4dbdd20505ee9b56948cd6d32bcd94d46051a33f15fa790da6",
+      "stateBytes": 7017,
       "resume": null
     },
     {

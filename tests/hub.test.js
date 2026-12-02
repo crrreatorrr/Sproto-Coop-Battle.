@@ -11,8 +11,8 @@ const { spawnSync } = require('child_process');
 const root = path.join(__dirname, '..');
 const IIFE = path.join(root, 'vendor/hub-sdk/dist/hub-sdk.iife.js');
 const PIN = path.join(root, 'vendor/hub-sdk/SOURCE.pin.json');
-const EXPECTED = 'd74ffe49c3a59390040e57ad0016d25db194bd68410fbcf5a0e199a1acbe17be';
-const SIM = '2a07199d2a5abbdfdc69bdc9efa538cf5076edfe330f1b22899764a3351de40a';
+const EXPECTED = '019543fa747ab0ee238cb38a414e06d94fff396782fe2217733cd4f82d28fc3c';
+const SIM = 'a149e2f86d62768ef58208f11505bd99b9795c4cd824c77cd484e10278a2f218';
 
 function memory() {
   const map = new Map();
@@ -76,7 +76,7 @@ async function main() {
   const pin = JSON.parse(fs.readFileSync(PIN, 'utf8'));
   const iife = fs.readFileSync(IIFE);
   const hash = crypto.createHash('sha256').update(iife).digest('hex');
-  assert.strictEqual(pin.version, '0.9.0');
+  assert.strictEqual(pin.version, '0.12.0');
   assert.strictEqual(pin.global, 'HubSDK');
   assert.strictEqual(pin.iifeSha256, EXPECTED);
   assert.strictEqual(hash, EXPECTED);
@@ -433,6 +433,24 @@ async function main() {
   await broken.connect();
   assert.strictEqual(broken.state.kind, 'error');
   assert.strictEqual(broken.state.playable, true);
+  // SDK 0.12: a hub that never answers makes init reject with a retryable 'timeout' after 15 s.
+  // The ticket visit goes on standalone and says why instead of a blank message.
+  let hungInits = 0;
+  const hung = CoopHub.createSession({
+    sdk: { init: async () => { hungInits++; throw Object.assign(new Error('init timed out after 15000 ms'), { code: 'timeout', retryable: true, details: { timeoutMs: 15000 } }); }, getSession: () => null },
+    location: { protocol: 'http:', hostname: 'localhost' },
+    config: {},
+    readHash: () => '#t=ticket-1',
+    writeHash: () => {},
+    assign: () => {},
+    events: emitter(),
+  });
+  await hung.connect();
+  assert.strictEqual(hung.state.kind, 'offline');
+  assert.strictEqual(hung.state.playable, true);
+  assert.strictEqual(hung.state.ticketError, 'timeout');
+  assert.strictEqual(hung.state.message, 'Hub did not answer');
+  assert.strictEqual(hungInits, 2, 'one retry without the ticket, then standalone');
   const quiet = broken.requestReturn(false);
   assert.strictEqual(quiet.confirm, false);
   assert.strictEqual(broken.state.confirmCount, 0);

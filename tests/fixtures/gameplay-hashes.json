@@ -5,9 +5,9 @@
     "slots": "4 cpu",
     "mode": "gameover",
     "stageReached": 3,
-    "t": 17896,
+    "t": 17276,
     "players": 4,
-    "snapSha256": "5d38536f2acbb2385bc03b9885941d3889f6ed9b0060f53bc869e5843cb81ba9"
+    "snapSha256": "794a0bd9b73d0c904e9883aade9d98d7031f1d31c2fde55b4b80c9fedfacf8a7"
   },
   "mixedSeed7Tick1800": {
     "seed": 7,

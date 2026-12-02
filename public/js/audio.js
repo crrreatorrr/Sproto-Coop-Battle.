@@ -119,5 +119,14 @@ function music(name, stage) {
   if (mus.name && !mus.timer) mus.timer = setInterval(pump, 40);
   if (!mus.name && mus.timer) { clearInterval(mus.timer); mus.timer = null; }
 }
-root.Audio2 = { play, ensure, music, toggle, isMuted: () => muted };
+// A pad press starts sound where the browser allows it (most only count keys, clicks and taps as a
+// gesture). True once a pad press found the context still suspended from an earlier try: the page
+// should ask for one key or click.
+let padTries = 0;
+function padNeedsGesture() {
+  const c = ensure();
+  if (!c || c.state !== 'suspended') { padTries = 0; return false; }
+  return ++padTries > 1;
+}
+root.Audio2 = { play, ensure, music, toggle, isMuted: () => muted, padNeedsGesture };
 })(typeof window !== 'undefined' ? window : globalThis);

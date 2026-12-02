@@ -13,7 +13,7 @@ Game id: `sproto-coop-battle`. Entry remains the Bar cabinet. This phase does no
 | Bundle sha256 | `10804e5e4519e17074d4944b856f724fe8e54937af871f2019b6238f15e36f2c` |
 | Hub match | `sproto_coop` (H2-C merge `469a69a52b029b6b7b431187ea779b988af56a89`) |
 | Loop | 20 Hz, 3 substeps, snapshot every 2nd loop (10 Hz) |
-| SDK | `@metaverse/hub-sdk` 0.9.0, IIFE `d74ffe49c3a59390040e57ad0016d25db194bd68410fbcf5a0e199a1acbe17be` |
+| SDK | `@metaverse/hub-sdk` 0.12.0, IIFE `019543fa747ab0ee238cb38a414e06d94fff396782fe2217733cd4f82d28fc3c` |
 
 `public/js/net-protocol.js`, `sim.js`, `ai.js`, and `manifest.js` were not edited, so the C3 pin still matches the vendored hub bundle. `coop.version` on that hub commit returns `enabled: true` (`CoopMatch.ENABLED`). This environment did not call a deployed Nakama. The source on hub main is the check.
 
@@ -38,7 +38,7 @@ The pause menu (Esc or P on the keyboard, Start on a pad) and a background tab h
 - Rewards are still 0. This client has no payout, score, or ledger call. Do not treat a snapshot, a RESUME export, or a local practice clear as a receipt.
 - Eligibility facts stay on the server: present at encounter start, reconnect grace, AFK from neutral input, one row per account. Six local devices are one account. A join after START is not present at the start.
 - God Mode, stage select, pause, and client state are rejected. Practice still has them.
-- Terminal day, boss id, and the 200-session cap are server concerns. The client must keep showing 0 until a server receipt exists.
+- Terminal day, boss id, and the 200-session cap are server concerns. The client must keep showing 0 until a server receipt exists. The hub's per-account RECEIPT (opcode 20) is that receipt: it only names the pay line (see `docs/coop-hub.md`), and the balance still comes from `tickets.balance`.
 - The authoritative client was exercised against a stand-in that runs the C3 sim and the H2-C opcodes over the real SDK WebSocket. It was not a deployed Nakama process.
 
 ## Evidence

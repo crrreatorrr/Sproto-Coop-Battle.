@@ -81,5 +81,25 @@ A.play('no-such-event'); A.play('hit:120');
 A.music('nonsense');
 assert.strictEqual(liveTimers(), 0, 'an unknown track is silence');
 
+// ---- mute is kept between visits; a pad can only start sound where the browser allows it ----
+{
+  const vm = require('vm'), fs = require('fs');
+  const store = { 'sproto-coop-muted-v1': '1' };
+  let resumes = 0;
+  class Stuck extends FakeContext { constructor() { super(); this.state = 'suspended'; } resume() { resumes++; } }
+  const win = { AudioContext: Stuck, localStorage: { getItem: k => (k in store ? store[k] : null), setItem: (k, v) => { store[k] = String(v); } } };
+  const ctx = { window: win, performance, setTimeout, setInterval: () => 0, clearInterval() {} };
+  vm.createContext(ctx);
+  vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'public', 'js', 'audio.js'), 'utf8'), ctx);
+  const B = win.Audio2;
+  assert.strictEqual(B.isMuted(), true, 'a saved mute is restored on the next visit');
+  B.toggle();
+  assert.strictEqual(store['sproto-coop-muted-v1'], '0', 'unmuting is saved');
+  assert.strictEqual(B.padNeedsGesture(), false, 'the first pad press only tries to start sound');
+  assert.strictEqual(resumes, 1);
+  assert.strictEqual(B.padNeedsGesture(), true, 'still suspended after a later pad press: ask for a key or click');
+  win.AudioContext = FakeContext;
+}
+
 globalThis.setInterval = realSet; globalThis.clearInterval = realClear;
 console.log('audio ok');

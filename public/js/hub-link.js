@@ -94,6 +94,7 @@
     if (code === 'ticket_game') return 'Hub ticket was for another game';
     if (code === 'ticket_invalid') return 'Hub ticket was not accepted';
     if (code === 'init_failed') return 'Hub unavailable';
+    if (code === 'timeout') return 'Hub did not answer'; // SDK 0.12 request timeout (15 s)
     return '';
   }
 
@@ -438,11 +439,12 @@
       return state;
     }
 
-    function openRealtime() {
+    // extra: realtime options from net-hub.js, e.g. reconnect.giveUpAfterMs (SDK 0.12).
+    function openRealtime(extra) {
       var live = readLive();
       if (!live || !sdk || !root.HubSDK || !root.HubSDK.realtimeFromSdk) return null;
       var serverUrl = config.serverUrl != null ? config.serverUrl : '';
-      return root.HubSDK.realtimeFromSdk(sdk, { serverUrl: serverUrl });
+      return root.HubSDK.realtimeFromSdk(sdk, Object.assign({}, extra || {}, { serverUrl: serverUrl }));
     }
 
     // Marina Anchor Relic (hub SDK 0.6.4). The game calls this when the sim's 'clear' event fires in

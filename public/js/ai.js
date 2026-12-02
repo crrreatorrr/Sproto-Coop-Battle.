@@ -2,6 +2,11 @@
 (function (root) {
 'use strict';
 function think(state, p) {
+  plan(state, p);
+  // A block from the spin tap ends with Special and Down both up, or the tap becomes a one-tick block.
+  if (p.st === 'block') p.in.d = 0;
+}
+function plan(state, p) {
   const S = root.Sim, inp = p.in;
   inp.l = inp.r = inp.u = inp.d = inp.a = inp.j = inp.s = inp.p = 0;
   if (p.st === 'dead') return;
@@ -146,7 +151,8 @@ function think(state, p) {
     const at = p.x < foe.x ? -1 : 1; // the side this Sproto is actually on
     if (p.face !== -at) { if (at < 0) inp.r = 1; else inp.l = 1; }
     const crowd = state.enemies.filter(e => !e.dead && Math.abs(e.x - p.x) < 50 && Math.abs(e.y - p.y) < 16).length;
-    if (!hasShot && crowd >= 3 && p.hp > 40 && S.rng(state) < 0.02) inp.s = 1;
+    // The spin is a tap of Special with Down released (Down + Special is a stored power, held Down a block).
+    if (!hasShot && crowd >= 3 && p.hp > 40 && S.rng(state) < 0.02) { inp.s = 1; inp.u = inp.d = 0; }
     else if ((ai.t + p.slot * 5) % 17 === 0 && S.rng(state) < 0.8) {
       if (hasShot) {
         inp.u = inp.d = 0;

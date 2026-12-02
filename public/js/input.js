@@ -55,12 +55,14 @@ const padEdges = Array.from({ length: PADS }, () => P.EMPTY_EDGES);
 const muted = new Set();
 const getPads = () => (typeof navigator !== 'undefined' && navigator.getGamepads ? navigator.getGamepads() : []) || [];
 // Call once at the top of every frame. Hot-plug and unplug are picked up here.
+let padPress = false; // a pad button went down this frame
 function poll(now) {
   const pads = getPads();
+  padPress = false;
   for (let i = 0; i < PADS; i++) {
     const res = P.update(trackers[i], pads[i], now);
     padGame[i] = res.game; padEdges[i] = res.edges;
-    if (res.active) lastKind = 'pad';
+    if (res.active) { lastKind = 'pad'; padPress = true; }
   }
 }
 const isPad = dev => typeof dev === 'string' && dev.startsWith('gp');
@@ -255,7 +257,7 @@ function sendGate(opts) {
     reset() { lastKey = null; lastAt = -Infinity; nextAt = -Infinity; },
   };
 }
-const Input = { poll, endFrame, read, devices, pressed, pack, unpack, sendGate, keys, DEVICE_NAMES, LAYOUTS, GAME_LAYOUTS, isPad, latch, setMuted, keyDown, keyUp, swallow, Controls, lastKind: () => lastKind };
+const Input = { poll, endFrame, read, devices, pressed, pack, unpack, sendGate, keys, DEVICE_NAMES, LAYOUTS, GAME_LAYOUTS, isPad, latch, setMuted, keyDown, keyUp, swallow, Controls, lastKind: () => lastKind, padPressed: () => padPress };
 root.Input = Input;
 if (typeof module !== 'undefined' && module.exports) module.exports = Input;
 })(typeof window !== 'undefined' ? window : globalThis);

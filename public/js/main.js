@@ -1247,10 +1247,18 @@ function drawGame() {
     const clear = P.clearStage(app.progress.get(), snap.si + 1);
     if (clear.opened || clear.recorded) {
       const next = app.progress.update(d => P.clearStage(d, snap.si + 1).data);
-      if (clear.weaponOpened) toast('TIER ' + P.weaponTier(next) + ' WEAPONS UNLOCKED FOR ALL CLASSES');
-      else if (clear.opened) toast('STAGE ' + next.unlocked + ' UNLOCKED');
+      const line = P.clearToast(clear, next, app.role === 'banked');
+      if (line) toast(line);
     }
   }
+  // Banked weapon tiers are the server's: name a raise when this account's seat reports one.
+  if (app.role === 'banked' && app.authority) {
+    const own = app.slots.find(row => !cpuSeat(row) && row.owner && row.owner === app.authority.accountId());
+    const tier = own ? own.weaponTier | 0 : 0;
+    const line = P.serverTierToast(app.bankedTier || 0, tier);
+    if (line) toast(line);
+    if (tier) app.bankedTier = tier;
+  } else app.bankedTier = 0;
   R.drawWorld(g, snap, { local: mine, noBanner: over });
   drawStoryFx(snap, over, cut);
   if (over && !cut) {
@@ -1449,6 +1457,8 @@ function drawControls() {
 function frameStep(now) {
   const dt = Math.min(250, now - (app.last || now)); app.last = now; app.t++;
   I.poll(now);
+  // Gamepad-only players: try to start sound on a pad press, and say once if the browser wants a key or click.
+  if (I.padPressed() && !app.soundHinted && A.padNeedsGesture() && !A.isMuted()) { app.soundHinted = true; toast('SOUND IS OFF UNTIL A KEY PRESS OR CLICK'); }
   noteRole();
   if (app.screen === 'lobby') {
     if (!window.PartyPicker && !app.partyLoading) {

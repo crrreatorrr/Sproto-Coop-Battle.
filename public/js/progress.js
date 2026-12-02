@@ -82,6 +82,17 @@ function clearStage(data, stageNumber) {
   return { data: opened || recorded ? next : data, opened, weaponOpened, recorded };
 }
 // A Free Play clear is remembered, but it does not grant the earlier weapons.
+// The toast after a cleared stage. A banked run names weapon tiers from the server's seat (the
+// server keeps its own verified clears, which can differ from this browser's), so not here.
+function clearToast(clear, next, banked) {
+  if (clear.weaponOpened && !banked) return 'TIER ' + weaponTier(next) + ' WEAPONS UNLOCKED FOR ALL CLASSES';
+  if (clear.opened) return 'STAGE ' + next.unlocked + ' UNLOCKED';
+  return '';
+}
+// Banked: the server raised this seat's weapon tier (before 0 = none seen yet in this match).
+function serverTierToast(before, after) {
+  return before > 0 && after > before ? 'TIER ' + after + ' WEAPONS UNLOCKED FOR ALL CLASSES' : '';
+}
 function weaponTier(data) {
   const combat = root.CombatKernel || require('./combat.js');
   return combat.unlockedTier(weaponClears(data), 13);
@@ -195,7 +206,7 @@ function clock(ticks) {
   const s = Math.floor(ticks / 60);
   return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
 }
-const Progress = { KEY, SETTINGS_KEY, STAGES, blank, normalize, merge, model, compare, better, recordRun, clearStage, weaponTier, isOpen, loadSettings, saveSettings, createStore, summarize, clock };
+const Progress = { KEY, SETTINGS_KEY, STAGES, blank, normalize, merge, model, compare, better, recordRun, clearStage, clearToast, serverTierToast, weaponTier, isOpen, loadSettings, saveSettings, createStore, summarize, clock };
 root.Progress = Progress;
 if (typeof module !== 'undefined' && module.exports) module.exports = Progress;
 })(typeof window !== 'undefined' ? window : globalThis);
