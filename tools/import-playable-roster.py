@@ -162,7 +162,16 @@ def main():
                     originals[fid] = row
             else:
                 additions.append(row)
-        save(portraits, ROOT / 'public/assets/fighters/portraits.png')
+        extra = json.loads((ROOT / 'tools/portrait-roster.json').read_text())['fighters']
+        first = len(ORIGINAL) + len(chosen)
+        expanded = Image.new('RGBA', (8 * 28, ((first + len(extra) + 7) // 8) * 28))
+        # Preserve the palette of the original two-row atlas.
+        compact = portraits.quantize(colors=240, method=Image.Quantize.FASTOCTREE, dither=Image.Dither.NONE)
+        expanded.paste(compact.convert('RGBA'), (0, 0))
+        for index, fighter in enumerate(extra, first):
+            photo = source.image('portraits/thumb/' + fighter['id'] + '.webp')
+            expanded.paste(photo.resize((28, 28), Image.Resampling.LANCZOS), (index % 8 * 28, index // 8 * 28))
+        expanded.save(ROOT / 'public/assets/fighters/portraits.png', optimize=True)
         output = {'commit': source.commit, 'seed': SEED, 'additions': additions, 'originals': originals}
         (ROOT / 'tools/playable-roster.json').write_text(json.dumps(output, separators=(',', ':')) + '\n', encoding='utf-8')
         print(f'{source.commit}: {", ".join(chosen)}')

@@ -125,8 +125,19 @@ async function main() {
     await local.waitForFunction(() => window.SprotoApp.roster?.slot === 0);
     await local.keyboard.press('KeyH');
     await local.waitForFunction(() => window.SprotoApp.roster?.slot === 1);
-    const roster = await local.evaluate(() => NetHub.playableFids().map(fid => MANIFEST.fighters[fid].id));
-    if (roster.length !== 15 || roster.includes('aktree')) throw Error('retired fighter appears in crew grid');
+    const roster = await local.evaluate(() => NetHub.playableFids());
+    const labels = await local.evaluate(() => MANIFEST.fighters.map(f => f.name));
+    if (roster.length !== labels.length - 1 || roster.some(fid => labels[fid] === 'Ak Tree')) throw Error('unexpected crew roster');
+    const pages = Math.ceil(roster.length / 12);
+    for (let page = 1; page < pages; page++) {
+      await local.getByRole('button', { name: 'NEXT >', exact: true }).click();
+      await local.getByRole('button', { name: labels[roster[page * 12]], exact: true }).waitFor();
+    }
+    await local.getByRole('button', { name: labels[roster.at(-1)], exact: true }).click();
+    await local.waitForFunction(fid => SprotoApp.slots[1].fid === fid, roster.at(-1));
+    // Return to the original CPU slot and exercise the controller grid across Ak Tree's reserved wire index.
+    for (let page = pages - 1; page > 0; page--) await local.getByRole('button', { name: '< PREV', exact: true }).click();
+    await local.getByRole('button', { name: labels[1], exact: true }).click();
     for (const fid of [5, 10]) {
       await local.keyboard.press('KeyS');
       await local.waitForFunction(index => window.SprotoApp.roster?.fid === index, fid);

@@ -1,0 +1,224 @@
+{
+  "source": "https://github.com/crrreatorrr/Sproto-Fighter",
+  "revision": "0e9af1967a9bd80c9eac5b66e415860e97d77f7a",
+  "poseConfiguration": "public/fighters/pose-atlas.json",
+  "selectPortrait": "public/portraits/thumb/{id}.webp",
+  "largePortrait": "public/portraits/large/{id}.webp",
+  "cellPixels": {
+    "compact": 64,
+    "detail": 256
+  },
+  "process": "Original pose crop, facing, per-clip registration, rounded extent and feet are shared across both sheets. Each detail row contains eight cells. For each paired swatch below, a local color correction follows its RGB distance from the source swatch (115-unit radius, maximum 66% blend). This retains authored shading and highlights. Halloween 2008 also has portrait-referenced eyelid artwork in his two resting and eight walking poses.",
+  "fighters": [
+    {
+      "id": "zephyr",
+      "name": "Halloween 2008",
+      "count": 64,
+      "reference": "art/references/zephyr.png",
+      "sourcePortraitBlob": "0d4ce4853c571f8442a4e7c428b6bbba95657f15",
+      "colorPairs": [
+        [
+          "0037cf",
+          "0447de"
+        ],
+        [
+          "bf0001",
+          "de0001"
+        ],
+        [
+          "f6ce23",
+          "fbe51a"
+        ]
+      ]
+    },
+    {
+      "id": "vela",
+      "name": "Morelight",
+      "count": 103,
+      "reference": "art/references/vela.png",
+      "sourcePortraitBlob": "0e031736aa36fc6923ae9748366bfe3f8204a481",
+      "colorPairs": [
+        [
+          "022df6",
+          "1e41f0"
+        ],
+        [
+          "fad605",
+          "ecee48"
+        ],
+        [
+          "df0202",
+          "ee0002"
+        ]
+      ]
+    },
+    {
+      "id": "bront",
+      "name": "Fat Head Dave",
+      "count": 64,
+      "reference": "art/references/bront.png",
+      "sourcePortraitBlob": "aa8f6237172feacf5e12fe21d3c5924b09a4edad",
+      "colorPairs": [
+        [
+          "003ee1",
+          "0650e2"
+        ],
+        [
+          "da0101",
+          "e40101"
+        ],
+        [
+          "eac906",
+          "fcf006"
+        ]
+      ]
+    },
+    {
+      "id": "crapto",
+      "name": "Crapto",
+      "count": 64,
+      "reference": "art/references/crapto.png",
+      "sourcePortraitBlob": "323cad19577a9fd07f30c0347465f6907fcf1621",
+      "colorPairs": [
+        [
+          "0037fa",
+          "0c4af3"
+        ],
+        [
+          "890407",
+          "b60608"
+        ],
+        [
+          "f5cd22",
+          "f4e846"
+        ]
+      ]
+    },
+    {
+      "id": "alpha777",
+      "name": "Alpha 777",
+      "count": 64,
+      "reference": "art/references/alpha777.png",
+      "sourcePortraitBlob": "ebe113af1725cc2b9b637e3d4685ad5cfdc19856",
+      "colorPairs": [
+        [
+          "7f9b4e",
+          "83b163"
+        ],
+        [
+          "bf020c",
+          "cd070f"
+        ],
+        [
+          "f7e6a5",
+          "f9e871"
+        ]
+      ]
+    },
+    {
+      "id": "rune",
+      "name": "Bongraker",
+      "count": 76,
+      "reference": "art/references/rune.png",
+      "sourcePortraitBlob": "7b73d5a5149a6a609f5cef680be35980a5a7c15f",
+      "colorPairs": [
+        [
+          "0047e4",
+          "0762f4"
+        ],
+        [
+          "d90102",
+          "e40105"
+        ],
+        [
+          "f7e46d",
+          "e1f396"
+        ]
+      ]
+    },
+    {
+      "id": "anni",
+      "name": "ANNI niM.A.T.",
+      "count": 79,
+      "reference": "art/anni/reference.png",
+      "sourcePortraitBlob": "63a9063d10a4a14ade0cea71dcb4df151edf6438",
+      "colorPairs": [
+        [
+          "1c88ee",
+          "0775ce"
+        ],
+        [
+          "ee1c28",
+          "fd1e10"
+        ],
+        [
+          "f3e385",
+          "fced89"
+        ]
+      ]
+    },
+    {
+      "id": "cyberviber",
+      "name": "cyberviber",
+      "count": 79,
+      "reference": "art/cyberviber/reference.png",
+      "sourcePortraitBlob": "fadbeaa8512e28b95ab5712215e2ea5666842530",
+      "colorPairs": [
+        [
+          "3782f6",
+          "2879f4"
+        ],
+        [
+          "de1d38",
+          "b9090a"
+        ],
+        [
+          "f2efc7",
+          "f7ef95"
+        ]
+      ]
+    },
+    {
+      "id": "guest13",
+      "name": "Jahon",
+      "count": 64,
+      "reference": "art/references/reference-13.png",
+      "sourcePortraitBlob": "d3dc91561e42b452f0295b9f9283868f313553d0",
+      "colorPairs": [
+        [
+          "0c36dd",
+          "3a54f3"
+        ],
+        [
+          "bb0102",
+          "dd0006"
+        ],
+        [
+          "f5bb16",
+          "f3d526"
+        ]
+      ]
+    },
+    {
+      "id": "thesprotowholivedeth",
+      "name": "thesprotowholived.eth",
+      "count": 115,
+      "reference": "art/roster-intake-nine-nov03/thesprotowholivedeth/reference.png",
+      "sourcePortraitBlob": "429a21aadabca77aa23acd95c28c8092340f99ce",
+      "colorPairs": [
+        [
+          "1238de",
+          "164be5"
+        ],
+        [
+          "cd0614",
+          "e00a14"
+        ],
+        [
+          "e8cd21",
+          "f5e337"
+        ]
+      ]
+    }
+  ]
+}

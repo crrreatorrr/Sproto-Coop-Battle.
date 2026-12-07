@@ -32,6 +32,7 @@ function enterStage(i) {
 // In-game scripts, fetched once the first stage is entered. scripts/build.mjs reads this list to
 // make dist/js/fx.bundle.js (same order); the built page names it in CoopFxBundle.
 const FX_SCRIPTS = [
+  ['CoopFighterProjectiles', 'fighter-projectiles.js'],
   ['CoopSpriteTimeline', 'sprite-timeline.js'],
   ['CoopSpriteClipPlayer', 'sprite-clip-player.js'],
   ['CoopBossActionSelection', 'boss-action-selection.js'],
@@ -87,7 +88,7 @@ function cellCanvas(fid, pose) {
   const key = fid + '|' + rect.i;
   const hit = Cells.get(key);
   if (hit) return hit;
-  const sheet = img(path);
+  const sheet = f.cell === 64 ? loader().fighterAtlas(f) : img(path);
   if (!ready(sheet)) return null;
   if (rect.x + rect.w > sheet.naturalWidth || rect.y + rect.h > sheet.naturalHeight) return null;
   const c = document.createElement('canvas'); c.width = c.height = 128;
@@ -173,11 +174,16 @@ function makeWeapon(id) {
 }
 const weapon = id => weaponArt[id] || (root.RenderFx && root.RenderFx.makeStageWeapon(id)) || makeWeapon(id);
 
+let projectileArtQueued = false;
 function drawFighter(g, o, sx, sy, variant, wpnId, wpnStats, alpha) {
   const f = M.fighters[o.f];
   if (!f) return;
   if (o.cl) {
     loadFx();
+    if (o.cl !== 'fighter' && !projectileArtQueued) {
+      projectileArtQueued = true;
+      loader().prefetch([root.AssetLoader.fighterProjectiles]);
+    }
     const motion = root.AssetLoader.motionPath(f);
     if (motion) img(motion); // start the class-motion sheet early
   }
@@ -227,6 +233,7 @@ function drawPortrait(g, fid, cx, cy, size) {
   const portraits = img(root.AssetLoader.portraits);
   if (!ready(portraits)) return false;
   const cell = 28;
+  if (Math.floor(fid / 8) * cell + cell > portraits.naturalHeight) return false;
   g.drawImage(portraits, fid % 8 * cell, Math.floor(fid / 8) * cell, cell, cell,
     Math.round(cx - size / 2), Math.round(cy - size / 2), size, size);
   return true;

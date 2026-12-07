@@ -1,0 +1,268 @@
+{
+  "repository": "crrreatorrr/Sproto-Fighter",
+  "revision": "d1a1d9c6f9ff91635e6dd32a6ad1a020aef29f02",
+  "selector": "src/render.ts#175-185; hash-ordered shared slot from lines 11-17 using entire upstream roster",
+  "timing": "Source renderer evaluated at 60 Hz. 4-tick pixel cycle. Twin and serpent have 110-tick near-period (7 sine cycles; angle difference 0.0177 rad). Continuous egg spin 0.14 radians per upstream tick. Other shots are single cels exactly as upstream.",
+  "sizing": "Each 96px tile = 96 Sproto Fighter world units. Display scale from each roster guard height in Coop divided by native Sproto Fighter guard height, foot-to-crown. New imported fighters target 68 logical body px before the 0.92 Coop display scale.",
+  "orientation": "Centered on projectile simulation origin. Apply atan2(dy,dx) to directional shots. Sheriff reference B remains upright. Add angular velocity for Vela egg.",
+  "fighters": {
+    "dumpstar": {
+      "id": "dumpstar",
+      "name": "Dumpstar",
+      "shape": "scrap",
+      "color": "#77a9ff",
+      "framesSampled": 1,
+      "uniqueFrames": 1,
+      "source": "src/powerArt.ts#drawPower"
+    },
+    "sproto3106": {
+      "id": "sproto3106",
+      "name": "Bitcoin Sheriff",
+      "shape": "referenceB",
+      "color": "#ff655e",
+      "framesSampled": 1,
+      "uniqueFrames": 1,
+      "source": "public/fighters/powers/sproto3106-reference-b.png"
+    },
+    "vamp": {
+      "id": "vamp",
+      "name": "VAMP",
+      "shape": "brokenHeart",
+      "color": "#5b83f4",
+      "framesSampled": 1,
+      "uniqueFrames": 1,
+      "source": "src/powerArt.ts#drawPower"
+    },
+    "guest09": {
+      "id": "guest09",
+      "name": "Red Kev",
+      "shape": "signature:8:8",
+      "color": "#d4bdc8",
+      "framesSampled": 1,
+      "uniqueFrames": 1,
+      "source": "src/powerArt.ts#drawPower",
+      "sourceSignature": {
+        "icon": "grin",
+        "detail": "teeth",
+        "name": "red smile boomerang",
+        "color": "#e84d55"
+      }
+    },
+    "guest10": {
+      "id": "guest10",
+      "name": "Sprotel Bitcoin",
+      "shape": "gift",
+      "color": "#d9ccaa",
+      "framesSampled": 1,
+      "uniqueFrames": 1,
+      "source": "src/powerArt.ts#drawPower"
+    },
+    "rivet": {
+      "id": "rivet",
+      "name": "Golden Sproto",
+      "shape": "signature:0:0",
+      "color": "#ffda55",
+      "framesSampled": 1,
+      "uniqueFrames": 1,
+      "source": "src/powerArt.ts#drawPower",
+      "sourceSignature": {
+        "icon": "fist",
+        "detail": "star",
+        "name": "gold knuckle meteor",
+        "color": "#efbd44"
+      }
+    },
+    "corn": {
+      "id": "corn",
+      "name": "CORN",
+      "shape": "ring",
+      "color": "#ffc934",
+      "shared": 1,
+      "framesSampled": 1,
+      "uniqueFrames": 1,
+      "source": "public/fighters/powers/shared-ranged-atlas.png"
+    },
+    "forchaneth": {
+      "id": "forchaneth",
+      "name": "Forchan.eth",
+      "shape": "pixel",
+      "color": "#ffcc35",
+      "framesSampled": 4,
+      "uniqueFrames": 4,
+      "source": "src/powerArt.ts#drawPower"
+    },
+    "lilgoldied": {
+      "id": "lilgoldied",
+      "name": "LilGoldieD",
+      "shape": "spark",
+      "color": "#fd8758",
+      "shared": 25,
+      "framesSampled": 1,
+      "uniqueFrames": 1,
+      "source": "public/fighters/powers/shared-ranged-atlas.png"
+    },
+    "solanadelray": {
+      "id": "solanadelray",
+      "name": "Solana Del Ray",
+      "shape": "twin",
+      "color": "#ffe353",
+      "framesSampled": 110,
+      "uniqueFrames": 13,
+      "source": "src/powerArt.ts#drawPower"
+    },
+    "spunow": {
+      "id": "spunow",
+      "name": "spunow habichuelas",
+      "shape": "pixel",
+      "color": "#ffcc35",
+      "framesSampled": 4,
+      "uniqueFrames": 4,
+      "source": "src/powerArt.ts#drawPower"
+    },
+    "sprotocius": {
+      "id": "sprotocius",
+      "name": "sprotocius",
+      "shape": "spark",
+      "color": "#fd8758",
+      "shared": 17,
+      "framesSampled": 1,
+      "uniqueFrames": 1,
+      "source": "public/fighters/powers/shared-ranged-atlas.png"
+    },
+    "seph0x": {
+      "id": "seph0x",
+      "name": "Seph0x",
+      "shape": "spark",
+      "color": "#fd8758",
+      "shared": 14,
+      "framesSampled": 1,
+      "uniqueFrames": 1,
+      "source": "public/fighters/powers/shared-ranged-atlas.png"
+    },
+    "tradertimmy": {
+      "id": "tradertimmy",
+      "name": "TraderTimmy",
+      "shape": "orb",
+      "color": "#ffde38",
+      "shared": 3,
+      "framesSampled": 1,
+      "uniqueFrames": 1,
+      "source": "public/fighters/powers/shared-ranged-atlas.png"
+    },
+    "pilgrim": {
+      "id": "pilgrim",
+      "name": "pilgrim",
+      "shape": "ring",
+      "color": "#5cb3ff",
+      "shared": 18,
+      "framesSampled": 1,
+      "uniqueFrames": 1,
+      "source": "public/fighters/powers/shared-ranged-atlas.png"
+    },
+    "zephyr": {
+      "id": "zephyr",
+      "name": "Halloween 2008",
+      "shape": "pumpkin",
+      "color": "#ffa74f",
+      "framesSampled": 1,
+      "uniqueFrames": 1,
+      "source": "src/powerArt.ts#drawPower"
+    },
+    "vela": {
+      "id": "vela",
+      "name": "Morelight",
+      "shape": "egg",
+      "color": "#6ba9ff",
+      "framesSampled": 1,
+      "uniqueFrames": 1,
+      "source": "src/powerArt.ts#drawPower"
+    },
+    "bront": {
+      "id": "bront",
+      "name": "Fat Head Dave",
+      "shape": "boulder",
+      "color": "#ed9471",
+      "framesSampled": 1,
+      "uniqueFrames": 1,
+      "source": "src/powerArt.ts#drawPower"
+    },
+    "crapto": {
+      "id": "crapto",
+      "name": "Crapto",
+      "shape": "acid",
+      "color": "#d1a86c",
+      "framesSampled": 1,
+      "uniqueFrames": 1,
+      "source": "src/powerArt.ts#drawPower"
+    },
+    "alpha777": {
+      "id": "alpha777",
+      "name": "Alpha 777",
+      "shape": "seven",
+      "color": "#98aa6c",
+      "framesSampled": 1,
+      "uniqueFrames": 1,
+      "source": "src/powerArt.ts#drawPower"
+    },
+    "rune": {
+      "id": "rune",
+      "name": "Bongraker",
+      "shape": "signature:5:5",
+      "color": "#f1b2d6",
+      "framesSampled": 1,
+      "uniqueFrames": 1,
+      "source": "src/powerArt.ts#drawPower",
+      "sourceSignature": {
+        "icon": "bottle",
+        "detail": "bubble",
+        "name": "bong smoke flask",
+        "color": "#6a9ee9"
+      }
+    },
+    "anni": {
+      "id": "anni",
+      "name": "ANNI niM.A.T.",
+      "shape": "prism",
+      "color": "#ff4a39",
+      "shared": 12,
+      "framesSampled": 1,
+      "uniqueFrames": 1,
+      "source": "public/fighters/powers/shared-ranged-atlas.png"
+    },
+    "guest13": {
+      "id": "guest13",
+      "name": "Jahon",
+      "shape": "serpent",
+      "color": "#d6c3ad",
+      "framesSampled": 110,
+      "uniqueFrames": 99,
+      "source": "src/powerArt.ts#drawPower"
+    },
+    "cyberviber": {
+      "id": "cyberviber",
+      "name": "cyberviber",
+      "shape": "prism",
+      "color": "#ffce32",
+      "shared": 31,
+      "framesSampled": 1,
+      "uniqueFrames": 1,
+      "source": "public/fighters/powers/shared-ranged-atlas.png"
+    },
+    "thesprotowholivedeth": {
+      "id": "thesprotowholivedeth",
+      "name": "thesprotowholived.eth",
+      "shape": "prism",
+      "color": "#ffdf50",
+      "shared": 26,
+      "framesSampled": 1,
+      "uniqueFrames": 1,
+      "source": "public/fighters/powers/shared-ranged-atlas.png"
+    }
+  },
+  "mainCrossCheck": {
+    "sourceSelectorBlob": "3605b2b30b2ede88b2f1c08e0c199378ffd28405",
+    "powerRendererBlob": "a2611999ec3a36a9ceaea36340aede22ddffae5f",
+    "rosterBlob": "9421e3b05b487700376de8c835e66f7dcb0d2005",
+    "finding": "Compared upstream main. Same 25 selected shot branches, same original per-ID alternates, signature data, hash ordering and directional rules. Main converts PNG originals to WebP and adds an unrelated cat throw. Used preconversion PNG originals."
+  }
+}

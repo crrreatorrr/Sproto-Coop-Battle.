@@ -241,7 +241,7 @@ for (const [weapon, left] of [[3, true], [4, false]]) {
     text() {}, playableFrame() { return null; }, canFilter() { return false; }, drawFighter() {}, drawBackground() {},
   } };
   scope.window = scope;
-  for (const script of ['asset-loader', 'render-fx']) {
+  for (const script of ['asset-loader', 'fighter-projectiles', 'render-fx']) {
     vm.runInNewContext(fs.readFileSync(path.join(__dirname, '../public/js', script + '.js'), 'utf8'), scope);
   }
   function draw(snapshot, projectile) {
@@ -304,6 +304,25 @@ for (const [weapon, left] of [[3, true], [4, false]]) {
       assert.equal(selected.rect[1], row * 64);
     }
   }
+  const snapshot = Sim.snapshot(arena(4).game);
+  const playerSource = scope.AssetLoader.fighterProjectiles;
+  const srcShot = { k: 'arrow', x: 80, y: 20, z: 24, vx: -6, vy: 2, t: 0, f: 0 };
+  assert.equal(draw(snapshot, srcShot).tag, 'combat', 'cold art uses the existing shot');
+  images.set(playerSource, { tag: 'fighterProjectile', naturalWidth: 768, naturalHeight: 1728 });
+  for (const [fid, fighter] of MANIFEST.fighters.entries()) {
+    if (fighter.id === 'aktree') continue;
+    const art = scope.CoopFighterProjectiles[fighter.id];
+    assert.ok(art, 'missing projectile for ' + fighter.name);
+    for (const [tick, cell] of art.frames.entries()) {
+      const p = { ...srcShot, f: fid, t: tick };
+      const shot = draw(snapshot, p);
+      const half = art.size / 2;
+      assert.equal(shot.tag, 'fighterProjectile');
+      assert.deepEqual(shot.rect, [cell % 8 * 96, Math.floor(cell / 8) * 96, 96, 96, -half, -half, art.size, art.size]);
+      assert.equal(shot.angle, (art.aim ? Math.atan2(p.vy, p.vx) : 0) + tick / 60 * art.spin);
+      assert.equal(shot.smooth, false);
+    }
+  }
 }
 
-console.log('Enemy ranged attacks and projectile rendering passed');
+console.log('Enemy and playable fighter projectile rendering passed');

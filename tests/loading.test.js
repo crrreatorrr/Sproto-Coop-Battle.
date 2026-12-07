@@ -161,6 +161,15 @@ async function main() {
   assert.equal(dl.loaded('assets/fighters/guest09/detail-2.webp'), null, 'old owner releases every row');
   assert.equal(dl.status().resident.fighterDetail, 21);
   assert.equal(dl.status().error, 0);
+  const compact = detail.manifest.fighters.filter(f => f.cell === 64);
+  const body = dl.fighterAtlas(compact[0]);
+  for (const f of compact.slice(1, 5)) dl.fighterAtlas(f);
+  dl.fighterAtlas(compact[0]);
+  dl.fighterAtlas(compact[5]);
+  await detail.drain();
+  assert.equal(dl.loaded(detail.AssetLoader.atlasPath(compact[1])), null);
+  assert.equal(dl.fighterAtlas(compact[0]), body);
+  assert.equal(dl.fighterDetail('vamp', 0), open, 'compact fallback requests do not displace active HD art');
 
   const memory = harness();
   const plan = memory.AssetLoader.groups(memory.manifest);
@@ -168,7 +177,7 @@ async function main() {
   assert.strictEqual(plan.firstBoss.length, 4);
   assert.strictEqual(plan.ufo.length, 8);
   assert.ok(plan.all.includes('assets/fighters/vamp/atlas.webp'));
-  assert.strictEqual(plan.atlas.length, 16);
+  assert.strictEqual(plan.atlas.length, memory.manifest.fighters.length);
   assert.ok(plan.atlas.slice(4).every(src => !plan.startup.includes(src)), 'title defers unshown bodies');
   assert.ok(plan.all.includes(memory.AssetLoader.portraits) && !plan.startup.includes(memory.AssetLoader.portraits));
   assert.ok(!plan.all.some(src => /\/fighters\/[^/]+\/(?:\d\d|w0\d)\.png$/.test(src)));

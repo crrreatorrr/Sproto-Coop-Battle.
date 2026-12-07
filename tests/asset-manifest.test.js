@@ -14,7 +14,8 @@ async function main() {
   assert.strictEqual(report.categories.shadow.count, 12, 'each stage has a Shadow atlas');
   assert.strictEqual(report.preloadCount, 2);
   const prefetchedBossBanks = 11 * 4;
-  assert.strictEqual(report.categories.boss.count, prefetchedBossBanks + report.optionalMediaCount - report.streamedMedia.fighterDetailPageCount,
+  const streamedFighters = report.streamedMedia.fighterDetailPageCount + report.streamedMedia.fighterCompactAtlasCount;
+  assert.strictEqual(report.categories.boss.count, prefetchedBossBanks + report.optionalMediaCount - streamedFighters,
     'prefetched legacy banks, on-entry banks, and registered effect pages remain inventoried');
   assert.ok(report.basePublicBytes <= 10 * 1024 * 1024);
   assert.strictEqual(report.publicBytes, report.basePublicBytes + report.optionalMediaBytes);
@@ -62,7 +63,7 @@ async function main() {
   assert.deepStrictEqual(rows[build.APP_BUNDLE].sources, build.startupScripts());
   assert.strictEqual(rows[build.APP_BUNDLE].sources.length, 19);
   assert.deepStrictEqual(rows[build.FX_BUNDLE].sources, build.fxScripts());
-  assert.strictEqual(rows[build.FX_BUNDLE].sources.length, 9);
+  assert.strictEqual(rows[build.FX_BUNDLE].sources.length, 10);
   for (const row of built.manifest.bundles) {
     const code = fs.readFileSync(path.join(__dirname, '..', 'dist', row.path));
     assert.strictEqual(code.length, row.bytes);

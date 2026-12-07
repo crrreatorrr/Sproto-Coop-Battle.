@@ -1,20 +1,20 @@
 {
   "description": "Reviewed boss transformations, combat action clips and effects with exact source provenance. Sprotel's standing change adds two key rows on the existing phase-one lower page.",
-  "assetCount": 397,
-  "assetBytes": 40023312,
-  "assetMegabytesDecimal": 40.023312,
-  "assetMebibytes": 38.169,
-  "publicFileCount": 431,
-  "publicBytes": 40754484,
-  "assetTreeSha256": "b3f520ffae4f2c16845dd3862957daa5c4b33ced6d4630e79bb504eb194e4852",
-  "publicTreeSha256": "2f99b03777426d5df286806ad9929a7ea69d952d3670bd4ac19e86f86e31e029",
+  "assetCount": 506,
+  "assetBytes": 49816100,
+  "assetMegabytesDecimal": 49.8161,
+  "assetMebibytes": 47.508,
+  "publicFileCount": 541,
+  "publicBytes": 50561860,
+  "assetTreeSha256": "afe45fd22e3ef737a275bc8eca13dac17d733427f79da49c1e8f6eb271939f61",
+  "publicTreeSha256": "66f09935d4da1d85ce2d2628cb1bfb5577fb8338c9f6f5ca098ed30108698128",
   "preloadCount": 2,
   "preloadBytes": 89488,
   "preloadGzipBytes": 89549,
   "preloadDecodedBytes": 1141600,
-  "dynamicRefCount": 397,
-  "titleBytes": 397129,
-  "firstStageBytes": 2880139,
+  "dynamicRefCount": 506,
+  "titleBytes": 405959,
+  "firstStageBytes": 2946140,
   "criticalRequests": 9,
   "staticBudgetBytes": 10485760,
   "titleBudgetBytes": 1572864,
@@ -29,10 +29,10 @@
       "decodedBytes": 3906400
     },
     "fighter": {
-      "count": 144,
-      "bytes": 12849634,
-      "gzipBytes": 12848973,
-      "decodedBytes": 284738560
+      "count": 252,
+      "bytes": 22617914,
+      "gzipBytes": 22613060,
+      "decodedBytes": 503154688
     },
     "stage": {
       "count": 24,
@@ -53,10 +53,10 @@
       "decodedBytes": 661885568
     },
     "fx": {
-      "count": 6,
-      "bytes": 34834,
-      "gzipBytes": 33306,
-      "decodedBytes": 2789792
+      "count": 7,
+      "bytes": 59342,
+      "gzipBytes": 57647,
+      "decodedBytes": 8098208
     },
     "shadow": {
       "count": 12,
@@ -65,10 +65,10 @@
       "decodedBytes": 58261504
     }
   },
-  "basePublicBytes": 10044189,
-  "optionalMediaCount": 276,
-  "optionalMediaBytes": 30710295,
-  "optionalMediaTreeSha256": "d43977b6b52ba98f88bebe667e67da015d69ff4816292b6e272ea155b79575dc",
+  "basePublicBytes": 9866115,
+  "optionalMediaCount": 394,
+  "optionalMediaBytes": 40695745,
+  "optionalMediaTreeSha256": "1f55aa74e144ea6c3f5bacf9504b6bc55e4d76760d44e4336fd9f54713dd5bd7",
   "presentationDecodedBytesMax": 32422208,
   "optionalMediaBudgetBytes": 67108864,
   "optionalMediaPageBudgetBytes": 1048576,
