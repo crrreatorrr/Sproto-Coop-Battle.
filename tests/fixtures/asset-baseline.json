@@ -1,20 +1,20 @@
 {
   "description": "Reviewed boss transformations, combat action clips and effects with exact source provenance. Sprotel's standing change adds two key rows on the existing phase-one lower page.",
-  "assetCount": 506,
-  "assetBytes": 49816322,
-  "assetMegabytesDecimal": 49.816322,
-  "assetMebibytes": 47.509,
-  "publicFileCount": 541,
-  "publicBytes": 50568227,
-  "assetTreeSha256": "f9adc7b374b625c2cd9620d6eb0d7ef96b00ec3331915bf5598f0e62868e4e1e",
-  "publicTreeSha256": "8f526422512c592d1601cfdde4ffde0a5af6ca30b4db6b972f8b3690fc48917e",
+  "assetCount": 1727,
+  "assetBytes": 369462014,
+  "assetMegabytesDecimal": 369.462014,
+  "assetMebibytes": 352.346,
+  "publicFileCount": 1762,
+  "publicBytes": 370258864,
+  "assetTreeSha256": "241bbef13d711c46ed40c6185b671b62c83071bed6f34379efc72f018cc34761",
+  "publicTreeSha256": "800a56a94785097f942dfcd0b1f58287f81e569a94e68450d29269f474fad9aa",
   "preloadCount": 2,
   "preloadBytes": 89488,
   "preloadGzipBytes": 89549,
   "preloadDecodedBytes": 1141600,
-  "dynamicRefCount": 506,
-  "titleBytes": 405961,
-  "firstStageBytes": 2949583,
+  "dynamicRefCount": 1727,
+  "titleBytes": 438086,
+  "firstStageBytes": 3076154,
   "criticalRequests": 9,
   "staticBudgetBytes": 10485760,
   "titleBudgetBytes": 1572864,
@@ -29,10 +29,10 @@
       "decodedBytes": 3906400
     },
     "fighter": {
-      "count": 252,
-      "bytes": 22617914,
-      "gzipBytes": 22613060,
-      "decodedBytes": 503154688
+      "count": 1473,
+      "bytes": 342172156,
+      "gzipBytes": 341367894,
+      "decodedBytes": 2135811712
     },
     "stage": {
       "count": 24,
@@ -54,9 +54,9 @@
     },
     "fx": {
       "count": 7,
-      "bytes": 59564,
-      "gzipBytes": 57956,
-      "decodedBytes": 8098208
+      "bytes": 151014,
+      "gzipBytes": 149413,
+      "decodedBytes": 12816800
     },
     "shadow": {
       "count": 12,
@@ -65,14 +65,17 @@
       "decodedBytes": 58261504
     }
   },
-  "basePublicBytes": 9872482,
-  "optionalMediaCount": 394,
-  "optionalMediaBytes": 40695745,
-  "optionalMediaTreeSha256": "1f55aa74e144ea6c3f5bacf9504b6bc55e4d76760d44e4336fd9f54713dd5bd7",
+  "basePublicBytes": 10008877,
+  "optionalMediaCount": 1615,
+  "optionalMediaBytes": 360249987,
+  "optionalMediaTreeSha256": "6e5f10566fb7a769308a41304c0f26f085ccc773a8ee3b118a654a83b4bbabba",
   "presentationDecodedBytesMax": 32422208,
   "optionalMediaBudgetBytes": 67108864,
   "optionalMediaPageBudgetBytes": 1048576,
   "presentationBudgetBytes": 33554432,
   "fxScratchDecodedBytes": 36864,
-  "importVersion": 2
+  "importVersion": 2,
+  "nativeStreamBurstBytes": 2225756,
+  "pickerPortraitBytes": 114110,
+  "nativeLibraryBytes": 319554242
 }

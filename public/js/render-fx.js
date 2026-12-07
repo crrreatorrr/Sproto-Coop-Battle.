@@ -234,17 +234,23 @@ function combatPose(o, id, weapon) {
 
 const HEAVY_GEAR = new Set(['hammer', 'mace', 'cudgel', 'axe', 'greatsword', 'halberd']);
 
-function authoredPose(o, id, weapon, base) {
-  const clips = o.cl && M.fighters[o.f]?.clips;
+function authoredPose(o, id, weapon, base, native) {
+  const clips = o.cl && (native?.clips || M.fighters[o.f]?.clips);
   if (!clips) return base;
   let clip;
   let frame;
   const t = o.t;
   switch (o.st) {
+    case 'down': case 'dead': {
+      if (!native) return base;
+      const range = o.st === 'dead' ? clips.death || clips.defeat : clips.defeat || clips.death;
+      if (!range) return base;
+      return { ...base, lying: false, tilt: false, pose: range[0] + Math.min(range[1] - 1, Math.floor(t / 5)), fallback: base.pose };
+    }
     case 'heal': case 'cast':
       clip = 'cast'; frame = base.phase; break;
     case 'shoot':
-      clip = clips.authoredRanged ? 'authoredRanged' : clips.ranged ? 'ranged' : 'cast';
+      clip = native?.rangedClip || (clips.authoredRanged ? 'authoredRanged' : clips.ranged ? 'ranged' : 'cast');
       frame = clips.authoredRanged ? base.rangedFrame : base.phase; break;
     case 'hit':
       clip = 'recoil'; frame = Math.floor(t / 4); break;
@@ -266,17 +272,30 @@ function authoredPose(o, id, weapon, base) {
     default: return base;
   }
   const range = clips[clip];
+  if (native && range) {
+    const ticks = ({ hit: 17, dash: 14, jump: 24, jumpatk: 20, special: 36 })[o.st];
+    if (o.st === 'shoot' || o.st === 'cast' || o.st === 'heal') {
+      const timing = S.classMoveTiming(o.cl, o.w, Boolean(o.ab));
+      const release = Math.floor(range[1] / 2);
+      frame = t < timing.windup ? Math.floor(t * release / timing.windup)
+        : release + Math.floor((t - timing.windup) * (range[1] - release) / (timing.duration - timing.windup));
+    } else if (ticks) frame = Math.floor(t * range[1] / ticks);
+    else if (clip === 'heavy') {
+      const total = weapon.startup + weapon.active + weapon.recovery;
+      frame = Math.floor(t * range[1] / total);
+    }
+  }
   return range ? { ...base, pose: range[0] + Math.min(frame, range[1] - 1), fallback: base.pose } : base;
 }
 
-function pose(o, id, weapon) {
+function pose(o, id, weapon, native) {
   const base = combatPose(o, id, weapon) || fighterPose(o, weapon);
   const profile = o.cl && STROKES[weapon?.gear || id];
   if (profile && (o.st === 'idle' || o.st === 'walk')) {
     const walk = o.st === 'walk';
     base.ang = profile[0] + Math.sin(o.t / (walk ? 5 : 12)) * (walk ? 5 : 2);
   }
-  return authoredPose(o, id, weapon, base);
+  return authoredPose(o, id, weapon, base, native);
 }
 
 // The ball and grip are cropped from the original Coop flail. Five links bend
@@ -408,7 +427,9 @@ function projectile(g, p, sx, sy, shadowSheet) {
       const angle = art.aim ? Math.atan2(p.vy || 0, p.vx) : 0;
       g.save();
       g.translate(Math.round(sx), Math.round(sy));
-      g.rotate(angle + age * art.spin);
+      if (art.mirrorX && p.vx < 0) g.scale(-1, 1);
+      const wobble = art.wobble ? Math.sin(age * art.wobble[1]) * art.wobble[0] : 0;
+      g.rotate(angle + age * art.spin + wobble);
       g.imageSmoothingEnabled = false;
       const size = art.size;
       g.drawImage(sheet, index % 8 * 96, Math.floor(index / 8) * 96, 96, 96, -size / 2, -size / 2, size, size);
@@ -751,7 +772,9 @@ function shadow(g, sx, sy, w) { g.fillStyle = 'rgba(0,0,0,.32)'; g.beginPath(); 
 function variantOf(snap, p) { let v = 0; for (const o of snap.players) if (o.s < p.s && o.f === p.f) v++; return v; }
 
 function drawHead(g, fid, variant, x, y, size) {
-  const f = M.fighters[fid], src = playableFrame(fid, 0, variant);
+  const f = M.fighters[fid];
+  if (R.drawNativeHead?.(g, f, variant, f.foot[0] - 18, f.box[1] - 3, 36, 30, x, y, size, size * 30 / 36)) return;
+  const src = playableFrame(fid, 0, variant);
   if (!src || (!ready(src) && !src.getContext)) return;
   const k = src.width / 128;
   g.drawImage(src, (f.foot[0] - 18) * k, (f.box[1] - 3) * k, 36 * k, 30 * k, x, y, size, size * 30 / 36);
@@ -763,9 +786,11 @@ function drawUfo(g, p, sx, sy) {
   const sc = 0.62, face = p.fc || 1;
   g.save(); g.translate(Math.round(sx), Math.round(sy)); g.scale(face * sc, sc); g.translate(-94, -51);
   g.drawImage(rear, 0, 0);
-  const f = M.fighters[p.f], src = playableFrame(p.f, 0, 0);
+  const f = M.fighters[p.f];
   const [sx0, sy0, sw, sh] = [f.foot[0] - 18, f.box[1] - 3, 40, 32];
   const scale = Math.min(53 / sw, 43 / sh) * 1.05, w = sw * scale, h = sh * scale;
+  const original = R.drawNativeHead?.(g, f, 0, sx0, sy0, sw, sh, 100 - w / 2, 55 - h, w, h);
+  const src = !original && playableFrame(p.f, 0, 0);
   if (src && (ready(src) || src.getContext)) {
     const k = src.width / 128;
     g.drawImage(src, sx0 * k, sy0 * k, sw * k, sh * k, 100 - w / 2, 55 - h, w, h);

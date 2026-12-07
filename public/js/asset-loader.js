@@ -9,6 +9,7 @@ const COLS = 8;
 const POSES = 40;
 const DETAIL_OWNERS = 5; // four seats and the fighter currently under the roster cursor
 const DETAIL_CELL = 256;
+const NATIVE_PAGE_LIMIT = 10; // Two active animation pages for each of four seats and one preview.
 const ATTEMPTS = 3;
 const LOAD_SLOTS = 4;
 const DECODE_SLOTS = 2;
@@ -26,12 +27,12 @@ function poseIndex(pose) {
   return -1;
 }
 
-function frameRect(pose, cell = CELL, separateMotion = false) {
+function frameRect(pose, cell = CELL, separateMotion = false, cols = COLS) {
   const i = poseIndex(pose);
   if (i < 0) return null;
   const n = separateMotion ? i - POSES : i;
   if (n < 0) return null;
-  return { i: i, x: (n % COLS) * cell, y: Math.floor(n / COLS) * cell, w: cell, h: cell };
+  return { i: i, x: (n % cols) * cell, y: Math.floor(n / cols) * cell, w: cell, h: cell };
 }
 
 // Every fighter atlas, motion sheet, stage floor and shadow sheet ships as lossless WebP (exact,
@@ -40,10 +41,24 @@ function atlasPath(fighter) { return 'assets/fighters/' + fighter.id + '/atlas.w
 
 function detailPath(id, row) { return 'assets/fighters/' + id + '/detail-' + row + '.webp'; }
 function detailPaths(fighter) {
-  if (fighter.id === 'aktree') return [];
+  if (fighter.native || fighter.id === 'aktree') return [];
   const end = Math.max(fighter.id === 'dumpstar' ? 44 : POSES,
     ...Object.values(fighter.clips || {}).map(([start, count]) => start + count));
   return Array.from({ length: Math.ceil(end / COLS) }, (_, row) => detailPath(fighter.id, row));
+}
+
+const NATIVE_PORTRAIT_SLOTS = 32;
+function nativePortraitPath(page) { return 'assets/fighters/portraits-native-' + page + '.webp'; }
+function nativePortraitPaths(manifest) {
+  const first = manifest.fighters.findIndex(f => f.native);
+  return first < 0 ? [] : Array.from({ length: Math.ceil((manifest.fighters.length - first) / NATIVE_PORTRAIT_SLOTS) },
+    (_, i) => nativePortraitPath(i));
+}
+
+function nativePaths(fighter) {
+  if (!fighter.native) return [];
+  const dir = 'assets/fighters/' + fighter.id + '/';
+  return [dir + 'native.json', ...Array.from({ length: fighter.nativePages }, (_, i) => dir + 'native-' + i + '.webp')];
 }
 
 function motionPath(fighter) {
@@ -186,7 +201,7 @@ function groups(manifest) {
     transformations: transformations,
     actions: actions,
     boards: boards,
-    all: unique(startup.concat(boards, atlas, details, motion, [PORTRAITS, FIGHTER_PROJECTILES], stages, bosses, transformations, actions, shadows, UFO, fx)),
+    all: unique(startup.concat(boards, atlas, details, nativePortraitPaths(manifest), manifest.fighters.flatMap(nativePaths), motion, [PORTRAITS, FIGHTER_PROJECTILES], stages, bosses, transformations, actions, shadows, UFO, fx)),
     scenery: function (i) { return scenery(i, manifest); },
     boss: function (i) { return bossPaths(manifest, i); },
   };
@@ -225,10 +240,16 @@ function budgetOf(manifest, bytesOf, scriptPaths, htmlBytes, deferredScripts) {
   for (let i = 0; i < scriptPaths.length; i++) scriptBytes += bytesOf(scriptPaths[i]);
   const titleBytes = htmlBytes + scriptBytes + sum(g.startup);
   // Account for the largest four possible selected bodies, including their motion and portraits.
-  const lineup = manifest.fighters.filter(f => f.id !== 'aktree').map(f => {
+  const selectable = manifest.fighters.filter(f => f.id !== 'aktree' && f.id !== 'solanadelray');
+  const nativeStreamBurstBytes = selectable.filter(f => f.native).map(f => Math.max(0, ...nativePaths(f).slice(1).map(bytesOf)))
+    .sort((a,b) => b-a).slice(0,4).reduce((a,b) => a+b, 0);
+  const portraitPages = nativePortraitPaths(manifest).map(bytesOf);
+  // Twelve contiguous cards can straddle two adjacent 32-portrait banks.
+  const pickerPortraitBytes = Math.max(0, ...portraitPages.map((bytes,i) => bytes + (portraitPages[i+1] || 0)));
+  const lineup = selectable.map(f => {
     const paths = [atlasPath(f), motionPath(f)].filter(path => path && !g.startup.includes(path));
     // HD rows stream independently. Count the largest possible first row for each selected fighter.
-    return sum(paths) + Math.max(0, ...detailPaths(f).map(bytesOf));
+    return sum(paths) + (f.native ? bytesOf(nativePaths(f)[0]) : Math.max(0, ...detailPaths(f).map(bytesOf)));
   }).sort((a, b) => b - a).slice(0, 4).reduce((total, n) => total + n, 0);
   const deferred = (deferredScripts || DEFERRED_SCRIPTS).filter(path => !scriptPaths.includes(path));
   const firstTransform = transformPaths(manifest, 0).slice(0, 1);
@@ -236,6 +257,8 @@ function budgetOf(manifest, bytesOf, scriptPaths, htmlBytes, deferredScripts) {
   return {
     titleBytes: titleBytes,
     firstStageBytes: firstStageBytes,
+    nativeStreamBurstBytes: nativeStreamBurstBytes,
+    pickerPortraitBytes: pickerPortraitBytes,
     criticalRequests: 1 + scriptPaths.length + g.startup.length + g.firstBoss.length + firstTransform.length,
     startupImages: g.startup.length,
     firstBossImages: g.firstBoss.length,
@@ -270,6 +293,7 @@ function lru(cap) {
 function groupOf(src) {
   if (src.indexOf('/bosses/transformations/') >= 0) return 'transform';
   if (src.indexOf('/bosses/actions/') >= 0) return 'action';
+  if (/\/fighters\/[^/]+\/native-\d+\.webp$/.test(src)) return 'fighterNative';
   if (/\/fighters\/[^/]+\/detail-\d+\.webp$/.test(src)) return 'fighterDetail';
   if (src.indexOf('/fighters/') >= 0) return 'fighter';
   if (src.indexOf('/bosses/') >= 0) return 'boss';
@@ -285,6 +309,9 @@ function create(opts) {
   // Four active fighters plus one picker preview. Retire old masters as the selection changes.
   const fighterDetails = new Map();
   const compactBodies = new Map();
+  const portraitPages = new Map();
+  const nativeMetadata = new Map();
+  const nativePages = new Map();
   const queue = [];
   const decodeQueue = [];
   const maxLoad = opts.loadSlots || LOAD_SLOTS;
@@ -301,6 +328,7 @@ function create(opts) {
   let clock = 0;
   let stagePins = new Set(), transformPins = new Set(), actionPins = new Set();
   let stageIndex = -1, stageManifest;
+  let pendingStageArt = [];
   const timings = [];
 
   function newImage() {
@@ -387,6 +415,7 @@ function create(opts) {
     rec.attempts++;
     if (rec.attempts >= maxAttempts) {
       rec.state = 'error';
+      rec.retryAt = now() + 5000;
       const waiters = rec.waiters.splice(0);
       const err = new Error('asset failed: ' + rec.src);
       err.src = rec.src;
@@ -446,6 +475,11 @@ function create(opts) {
     return job.record.img;
   }
 
+  function retainedImage(src, prefetch) {
+    const rec = records.get(src);
+    return rec.state === 'error' && now() >= rec.retryAt ? image(src, { retry: true, prefetch }) : rec.img;
+  }
+
   function fighterImage(owners, id, src) {
     let pages = owners.get(id);
     if (pages) owners.delete(id);
@@ -458,13 +492,74 @@ function create(opts) {
       pages = new Set();
     }
     owners.set(id, pages);
-    if (pages.has(src)) return records.get(src).img;
+    if (pages.has(src)) return retainedImage(src, false);
     pages.add(src);
     return image(src);
   }
 
   function fighterDetail(id, row) { return fighterImage(fighterDetails, id, detailPath(id, row)); }
   function fighterAtlas(fighter) { return fighterImage(compactBodies, fighter.id, atlasPath(fighter)); }
+
+  function nativePortrait(page) {
+    const src = nativePortraitPath(page);
+    if (portraitPages.delete(src)) {
+      portraitPages.set(src, true);
+      return retainedImage(src, false);
+    }
+    if (portraitPages.size === 2) {
+      const oldest = portraitPages.keys().next().value;
+      drop(records.get(oldest));
+      portraitPages.delete(oldest);
+    }
+    portraitPages.set(src,true);
+    return image(src);
+  }
+
+  function nativeMeta(fighter) {
+    if (!fighter.native) return null;
+    let record = nativeMetadata.get(fighter.id);
+    if (record) {
+      nativeMetadata.delete(fighter.id);
+      nativeMetadata.set(fighter.id, record);
+      if (now() < record.retryAt) return record.data;
+    } else if (nativeMetadata.size >= DETAIL_OWNERS) {
+      const oldest = nativeMetadata.keys().next().value;
+      nativeMetadata.get(oldest).controller?.abort();
+      nativeMetadata.delete(oldest);
+    }
+    const controller = root.AbortController ? new root.AbortController() : null;
+    record = { data: null, retryAt: Infinity, controller };
+    nativeMetadata.set(fighter.id, record);
+    const path = 'assets/fighters/' + fighter.id + '/native.json';
+    const fetchMeta = opts.fetch || root.fetch;
+    if (fetchMeta) fetchMeta.call(root, resolve(path, base), { signal: controller?.signal }).then(response => {
+      if (!response.ok) throw Error(path);
+      return response.json();
+    }).then(data => { record.data = data; }).catch(() => { record.retryAt = now() + 5000; });
+    return record.data;
+  }
+
+  function nativePage(fighter, index) {
+    if (!Number.isInteger(index) || index < 0 || index >= fighter.nativePages) return null;
+    const path = 'assets/fighters/' + fighter.id + '/native-' + index + '.webp';
+    if (nativePages.delete(path)) {
+      nativePages.set(path, true);
+      return retainedImage(path, true);
+    }
+    // The compact sheet loads independently. Stage-critical downloads take precedence
+    // over the higher-resolution page, including on a direct join to an active stage.
+    if (pendingStageArt.length) {
+      if (pendingStageArt.some(src => !loaded(src) && records.get(src)?.state !== 'error')) return null;
+      pendingStageArt = [];
+    }
+    if (nativePages.size >= NATIVE_PAGE_LIMIT) {
+      const oldest = nativePages.keys().next().value;
+      drop(records.get(oldest));
+      nativePages.delete(oldest);
+    }
+    nativePages.set(path, true);
+    return image(path, { prefetch: true });
+  }
 
   function preload(list, onProgress) {
     if (!list.length) {
@@ -533,6 +628,7 @@ function create(opts) {
     stageIndex = index;
     stageManifest = manifest;
     const current = stagePaths(manifest, index);
+    pendingStageArt = current;
     const next = !transformPins.size && !actionPins.size && canPrefetchNext(manifest, index) ? stagePaths(manifest, index + 1) : [];
     stagePins = new Set(current.concat(next));
     for (let i = 0; i < current.length; i++) request(current[i], { pin: 'stage' }).promise.catch(function () {});
@@ -588,7 +684,7 @@ function create(opts) {
     return { loadSlots: loadSlots, decodeSlots: decodeSlots, peakLoad: peakLoad, peakDecode: peakDecode, queued: queue.length, records: records.size };
   }
 
-  return { request: request, image: image, fighterAtlas: fighterAtlas, fighterDetail: fighterDetail, loaded: loaded, preload: preload, prefetch: prefetch,
+  return { request: request, image: image, fighterAtlas: fighterAtlas, fighterDetail: fighterDetail, nativeMeta: nativeMeta, nativePortrait: nativePortrait, nativePage: nativePage, loaded: loaded, preload: preload, prefetch: prefetch,
     enterStage: enterStage, setTransformPages: setTransformPages, setActionPages: setActionPages, status: status, debug: debug };
 }
 
@@ -613,6 +709,11 @@ root.AssetLoader = {
   atlasPath: atlasPath,
   motionPath: motionPath,
   detailPaths: detailPaths,
+  nativePaths: nativePaths,
+  nativePortraitPaths: nativePortraitPaths,
+  nativePortraitPath: nativePortraitPath,
+  NATIVE_PORTRAIT_SLOTS: NATIVE_PORTRAIT_SLOTS,
+  NATIVE_PAGE_LIMIT: NATIVE_PAGE_LIMIT,
   DETAIL_OWNERS: DETAIL_OWNERS,
   DETAIL_CELL: DETAIL_CELL,
   shadowSheet: shadowSheet,

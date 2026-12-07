@@ -125,6 +125,7 @@ export function runtimeBudget(report) {
     baseStaticBytes: report.basePublicBytes + bundleBytes + index.bytes - bytes.get('index.html'),
     bundleBytes,
     optionalMediaBytes: report.optionalMediaBytes,
+    nativeLibraryBytes: report.streamedMedia.nativeLibraryBytes,
     optionalMediaCount: report.optionalMediaCount,
     maxPresentationDecodedBytes: report.streamedMedia.maxPresentationDecodedBytes,
     fxScratchDecodedBytes: report.fxScratchDecodedBytes,
@@ -145,6 +146,7 @@ export function assertBudgets(report, built) {
   eq('publicBytes', report.publicBytes, expected.publicBytes);
   eq('basePublicBytes', report.basePublicBytes, expected.basePublicBytes);
   eq('optionalMediaCount', report.optionalMediaCount, expected.optionalMediaCount);
+  eq('nativeLibraryBytes', report.streamedMedia.nativeLibraryBytes, expected.nativeLibraryBytes);
   eq('optionalMediaBytes', report.optionalMediaBytes, expected.optionalMediaBytes);
   eq('optionalMediaTreeSha256', report.optionalMediaTreeSha256, expected.optionalMediaTreeSha256);
   eq('presentationDecodedBytesMax', report.streamedMedia.maxPresentationDecodedBytes, expected.presentationDecodedBytesMax);
@@ -181,6 +183,8 @@ export function assertBudgets(report, built) {
     if (budget.fighterMetaSha256 !== FIGHTER_META_SHA256) problems.push('fighter foot/hand/box metadata changed');
     eq('titleBytes', budget.titleBytes, expected.titleBytes);
     eq('firstStageBytes', budget.firstStageBytes, expected.firstStageBytes);
+    eq('pickerPortraitBytes', budget.pickerPortraitBytes, expected.pickerPortraitBytes);
+    eq('nativeStreamBurstBytes', budget.nativeStreamBurstBytes, expected.nativeStreamBurstBytes);
     eq('criticalRequests', budget.criticalRequests, expected.criticalRequests);
   }
   if (report.basePublicBytes > STATIC_BUDGET_BYTES) problems.push(`source base public bytes ${report.basePublicBytes} exceed ${STATIC_BUDGET_BYTES}`);
@@ -229,12 +233,15 @@ export function updateBaseline(report) {
     dynamicRefCount: report.dynamicRefCount,
     titleBytes: live.titleBytes,
     firstStageBytes: live.firstStageBytes,
+    nativeStreamBurstBytes: live.nativeStreamBurstBytes,
+    pickerPortraitBytes: live.pickerPortraitBytes,
     criticalRequests: live.criticalRequests,
     unused: report.unused.slice(),
     categories: JSON.parse(JSON.stringify(report.categories)),
     basePublicBytes: report.basePublicBytes,
     optionalMediaCount: report.optionalMediaCount,
     optionalMediaBytes: report.optionalMediaBytes,
+    nativeLibraryBytes: report.streamedMedia.nativeLibraryBytes,
     optionalMediaTreeSha256: report.optionalMediaTreeSha256,
     presentationDecodedBytesMax: report.streamedMedia.maxPresentationDecodedBytes,
     fxScratchDecodedBytes: report.fxScratchDecodedBytes,
@@ -256,5 +263,5 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     process.exit(1);
   }
   const live = runtimeBudget(report);
-  console.log(`budgets ok: assets ${report.assetCount} (${report.assetBytes} bytes), startup images ${report.preloadCount}, title ${live.titleBytes}, first stage ${live.firstStageBytes}, critical requests ${live.criticalRequests}, total public ${live.staticBytes}, base ${live.baseStaticBytes} <= ${STATIC_BUDGET_BYTES}, optional ${live.optionalMediaBytes} <= ${MEDIA_LIMITS.optionalBytes}, presentation decoded ${live.maxPresentationDecodedBytes} <= ${MEDIA_LIMITS.presentationBytes}, FX scratch ${live.fxScratchDecodedBytes}`);
+  console.log(`budgets ok: assets ${report.assetCount} (${report.assetBytes} bytes), startup images ${report.preloadCount}, title ${live.titleBytes}, first stage ${live.firstStageBytes}, critical requests ${live.criticalRequests}, total public ${live.staticBytes}, base ${live.baseStaticBytes} <= ${STATIC_BUDGET_BYTES}, core optional ${live.optionalMediaBytes - live.nativeLibraryBytes} <= ${MEDIA_LIMITS.optionalBytes}, native library ${live.nativeLibraryBytes} <= ${MEDIA_LIMITS.nativeLibraryBytes}, presentation decoded ${live.maxPresentationDecodedBytes} <= ${MEDIA_LIMITS.presentationBytes}, FX scratch ${live.fxScratchDecodedBytes}`);
 }

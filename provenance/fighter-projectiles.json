@@ -1,10 +1,10 @@
 {
   "repository": "crrreatorrr/Sproto-Fighter",
-  "revision": "d1a1d9c6f9ff91635e6dd32a6ad1a020aef29f02",
-  "selector": "src/render.ts#175-185; hash-ordered shared slot from lines 11-17 using entire upstream roster",
-  "timing": "Source renderer evaluated at 60 Hz. 4-tick pixel cycle. Twin and serpent have 110-tick near-period (7 sine cycles; angle difference 0.0177 rad). Continuous egg spin 0.14 radians per upstream tick. Other shots are single cels exactly as upstream.",
+  "revision": "8c3b136179ddb4cf404ebc26d8486262235863da",
+  "selector": "src/render.ts normal projectile draw branch and complete shared-ranged hash ordering. Each fighter records the revision of its captured art.",
+  "timing": "Source frame ages advance at 60 Hz. The pixel effect repeats every four ticks. The serpent and twin shots use a 110-tick near-period of seven sine cycles. The native cat toss shows each of four original cels for four ticks. The beam is sampled across all twelve source ticks. The runtime applies original angular velocities and sinusoidal wobble to their designated projectiles.",
   "sizing": "Each 96px tile = 96 Sproto Fighter world units. Display scale from each roster guard height in Coop divided by native Sproto Fighter guard height, foot-to-crown. New imported fighters target 68 logical body px before the 0.92 Coop display scale.",
-  "orientation": "Centered on projectile simulation origin. Apply atan2(dy,dx) to directional shots. Sheriff reference B remains upright. Add angular velocity for Vela egg.",
+  "orientation": "Draw each object centered on the shot. Aim-aware objects follow screen velocity. The source keeps selected characters, emblems and text upright. The original cat, mini Sproto and Theo chest laser mirror on horizontal direction.",
   "fighters": {
     "dumpstar": {
       "id": "dumpstar",
@@ -13,7 +13,8 @@
       "color": "#77a9ff",
       "framesSampled": 1,
       "uniqueFrames": 1,
-      "source": "src/powerArt.ts#drawPower"
+      "source": "src/powerArt.ts#drawPower",
+      "revision": "d1a1d9c6f9ff91635e6dd32a6ad1a020aef29f02"
     },
     "sproto3106": {
       "id": "sproto3106",
@@ -22,7 +23,8 @@
       "color": "#ff655e",
       "framesSampled": 1,
       "uniqueFrames": 1,
-      "source": "public/fighters/powers/sproto3106-reference-b.png"
+      "source": "public/fighters/powers/sproto3106-reference-b.png",
+      "revision": "d1a1d9c6f9ff91635e6dd32a6ad1a020aef29f02"
     },
     "vamp": {
       "id": "vamp",
@@ -31,7 +33,8 @@
       "color": "#5b83f4",
       "framesSampled": 1,
       "uniqueFrames": 1,
-      "source": "src/powerArt.ts#drawPower"
+      "source": "src/powerArt.ts#drawPower",
+      "revision": "d1a1d9c6f9ff91635e6dd32a6ad1a020aef29f02"
     },
     "guest09": {
       "id": "guest09",
@@ -46,7 +49,8 @@
         "detail": "teeth",
         "name": "red smile boomerang",
         "color": "#e84d55"
-      }
+      },
+      "revision": "d1a1d9c6f9ff91635e6dd32a6ad1a020aef29f02"
     },
     "guest10": {
       "id": "guest10",
@@ -55,7 +59,8 @@
       "color": "#d9ccaa",
       "framesSampled": 1,
       "uniqueFrames": 1,
-      "source": "src/powerArt.ts#drawPower"
+      "source": "src/powerArt.ts#drawPower",
+      "revision": "d1a1d9c6f9ff91635e6dd32a6ad1a020aef29f02"
     },
     "rivet": {
       "id": "rivet",
@@ -70,7 +75,8 @@
         "detail": "star",
         "name": "gold knuckle meteor",
         "color": "#efbd44"
-      }
+      },
+      "revision": "d1a1d9c6f9ff91635e6dd32a6ad1a020aef29f02"
     },
     "corn": {
       "id": "corn",
@@ -80,7 +86,8 @@
       "shared": 1,
       "framesSampled": 1,
       "uniqueFrames": 1,
-      "source": "public/fighters/powers/shared-ranged-atlas.png"
+      "source": "public/fighters/powers/shared-ranged-atlas.png",
+      "revision": "d1a1d9c6f9ff91635e6dd32a6ad1a020aef29f02"
     },
     "forchaneth": {
       "id": "forchaneth",
@@ -89,7 +96,8 @@
       "color": "#ffcc35",
       "framesSampled": 4,
       "uniqueFrames": 4,
-      "source": "src/powerArt.ts#drawPower"
+      "source": "src/powerArt.ts#drawPower",
+      "revision": "d1a1d9c6f9ff91635e6dd32a6ad1a020aef29f02"
     },
     "lilgoldied": {
       "id": "lilgoldied",
@@ -99,16 +107,8 @@
       "shared": 25,
       "framesSampled": 1,
       "uniqueFrames": 1,
-      "source": "public/fighters/powers/shared-ranged-atlas.png"
-    },
-    "solanadelray": {
-      "id": "solanadelray",
-      "name": "Solana Del Ray",
-      "shape": "twin",
-      "color": "#ffe353",
-      "framesSampled": 110,
-      "uniqueFrames": 13,
-      "source": "src/powerArt.ts#drawPower"
+      "source": "public/fighters/powers/shared-ranged-atlas.png",
+      "revision": "d1a1d9c6f9ff91635e6dd32a6ad1a020aef29f02"
     },
     "spunow": {
       "id": "spunow",
@@ -117,7 +117,8 @@
       "color": "#ffcc35",
       "framesSampled": 4,
       "uniqueFrames": 4,
-      "source": "src/powerArt.ts#drawPower"
+      "source": "src/powerArt.ts#drawPower",
+      "revision": "d1a1d9c6f9ff91635e6dd32a6ad1a020aef29f02"
     },
     "sprotocius": {
       "id": "sprotocius",
@@ -127,7 +128,8 @@
       "shared": 17,
       "framesSampled": 1,
       "uniqueFrames": 1,
-      "source": "public/fighters/powers/shared-ranged-atlas.png"
+      "source": "public/fighters/powers/shared-ranged-atlas.png",
+      "revision": "d1a1d9c6f9ff91635e6dd32a6ad1a020aef29f02"
     },
     "seph0x": {
       "id": "seph0x",
@@ -137,7 +139,8 @@
       "shared": 14,
       "framesSampled": 1,
       "uniqueFrames": 1,
-      "source": "public/fighters/powers/shared-ranged-atlas.png"
+      "source": "public/fighters/powers/shared-ranged-atlas.png",
+      "revision": "d1a1d9c6f9ff91635e6dd32a6ad1a020aef29f02"
     },
     "tradertimmy": {
       "id": "tradertimmy",
@@ -147,7 +150,8 @@
       "shared": 3,
       "framesSampled": 1,
       "uniqueFrames": 1,
-      "source": "public/fighters/powers/shared-ranged-atlas.png"
+      "source": "public/fighters/powers/shared-ranged-atlas.png",
+      "revision": "d1a1d9c6f9ff91635e6dd32a6ad1a020aef29f02"
     },
     "pilgrim": {
       "id": "pilgrim",
@@ -157,7 +161,8 @@
       "shared": 18,
       "framesSampled": 1,
       "uniqueFrames": 1,
-      "source": "public/fighters/powers/shared-ranged-atlas.png"
+      "source": "public/fighters/powers/shared-ranged-atlas.png",
+      "revision": "d1a1d9c6f9ff91635e6dd32a6ad1a020aef29f02"
     },
     "zephyr": {
       "id": "zephyr",
@@ -166,7 +171,8 @@
       "color": "#ffa74f",
       "framesSampled": 1,
       "uniqueFrames": 1,
-      "source": "src/powerArt.ts#drawPower"
+      "source": "src/powerArt.ts#drawPower",
+      "revision": "d1a1d9c6f9ff91635e6dd32a6ad1a020aef29f02"
     },
     "vela": {
       "id": "vela",
@@ -175,7 +181,8 @@
       "color": "#6ba9ff",
       "framesSampled": 1,
       "uniqueFrames": 1,
-      "source": "src/powerArt.ts#drawPower"
+      "source": "src/powerArt.ts#drawPower",
+      "revision": "d1a1d9c6f9ff91635e6dd32a6ad1a020aef29f02"
     },
     "bront": {
       "id": "bront",
@@ -184,7 +191,8 @@
       "color": "#ed9471",
       "framesSampled": 1,
       "uniqueFrames": 1,
-      "source": "src/powerArt.ts#drawPower"
+      "source": "src/powerArt.ts#drawPower",
+      "revision": "d1a1d9c6f9ff91635e6dd32a6ad1a020aef29f02"
     },
     "crapto": {
       "id": "crapto",
@@ -193,7 +201,8 @@
       "color": "#d1a86c",
       "framesSampled": 1,
       "uniqueFrames": 1,
-      "source": "src/powerArt.ts#drawPower"
+      "source": "src/powerArt.ts#drawPower",
+      "revision": "d1a1d9c6f9ff91635e6dd32a6ad1a020aef29f02"
     },
     "alpha777": {
       "id": "alpha777",
@@ -202,7 +211,8 @@
       "color": "#98aa6c",
       "framesSampled": 1,
       "uniqueFrames": 1,
-      "source": "src/powerArt.ts#drawPower"
+      "source": "src/powerArt.ts#drawPower",
+      "revision": "d1a1d9c6f9ff91635e6dd32a6ad1a020aef29f02"
     },
     "rune": {
       "id": "rune",
@@ -217,7 +227,8 @@
         "detail": "bubble",
         "name": "bong smoke flask",
         "color": "#6a9ee9"
-      }
+      },
+      "revision": "d1a1d9c6f9ff91635e6dd32a6ad1a020aef29f02"
     },
     "anni": {
       "id": "anni",
@@ -227,7 +238,8 @@
       "shared": 12,
       "framesSampled": 1,
       "uniqueFrames": 1,
-      "source": "public/fighters/powers/shared-ranged-atlas.png"
+      "source": "public/fighters/powers/shared-ranged-atlas.png",
+      "revision": "d1a1d9c6f9ff91635e6dd32a6ad1a020aef29f02"
     },
     "guest13": {
       "id": "guest13",
@@ -236,7 +248,8 @@
       "color": "#d6c3ad",
       "framesSampled": 110,
       "uniqueFrames": 99,
-      "source": "src/powerArt.ts#drawPower"
+      "source": "src/powerArt.ts#drawPower",
+      "revision": "d1a1d9c6f9ff91635e6dd32a6ad1a020aef29f02"
     },
     "cyberviber": {
       "id": "cyberviber",
@@ -246,7 +259,8 @@
       "shared": 31,
       "framesSampled": 1,
       "uniqueFrames": 1,
-      "source": "public/fighters/powers/shared-ranged-atlas.png"
+      "source": "public/fighters/powers/shared-ranged-atlas.png",
+      "revision": "d1a1d9c6f9ff91635e6dd32a6ad1a020aef29f02"
     },
     "thesprotowholivedeth": {
       "id": "thesprotowholivedeth",
@@ -256,13 +270,2786 @@
       "shared": 26,
       "framesSampled": 1,
       "uniqueFrames": 1,
-      "source": "public/fighters/powers/shared-ranged-atlas.png"
+      "source": "public/fighters/powers/shared-ranged-atlas.png",
+      "revision": "d1a1d9c6f9ff91635e6dd32a6ad1a020aef29f02"
+    },
+    "mox": {
+      "id": "mox",
+      "sourceFighter": "mox",
+      "name": "Yannix",
+      "shape": "mindBeam",
+      "color": "#a49eff",
+      "revision": "8c3b136179ddb4cf404ebc26d8486262235863da",
+      "source": "src/mindBeamArt.ts#drawMindBeams",
+      "framesSampled": 12,
+      "uniqueFrames": 11,
+      "registration": "50-unit flight segment, 12 source ages (including fade); captured around the Coop projectile center."
+    },
+    "guest07": {
+      "id": "guest07",
+      "sourceFighter": "guest07",
+      "name": "Juicy",
+      "shape": "drop",
+      "color": "#c3d3df",
+      "revision": "8c3b136179ddb4cf404ebc26d8486262235863da",
+      "source": "src/powerArt.ts#drawPower",
+      "framesSampled": 1,
+      "uniqueFrames": 1
+    },
+    "guest08": {
+      "id": "guest08",
+      "sourceFighter": "guest08",
+      "name": "Yoyo",
+      "shape": "signature:7:7",
+      "color": "#accdbf",
+      "revision": "8c3b136179ddb4cf404ebc26d8486262235863da",
+      "source": "src/powerArt.ts#drawPower",
+      "framesSampled": 1,
+      "uniqueFrames": 1,
+      "sourceSignature": {
+        "icon": "yoyo",
+        "detail": "ribbon",
+        "name": "corded yo-yo",
+        "color": "#6a9ee9"
+      }
+    },
+    "guest11": {
+      "id": "guest11",
+      "sourceFighter": "guest11",
+      "name": "Chode Adoration",
+      "shape": "heart",
+      "color": "#b8bedb",
+      "revision": "8c3b136179ddb4cf404ebc26d8486262235863da",
+      "source": "src/powerArt.ts#drawPower",
+      "framesSampled": 1,
+      "uniqueFrames": 1
+    },
+    "guest12": {
+      "id": "guest12",
+      "sourceFighter": "guest12",
+      "name": "$Bitcoin Obama",
+      "shape": "coin",
+      "color": "#c4d5b5",
+      "revision": "8c3b136179ddb4cf404ebc26d8486262235863da",
+      "source": "src/powerArt.ts#drawPower",
+      "framesSampled": 1,
+      "uniqueFrames": 1
+    },
+    "guest14": {
+      "id": "guest14",
+      "sourceFighter": "guest14",
+      "name": "Virtuagram",
+      "shape": "signature:13:13",
+      "color": "#becfce",
+      "revision": "8c3b136179ddb4cf404ebc26d8486262235863da",
+      "source": "src/powerArt.ts#drawPower",
+      "framesSampled": 1,
+      "uniqueFrames": 1,
+      "sourceSignature": {
+        "icon": "camera",
+        "detail": "star",
+        "name": "camera flash",
+        "color": "#6a9ee9"
+      }
+    },
+    "mandela": {
+      "id": "mandela",
+      "sourceFighter": "mandela",
+      "name": "Bitcoin Mandela",
+      "shape": "chain",
+      "color": "#5288ef",
+      "revision": "8c3b136179ddb4cf404ebc26d8486262235863da",
+      "source": "src/powerArt.ts#drawPower",
+      "framesSampled": 1,
+      "uniqueFrames": 1
+    },
+    "bigswole": {
+      "id": "bigswole",
+      "sourceFighter": "bigswole",
+      "name": "Big Swole",
+      "shape": "rock",
+      "color": "#4395fb",
+      "revision": "8c3b136179ddb4cf404ebc26d8486262235863da",
+      "source": "src/powerArt.ts#drawPower",
+      "framesSampled": 1,
+      "uniqueFrames": 1
+    },
+    "nate": {
+      "id": "nate",
+      "sourceFighter": "nate",
+      "name": "Little Foot Nate",
+      "shape": "paw",
+      "color": "#97aee7",
+      "revision": "8c3b136179ddb4cf404ebc26d8486262235863da",
+      "source": "src/powerArt.ts#drawPower",
+      "framesSampled": 1,
+      "uniqueFrames": 1
+    },
+    "nick": {
+      "id": "nick",
+      "sourceFighter": "nick",
+      "name": "Nick",
+      "shape": "signature:22:6",
+      "color": "#3158ee",
+      "revision": "8c3b136179ddb4cf404ebc26d8486262235863da",
+      "source": "src/powerArt.ts#drawPower",
+      "framesSampled": 1,
+      "uniqueFrames": 1,
+      "sourceSignature": {
+        "icon": "fist",
+        "detail": "claw",
+        "name": "bare-knuckle fist",
+        "color": "#d5e7e8"
+      }
+    },
+    "captain": {
+      "id": "captain",
+      "sourceFighter": "captain",
+      "name": "Yelnacio Globulous",
+      "shape": "eyeLaser",
+      "color": "#ef473b",
+      "revision": "8c3b136179ddb4cf404ebc26d8486262235863da",
+      "source": "src/powerArt.ts#drawPower",
+      "framesSampled": 1,
+      "uniqueFrames": 1
+    },
+    "highsproto": {
+      "id": "highsproto",
+      "sourceFighter": "highsproto",
+      "name": "High Sproto",
+      "shape": "joint",
+      "color": "#79a9e8",
+      "revision": "8c3b136179ddb4cf404ebc26d8486262235863da",
+      "source": "public/fighters/powers/highsproto-weed-leaf.webp",
+      "framesSampled": 1,
+      "uniqueFrames": 1
+    },
+    "erik": {
+      "id": "erik",
+      "sourceFighter": "erik",
+      "name": "Erik Stevens",
+      "shape": "signature:25:9",
+      "color": "#f0c94d",
+      "revision": "8c3b136179ddb4cf404ebc26d8486262235863da",
+      "source": "src/powerArt.ts#drawPower",
+      "framesSampled": 1,
+      "uniqueFrames": 1,
+      "sourceSignature": {
+        "icon": "case",
+        "detail": "tie",
+        "name": "executive briefcase",
+        "color": "#d5e7e8"
+      }
+    },
+    "bimba": {
+      "id": "bimba",
+      "sourceFighter": "bimba",
+      "name": "BIMBA",
+      "shape": "signature:26:10",
+      "color": "#ffd637",
+      "revision": "8c3b136179ddb4cf404ebc26d8486262235863da",
+      "source": "src/powerArt.ts#drawPower",
+      "framesSampled": 1,
+      "uniqueFrames": 1,
+      "sourceSignature": {
+        "icon": "fan",
+        "detail": "collar",
+        "name": "gold robe fan",
+        "color": "#efbd44"
+      }
+    },
+    "gpm": {
+      "id": "gpm",
+      "sourceFighter": "gpm",
+      "name": "GPM",
+      "shape": "signature:27:11",
+      "color": "#f9da38",
+      "revision": "8c3b136179ddb4cf404ebc26d8486262235863da",
+      "source": "src/powerArt.ts#drawPower",
+      "framesSampled": 1,
+      "uniqueFrames": 1,
+      "sourceSignature": {
+        "icon": "shield",
+        "detail": "eye",
+        "name": "eye-emblem shield",
+        "color": "#efbd44"
+      }
+    },
+    "leviosa": {
+      "id": "leviosa",
+      "sourceFighter": "leviosa",
+      "name": "Bitcoinium Leviosa",
+      "shape": "signature:28:12",
+      "color": "#ffed48",
+      "revision": "8c3b136179ddb4cf404ebc26d8486262235863da",
+      "source": "src/powerArt.ts#drawPower",
+      "framesSampled": 1,
+      "uniqueFrames": 1,
+      "sourceSignature": {
+        "icon": "feather",
+        "detail": "star",
+        "name": "levitating feather",
+        "color": "#efbd44"
+      }
+    },
+    "lifeisameme": {
+      "id": "lifeisameme",
+      "sourceFighter": "lifeisameme",
+      "name": "Lifeisameme",
+      "shape": "signature:29:13",
+      "color": "#ffe841",
+      "revision": "8c3b136179ddb4cf404ebc26d8486262235863da",
+      "source": "src/powerArt.ts#drawPower",
+      "framesSampled": 1,
+      "uniqueFrames": 1,
+      "sourceSignature": {
+        "icon": "bubble",
+        "detail": "grin",
+        "name": "meme speech bubble",
+        "color": "#6a9ee9"
+      }
+    },
+    "thxobama": {
+      "id": "thxobama",
+      "sourceFighter": "thxobama",
+      "name": "thxObama",
+      "shape": "prism",
+      "color": "#f5d83c",
+      "revision": "8c3b136179ddb4cf404ebc26d8486262235863da",
+      "source": "public/fighters/powers/shared-ranged-atlas.webp",
+      "framesSampled": 1,
+      "uniqueFrames": 1,
+      "shared": 24
+    },
+    "rlarsson": {
+      "id": "rlarsson",
+      "sourceFighter": "rlarsson",
+      "name": "rlarsson.eth",
+      "shape": "signature:31:15",
+      "color": "#f4df4f",
+      "revision": "8c3b136179ddb4cf404ebc26d8486262235863da",
+      "source": "src/powerArt.ts#drawPower",
+      "framesSampled": 1,
+      "uniqueFrames": 1,
+      "sourceSignature": {
+        "icon": "envelope",
+        "detail": "crest",
+        "name": "sealed ENS envelope",
+        "color": "#6a9ee9"
+      }
+    },
+    "blorfo": {
+      "id": "blorfo",
+      "sourceFighter": "blorfo",
+      "name": "Blorfo",
+      "shape": "signature:32:0",
+      "color": "#4658ef",
+      "revision": "8c3b136179ddb4cf404ebc26d8486262235863da",
+      "source": "src/powerArt.ts#drawPower",
+      "framesSampled": 1,
+      "uniqueFrames": 1,
+      "sourceSignature": {
+        "icon": "cone",
+        "detail": "eye",
+        "name": "long-nose dart",
+        "color": "#6a9ee9"
+      }
+    },
+    "michael": {
+      "id": "michael",
+      "sourceFighter": "michael",
+      "name": "Michael D. Sproto - Chad Dev",
+      "shape": "chadCoin",
+      "color": "#fff5d4",
+      "revision": "8c3b136179ddb4cf404ebc26d8486262235863da",
+      "source": "public/fighters/powers/chad-retain-coin.webp",
+      "framesSampled": 1,
+      "uniqueFrames": 1
+    },
+    "freshprince": {
+      "id": "freshprince",
+      "sourceFighter": "freshprince",
+      "name": "FreshPrinceOfBellend",
+      "shape": "signature:34:2",
+      "color": "#ffe963",
+      "revision": "8c3b136179ddb4cf404ebc26d8486262235863da",
+      "source": "src/powerArt.ts#drawPower",
+      "framesSampled": 1,
+      "uniqueFrames": 1,
+      "sourceSignature": {
+        "icon": "crown",
+        "detail": "heart",
+        "name": "royal crown",
+        "color": "#efbd44"
+      }
+    },
+    "mlk": {
+      "id": "mlk",
+      "sourceFighter": "mlk",
+      "name": "Bitcoin MLK",
+      "shape": "signature:35:3",
+      "color": "#c1a0ff",
+      "revision": "8c3b136179ddb4cf404ebc26d8486262235863da",
+      "source": "src/powerArt.ts#drawPower",
+      "framesSampled": 1,
+      "uniqueFrames": 1,
+      "sourceSignature": {
+        "icon": "torch",
+        "detail": "medal",
+        "name": "resolve torch",
+        "color": "#efbd44"
+      }
+    },
+    "sproto102": {
+      "id": "sproto102",
+      "sourceFighter": "sproto102",
+      "name": "Collector",
+      "shape": "signature:36:4",
+      "color": "#60aaff",
+      "revision": "8c3b136179ddb4cf404ebc26d8486262235863da",
+      "source": "src/powerArt.ts#drawPower",
+      "framesSampled": 1,
+      "uniqueFrames": 1,
+      "sourceSignature": {
+        "icon": "pendant",
+        "detail": "teeth",
+        "name": "toothy pendant",
+        "color": "#efbd44"
+      }
+    },
+    "sproto215": {
+      "id": "sproto215",
+      "sourceFighter": "sproto215",
+      "name": "Muzzle",
+      "shape": "signature:37:5",
+      "color": "#b59aff",
+      "revision": "8c3b136179ddb4cf404ebc26d8486262235863da",
+      "source": "src/powerArt.ts#drawPower",
+      "framesSampled": 1,
+      "uniqueFrames": 1,
+      "sourceSignature": {
+        "icon": "beetle",
+        "detail": "eye",
+        "name": "red-eyed beetle",
+        "color": "#6a9ee9"
+      }
+    },
+    "sproto313": {
+      "id": "sproto313",
+      "sourceFighter": "sproto313",
+      "name": "duality",
+      "shape": "signature:39:7",
+      "color": "#60aaff",
+      "revision": "8c3b136179ddb4cf404ebc26d8486262235863da",
+      "source": "src/powerArt.ts#drawPower",
+      "framesSampled": 1,
+      "uniqueFrames": 1,
+      "sourceSignature": {
+        "icon": "mask",
+        "detail": "glasses",
+        "name": "double-face mask",
+        "color": "#6a9ee9"
+      }
+    },
+    "sproto651": {
+      "id": "sproto651",
+      "sourceFighter": "sproto651",
+      "name": "Sproto Picasso",
+      "shape": "painting",
+      "color": "#60aaff",
+      "revision": "8c3b136179ddb4cf404ebc26d8486262235863da",
+      "source": "src/powerArt.ts#drawPower",
+      "framesSampled": 1,
+      "uniqueFrames": 1
+    },
+    "sproto763": {
+      "id": "sproto763",
+      "sourceFighter": "sproto763",
+      "name": "Snarf",
+      "shape": "signature:42:10",
+      "color": "#ff655e",
+      "revision": "8c3b136179ddb4cf404ebc26d8486262235863da",
+      "source": "src/powerArt.ts#drawPower",
+      "framesSampled": 1,
+      "uniqueFrames": 1,
+      "sourceSignature": {
+        "icon": "mitten",
+        "detail": "fist",
+        "name": "red palm glove",
+        "color": "#e84d55"
+      }
+    },
+    "sproto818": {
+      "id": "sproto818",
+      "sourceFighter": "sproto818",
+      "name": "lab experiment",
+      "shape": "signature:43:11",
+      "color": "#60aaff",
+      "revision": "8c3b136179ddb4cf404ebc26d8486262235863da",
+      "source": "src/powerArt.ts#drawPower",
+      "framesSampled": 1,
+      "uniqueFrames": 1,
+      "sourceSignature": {
+        "icon": "monocle",
+        "detail": "eye",
+        "name": "asymmetric monocle",
+        "color": "#d5e7e8"
+      }
+    },
+    "sproto831": {
+      "id": "sproto831",
+      "sourceFighter": "sproto831",
+      "name": "The Villain",
+      "shape": "signature:44:12",
+      "color": "#60aaff",
+      "revision": "8c3b136179ddb4cf404ebc26d8486262235863da",
+      "source": "src/powerArt.ts#drawPower",
+      "framesSampled": 1,
+      "uniqueFrames": 1,
+      "sourceSignature": {
+        "icon": "teeth",
+        "detail": "ribbon",
+        "name": "gold-tooth comb",
+        "color": "#efbd44"
+      }
+    },
+    "sproto834": {
+      "id": "sproto834",
+      "sourceFighter": "sproto834",
+      "name": "Sproto #834",
+      "shape": "signature:46:14",
+      "color": "#60aaff",
+      "revision": "8c3b136179ddb4cf404ebc26d8486262235863da",
+      "source": "src/powerArt.ts#drawPower",
+      "framesSampled": 1,
+      "uniqueFrames": 1,
+      "sourceSignature": {
+        "icon": "ribbon",
+        "detail": "horn",
+        "name": "red ribbon dart",
+        "color": "#e84d55"
+      }
+    },
+    "sproto837": {
+      "id": "sproto837",
+      "sourceFighter": "sproto837",
+      "name": "Bitcoin Robin Williams",
+      "shape": "signature:47:15",
+      "color": "#60aaff",
+      "revision": "8c3b136179ddb4cf404ebc26d8486262235863da",
+      "source": "src/powerArt.ts#drawPower",
+      "framesSampled": 1,
+      "uniqueFrames": 1,
+      "sourceSignature": {
+        "icon": "fish",
+        "detail": "grin",
+        "name": "strange-lipped flying fish",
+        "color": "#6a9ee9"
+      }
+    },
+    "sproto865": {
+      "id": "sproto865",
+      "sourceFighter": "sproto865",
+      "name": "Artdude",
+      "shape": "signature:48:0",
+      "color": "#60aaff",
+      "revision": "8c3b136179ddb4cf404ebc26d8486262235863da",
+      "source": "src/powerArt.ts#drawPower",
+      "framesSampled": 1,
+      "uniqueFrames": 1,
+      "sourceSignature": {
+        "icon": "bat",
+        "detail": "fang",
+        "name": "vampire bat",
+        "color": "#6a9ee9"
+      }
+    },
+    "sproto943": {
+      "id": "sproto943",
+      "sourceFighter": "sproto943",
+      "name": "Artchick",
+      "shape": "signature:49:1",
+      "color": "#60aaff",
+      "revision": "8c3b136179ddb4cf404ebc26d8486262235863da",
+      "source": "src/powerArt.ts#drawPower",
+      "framesSampled": 1,
+      "uniqueFrames": 1,
+      "sourceSignature": {
+        "icon": "sun",
+        "detail": "cape",
+        "name": "sun-hair flare",
+        "color": "#efbd44"
+      }
+    },
+    "sproto999": {
+      "id": "sproto999",
+      "sourceFighter": "sproto999",
+      "name": "999",
+      "shape": "signature:50:2",
+      "color": "#60aaff",
+      "revision": "8c3b136179ddb4cf404ebc26d8486262235863da",
+      "source": "src/powerArt.ts#drawPower",
+      "framesSampled": 1,
+      "uniqueFrames": 1,
+      "sourceSignature": {
+        "icon": "column",
+        "detail": "mask",
+        "name": "stacked-face totem",
+        "color": "#6a9ee9"
+      }
+    },
+    "sproto1011": {
+      "id": "sproto1011",
+      "sourceFighter": "sproto1011",
+      "name": "Sir Sproto",
+      "shape": "signature:51:3",
+      "color": "#60aaff",
+      "revision": "8c3b136179ddb4cf404ebc26d8486262235863da",
+      "source": "src/powerArt.ts#drawPower",
+      "framesSampled": 1,
+      "uniqueFrames": 1,
+      "sourceSignature": {
+        "icon": "staff",
+        "detail": "crescent",
+        "name": "spiral staff glyph",
+        "color": "#6a9ee9"
+      }
+    },
+    "sproto1093": {
+      "id": "sproto1093",
+      "sourceFighter": "sproto1093",
+      "name": "GodsSon",
+      "shape": "signature:52:4",
+      "color": "#60aaff",
+      "revision": "8c3b136179ddb4cf404ebc26d8486262235863da",
+      "source": "src/powerArt.ts#drawPower",
+      "framesSampled": 1,
+      "uniqueFrames": 1,
+      "sourceSignature": {
+        "icon": "lasso",
+        "detail": "button",
+        "name": "shoulder-loop lasso",
+        "color": "#6a9ee9"
+      }
+    },
+    "sproto1187": {
+      "id": "sproto1187",
+      "sourceFighter": "sproto1187",
+      "name": "Dad",
+      "shape": "signature:53:5",
+      "color": "#60aaff",
+      "revision": "8c3b136179ddb4cf404ebc26d8486262235863da",
+      "source": "src/powerArt.ts#drawPower",
+      "framesSampled": 1,
+      "uniqueFrames": 1,
+      "sourceSignature": {
+        "icon": "comb",
+        "detail": "crown",
+        "name": "yellow crest comb",
+        "color": "#efbd44"
+      }
+    },
+    "sproto1335": {
+      "id": "sproto1335",
+      "sourceFighter": "sproto1335",
+      "name": "Crackhead",
+      "shape": "signature:54:6",
+      "color": "#60aaff",
+      "revision": "8c3b136179ddb4cf404ebc26d8486262235863da",
+      "source": "src/powerArt.ts#drawPower",
+      "framesSampled": 1,
+      "uniqueFrames": 1,
+      "sourceSignature": {
+        "icon": "spring",
+        "detail": "fang",
+        "name": "zigzag fang spring",
+        "color": "#efbd44"
+      }
+    },
+    "sproto1345": {
+      "id": "sproto1345",
+      "sourceFighter": "sproto1345",
+      "name": "whale head",
+      "shape": "signature:55:7",
+      "color": "#60aaff",
+      "revision": "8c3b136179ddb4cf404ebc26d8486262235863da",
+      "source": "src/powerArt.ts#drawPower",
+      "framesSampled": 1,
+      "uniqueFrames": 1,
+      "sourceSignature": {
+        "icon": "fan",
+        "detail": "feather",
+        "name": "orange spike fan",
+        "color": "#efbd44"
+      }
+    },
+    "sproto1414": {
+      "id": "sproto1414",
+      "sourceFighter": "sproto1414",
+      "name": "Chiller",
+      "shape": "signature:56:8",
+      "color": "#60aaff",
+      "revision": "8c3b136179ddb4cf404ebc26d8486262235863da",
+      "source": "src/powerArt.ts#drawPower",
+      "framesSampled": 1,
+      "uniqueFrames": 1,
+      "sourceSignature": {
+        "icon": "marble",
+        "detail": "ribbon",
+        "name": "blue belly marble",
+        "color": "#6a9ee9"
+      }
+    },
+    "sproto1477": {
+      "id": "sproto1477",
+      "sourceFighter": "sproto1477",
+      "name": "Stalker",
+      "shape": "signature:57:9",
+      "color": "#60aaff",
+      "revision": "8c3b136179ddb4cf404ebc26d8486262235863da",
+      "source": "src/powerArt.ts#drawPower",
+      "framesSampled": 1,
+      "uniqueFrames": 1,
+      "sourceSignature": {
+        "icon": "eye",
+        "detail": "star",
+        "name": "eye-mark disc",
+        "color": "#efbd44"
+      }
+    },
+    "sproto1601": {
+      "id": "sproto1601",
+      "sourceFighter": "sproto1601",
+      "name": "888",
+      "shape": "yellowEight",
+      "color": "#60aaff",
+      "revision": "8c3b136179ddb4cf404ebc26d8486262235863da",
+      "source": "src/powerArt.ts#drawPower",
+      "framesSampled": 1,
+      "uniqueFrames": 1
+    },
+    "sproto1668": {
+      "id": "sproto1668",
+      "sourceFighter": "sproto1668",
+      "name": "Goldie",
+      "shape": "signature:61:13",
+      "color": "#ffe168",
+      "revision": "8c3b136179ddb4cf404ebc26d8486262235863da",
+      "source": "src/powerArt.ts#drawPower",
+      "framesSampled": 1,
+      "uniqueFrames": 1,
+      "sourceSignature": {
+        "icon": "star",
+        "detail": "sun",
+        "name": "yellow-hair shooting star",
+        "color": "#efbd44"
+      }
+    },
+    "sproto1815": {
+      "id": "sproto1815",
+      "sourceFighter": "sproto1815",
+      "name": "Jessica",
+      "shape": "signature:62:14",
+      "color": "#60aaff",
+      "revision": "8c3b136179ddb4cf404ebc26d8486262235863da",
+      "source": "src/powerArt.ts#drawPower",
+      "framesSampled": 1,
+      "uniqueFrames": 1,
+      "sourceSignature": {
+        "icon": "axe",
+        "detail": "fang",
+        "name": "hooked halberd blade",
+        "color": "#e84d55"
+      }
+    },
+    "sproto1870": {
+      "id": "sproto1870",
+      "sourceFighter": "sproto1870",
+      "name": "Error 333",
+      "shape": "signature:63:15",
+      "color": "#60aaff",
+      "revision": "8c3b136179ddb4cf404ebc26d8486262235863da",
+      "source": "src/powerArt.ts#drawPower",
+      "framesSampled": 1,
+      "uniqueFrames": 1,
+      "sourceSignature": {
+        "icon": "crescent",
+        "detail": "mask",
+        "name": "floating crescent mask",
+        "color": "#d5e7e8"
+      }
+    },
+    "sproto2101": {
+      "id": "sproto2101",
+      "sourceFighter": "sproto2101",
+      "name": "The Jay",
+      "shape": "signature:66:2",
+      "color": "#60aaff",
+      "revision": "8c3b136179ddb4cf404ebc26d8486262235863da",
+      "source": "src/powerArt.ts#drawPower",
+      "framesSampled": 1,
+      "uniqueFrames": 1,
+      "sourceSignature": {
+        "icon": "tie",
+        "detail": "pendant",
+        "name": "yellow tie pendant",
+        "color": "#efbd44"
+      }
+    },
+    "sproto2177": {
+      "id": "sproto2177",
+      "sourceFighter": "sproto2177",
+      "name": "Spronic",
+      "shape": "signature:67:3",
+      "color": "#60aaff",
+      "revision": "8c3b136179ddb4cf404ebc26d8486262235863da",
+      "source": "src/powerArt.ts#drawPower",
+      "framesSampled": 1,
+      "uniqueFrames": 1,
+      "sourceSignature": {
+        "icon": "collar",
+        "detail": "star",
+        "name": "white collar star",
+        "color": "#d5e7e8"
+      }
+    },
+    "sproto2322": {
+      "id": "sproto2322",
+      "sourceFighter": "sproto2322",
+      "name": "Whitey",
+      "shape": "signature:69:5",
+      "color": "#60aaff",
+      "revision": "8c3b136179ddb4cf404ebc26d8486262235863da",
+      "source": "src/powerArt.ts#drawPower",
+      "framesSampled": 1,
+      "uniqueFrames": 1,
+      "sourceSignature": {
+        "icon": "snow",
+        "detail": "eye",
+        "name": "mint snow-eye crystal",
+        "color": "#d5e7e8"
+      }
+    },
+    "sproto2381": {
+      "id": "sproto2381",
+      "sourceFighter": "sproto2381",
+      "name": "𝒮𝗉𝗋𝗈𝗋𝖺𝖾𝗆𝗈𝗇",
+      "shape": "signature:71:7",
+      "color": "#60aaff",
+      "revision": "8c3b136179ddb4cf404ebc26d8486262235863da",
+      "source": "src/powerArt.ts#drawPower",
+      "framesSampled": 1,
+      "uniqueFrames": 1,
+      "sourceSignature": {
+        "icon": "sun",
+        "detail": "grin",
+        "name": "golden grin sun",
+        "color": "#efbd44"
+      }
+    },
+    "sproto2531": {
+      "id": "sproto2531",
+      "sourceFighter": "sproto2531",
+      "name": "Sproto Gremlin",
+      "shape": "miniSproto",
+      "color": "#60aaff",
+      "revision": "8c3b136179ddb4cf404ebc26d8486262235863da",
+      "source": "public/fighters/powers/sproto2531-mini.webp",
+      "framesSampled": 1,
+      "uniqueFrames": 1
+    },
+    "sproto2569": {
+      "id": "sproto2569",
+      "sourceFighter": "sproto2569",
+      "name": "Clownie",
+      "shape": "signature:73:9",
+      "color": "#60aaff",
+      "revision": "8c3b136179ddb4cf404ebc26d8486262235863da",
+      "source": "src/powerArt.ts#drawPower",
+      "framesSampled": 1,
+      "uniqueFrames": 1,
+      "sourceSignature": {
+        "icon": "pinwheel",
+        "detail": "teeth",
+        "name": "toothy windmill",
+        "color": "#efbd44"
+      }
+    },
+    "sproto2616": {
+      "id": "sproto2616",
+      "sourceFighter": "sproto2616",
+      "name": "sun god",
+      "shape": "sun",
+      "color": "#60aaff",
+      "revision": "8c3b136179ddb4cf404ebc26d8486262235863da",
+      "source": "src/powerArt.ts#drawPower",
+      "framesSampled": 1,
+      "uniqueFrames": 1
+    },
+    "sproto2789": {
+      "id": "sproto2789",
+      "sourceFighter": "sproto2789",
+      "name": "retainer",
+      "shape": "signature:75:11",
+      "color": "#b59aff",
+      "revision": "8c3b136179ddb4cf404ebc26d8486262235863da",
+      "source": "src/powerArt.ts#drawPower",
+      "framesSampled": 1,
+      "uniqueFrames": 1,
+      "sourceSignature": {
+        "icon": "staff",
+        "detail": "ribbon",
+        "name": "twisted candy staff",
+        "color": "#6a9ee9"
+      }
+    },
+    "sproto2884": {
+      "id": "sproto2884",
+      "sourceFighter": "sproto2884",
+      "name": "Sprite",
+      "shape": "signature:76:12",
+      "color": "#60aaff",
+      "revision": "8c3b136179ddb4cf404ebc26d8486262235863da",
+      "source": "src/powerArt.ts#drawPower",
+      "framesSampled": 1,
+      "uniqueFrames": 1,
+      "sourceSignature": {
+        "icon": "cap",
+        "detail": "grin",
+        "name": "yellow-cap spinner",
+        "color": "#efbd44"
+      }
+    },
+    "sproto3152": {
+      "id": "sproto3152",
+      "sourceFighter": "sproto3152",
+      "name": "Pissing Sproto",
+      "shape": "pelvicStream",
+      "color": "#b59aff",
+      "revision": "8c3b136179ddb4cf404ebc26d8486262235863da",
+      "source": "src/powerArt.ts#drawPower",
+      "framesSampled": 1,
+      "uniqueFrames": 1,
+      "registration": "Detached traveling sprite used by src/pelvicAttack.ts after the source attack ends."
+    },
+    "sproto3215": {
+      "id": "sproto3215",
+      "sourceFighter": "sproto3215",
+      "name": "Captain Green",
+      "shape": "signature:80:0",
+      "color": "#ffe168",
+      "revision": "8c3b136179ddb4cf404ebc26d8486262235863da",
+      "source": "src/powerArt.ts#drawPower",
+      "framesSampled": 1,
+      "uniqueFrames": 1,
+      "sourceSignature": {
+        "icon": "cape",
+        "detail": "shield",
+        "name": "hero mantle crest",
+        "color": "#6a9ee9"
+      }
+    },
+    "vaudream": {
+      "id": "vaudream",
+      "sourceFighter": "vaudream",
+      "name": "ᐯᕬᑌᗞᖇᕮᗋᕬ",
+      "shape": "signature:83:3",
+      "color": "#60aaff",
+      "revision": "8c3b136179ddb4cf404ebc26d8486262235863da",
+      "source": "src/powerArt.ts#drawPower",
+      "framesSampled": 1,
+      "uniqueFrames": 1,
+      "sourceSignature": {
+        "icon": "cartridge",
+        "detail": "eye",
+        "name": "machine game cartridge",
+        "color": "#6a9ee9"
+      }
+    },
+    "uncmasterflex": {
+      "id": "uncmasterflex",
+      "sourceFighter": "uncmasterflex",
+      "name": "UNC Master Flex",
+      "shape": "signature:84:4",
+      "color": "#60aaff",
+      "revision": "8c3b136179ddb4cf404ebc26d8486262235863da",
+      "source": "src/powerArt.ts#drawPower",
+      "framesSampled": 1,
+      "uniqueFrames": 1,
+      "sourceSignature": {
+        "icon": "claw",
+        "detail": "pendant",
+        "name": "claw medallion",
+        "color": "#efbd44"
+      }
+    },
+    "vitaliketh": {
+      "id": "vitaliketh",
+      "sourceFighter": "vitaliketh",
+      "name": "vitalik.eth",
+      "shape": "ethereum",
+      "color": "#60aaff",
+      "revision": "8c3b136179ddb4cf404ebc26d8486262235863da",
+      "source": "public/fighters/powers/vitalik-ethereum.webp",
+      "framesSampled": 1,
+      "uniqueFrames": 1
+    },
+    "urmometh": {
+      "id": "urmometh",
+      "sourceFighter": "urmometh",
+      "name": "urmom.eth",
+      "shape": "signature:87:7",
+      "color": "#60aaff",
+      "revision": "8c3b136179ddb4cf404ebc26d8486262235863da",
+      "source": "src/powerArt.ts#drawPower",
+      "framesSampled": 1,
+      "uniqueFrames": 1,
+      "sourceSignature": {
+        "icon": "button",
+        "detail": "collar",
+        "name": "yellow belt buckle",
+        "color": "#efbd44"
+      }
+    },
+    "chaton": {
+      "id": "chaton",
+      "sourceFighter": "chaton",
+      "name": "Chaton von Sproto",
+      "shape": "signature:88:8",
+      "color": "#60aaff",
+      "revision": "8c3b136179ddb4cf404ebc26d8486262235863da",
+      "source": "src/powerArt.ts#drawPower",
+      "framesSampled": 1,
+      "uniqueFrames": 1,
+      "sourceSignature": {
+        "icon": "glasses",
+        "detail": "claw",
+        "name": "cat spectacles",
+        "color": "#d5e7e8"
+      }
+    },
+    "loadthebags": {
+      "id": "loadthebags",
+      "sourceFighter": "loadthebags",
+      "name": "LoadTheBags",
+      "shape": "signature:89:9",
+      "color": "#60aaff",
+      "revision": "8c3b136179ddb4cf404ebc26d8486262235863da",
+      "source": "src/powerArt.ts#drawPower",
+      "framesSampled": 1,
+      "uniqueFrames": 1,
+      "sourceSignature": {
+        "icon": "mic",
+        "detail": "ribbon",
+        "name": "stage microphone",
+        "color": "#d5e7e8"
+      }
+    },
+    "sisma": {
+      "id": "sisma",
+      "sourceFighter": "sisma",
+      "name": "SISMA",
+      "shape": "retain",
+      "color": "#60aaff",
+      "revision": "8c3b136179ddb4cf404ebc26d8486262235863da",
+      "source": "src/powerArt.ts#drawPower",
+      "framesSampled": 1,
+      "uniqueFrames": 1
+    },
+    "captainhowdy": {
+      "id": "captainhowdy",
+      "sourceFighter": "captainhowdy",
+      "name": "Captain Howdy",
+      "shape": "signature:91:11",
+      "color": "#60aaff",
+      "revision": "8c3b136179ddb4cf404ebc26d8486262235863da",
+      "source": "src/powerArt.ts#drawPower",
+      "framesSampled": 1,
+      "uniqueFrames": 1,
+      "sourceSignature": {
+        "icon": "mask",
+        "detail": "eye",
+        "name": "triclops face shield",
+        "color": "#d5e7e8"
+      }
+    },
+    "sprotosales": {
+      "id": "sprotosales",
+      "sourceFighter": "sprotosales",
+      "name": "Sproto Sales",
+      "shape": "signature:92:12",
+      "color": "#60aaff",
+      "revision": "8c3b136179ddb4cf404ebc26d8486262235863da",
+      "source": "src/powerArt.ts#drawPower",
+      "framesSampled": 1,
+      "uniqueFrames": 1,
+      "sourceSignature": {
+        "icon": "gear",
+        "detail": "pin",
+        "name": "robot bolt gear",
+        "color": "#d5e7e8"
+      }
+    },
+    "sprog": {
+      "id": "sprog",
+      "sourceFighter": "sprog",
+      "name": "Sprog",
+      "shape": "signature:93:13",
+      "color": "#60aaff",
+      "revision": "8c3b136179ddb4cf404ebc26d8486262235863da",
+      "source": "src/powerArt.ts#drawPower",
+      "framesSampled": 1,
+      "uniqueFrames": 1,
+      "sourceSignature": {
+        "icon": "column",
+        "detail": "eye",
+        "name": "stacked-eye tower",
+        "color": "#6a9ee9"
+      }
+    },
+    "jasper": {
+      "id": "jasper",
+      "sourceFighter": "jasper",
+      "name": "Jasper",
+      "shape": "signature:94:14",
+      "color": "#60aaff",
+      "revision": "8c3b136179ddb4cf404ebc26d8486262235863da",
+      "source": "src/powerArt.ts#drawPower",
+      "framesSampled": 1,
+      "uniqueFrames": 1,
+      "sourceSignature": {
+        "icon": "tie",
+        "detail": "case",
+        "name": "formal red necktie",
+        "color": "#e84d55"
+      }
+    },
+    "aaron": {
+      "id": "aaron",
+      "sourceFighter": "aaron",
+      "name": "Aaron",
+      "shape": "signature:95:15",
+      "color": "#60aaff",
+      "revision": "8c3b136179ddb4cf404ebc26d8486262235863da",
+      "source": "src/powerArt.ts#drawPower",
+      "framesSampled": 1,
+      "uniqueFrames": 1,
+      "sourceSignature": {
+        "icon": "fang",
+        "detail": "claw",
+        "name": "cat-fang crescent",
+        "color": "#e84d55"
+      }
+    },
+    "brainsprot": {
+      "id": "brainsprot",
+      "sourceFighter": "brainsprot",
+      "name": "Brain Sprot",
+      "shape": "signature:96:0",
+      "color": "#60aaff",
+      "revision": "8c3b136179ddb4cf404ebc26d8486262235863da",
+      "source": "src/powerArt.ts#drawPower",
+      "framesSampled": 1,
+      "uniqueFrames": 1,
+      "sourceSignature": {
+        "icon": "brain",
+        "detail": "heart",
+        "name": "orange brain pulse",
+        "color": "#6a9ee9"
+      }
+    },
+    "sober": {
+      "id": "sober",
+      "sourceFighter": "sober",
+      "name": "Sober",
+      "shape": "signature:98:2",
+      "color": "#60aaff",
+      "revision": "8c3b136179ddb4cf404ebc26d8486262235863da",
+      "source": "src/powerArt.ts#drawPower",
+      "framesSampled": 1,
+      "uniqueFrames": 1,
+      "sourceSignature": {
+        "icon": "cup",
+        "detail": "medal",
+        "name": "sober tea-cup seal",
+        "color": "#6a9ee9"
+      }
+    },
+    "olnoname": {
+      "id": "olnoname",
+      "sourceFighter": "olnoname",
+      "name": "ol’ no name",
+      "shape": "signature:100:4",
+      "color": "#60aaff",
+      "revision": "8c3b136179ddb4cf404ebc26d8486262235863da",
+      "source": "src/powerArt.ts#drawPower",
+      "framesSampled": 1,
+      "uniqueFrames": 1,
+      "sourceSignature": {
+        "icon": "grin",
+        "detail": "mask",
+        "name": "double-mouth chatter",
+        "color": "#6a9ee9"
+      }
+    },
+    "greatcharly": {
+      "id": "greatcharly",
+      "sourceFighter": "greatcharly",
+      "name": "Great Charly.eth",
+      "shape": "signature:101:5",
+      "color": "#60aaff",
+      "revision": "8c3b136179ddb4cf404ebc26d8486262235863da",
+      "source": "src/powerArt.ts#drawPower",
+      "framesSampled": 1,
+      "uniqueFrames": 1,
+      "sourceSignature": {
+        "icon": "button",
+        "detail": "eye",
+        "name": "yellow belly-button disc",
+        "color": "#efbd44"
+      }
+    },
+    "satoshi": {
+      "id": "satoshi",
+      "sourceFighter": "satoshi",
+      "name": "Satoshi Sprototo",
+      "shape": "ring",
+      "color": "#ffd347",
+      "revision": "8c3b136179ddb4cf404ebc26d8486262235863da",
+      "source": "public/fighters/powers/shared-ranged-atlas.webp",
+      "framesSampled": 1,
+      "uniqueFrames": 1,
+      "shared": 8
+    },
+    "xalt": {
+      "id": "xalt",
+      "sourceFighter": "xalt",
+      "name": "Xalt",
+      "shape": "prism",
+      "color": "#ff655b",
+      "revision": "8c3b136179ddb4cf404ebc26d8486262235863da",
+      "source": "public/fighters/powers/shared-ranged-atlas.webp",
+      "framesSampled": 1,
+      "uniqueFrames": 1,
+      "shared": 16
+    },
+    "potocaicai": {
+      "id": "potocaicai",
+      "sourceFighter": "potocaicai",
+      "name": "Poto Cai Cai",
+      "shape": "coin",
+      "color": "#ffe85b",
+      "revision": "8c3b136179ddb4cf404ebc26d8486262235863da",
+      "source": "public/fighters/powers/shared-ranged-atlas.webp",
+      "framesSampled": 1,
+      "uniqueFrames": 1,
+      "shared": 20
+    },
+    "reverend": {
+      "id": "reverend",
+      "sourceFighter": "reverend",
+      "name": "Reverend Cloud",
+      "shape": "spark",
+      "color": "#ffdf39",
+      "revision": "8c3b136179ddb4cf404ebc26d8486262235863da",
+      "source": "public/fighters/powers/shared-ranged-atlas.webp",
+      "framesSampled": 1,
+      "uniqueFrames": 1,
+      "shared": 24
+    },
+    "sprotopotamus": {
+      "id": "sprotopotamus",
+      "sourceFighter": "sprotopotamus",
+      "name": "Sprotopotamus",
+      "shape": "ring",
+      "color": "#ffdf39",
+      "revision": "8c3b136179ddb4cf404ebc26d8486262235863da",
+      "source": "public/fighters/powers/shared-ranged-atlas.webp",
+      "framesSampled": 1,
+      "uniqueFrames": 1,
+      "shared": 31
+    },
+    "willuminati": {
+      "id": "willuminati",
+      "sourceFighter": "willuminati",
+      "name": "WILLUMINATI",
+      "shape": "prism",
+      "color": "#ffe227",
+      "revision": "8c3b136179ddb4cf404ebc26d8486262235863da",
+      "source": "public/fighters/powers/shared-ranged-atlas.webp",
+      "framesSampled": 1,
+      "uniqueFrames": 1,
+      "shared": 23
+    },
+    "pirate": {
+      "id": "pirate",
+      "sourceFighter": "pirate",
+      "name": "P| RATΞ",
+      "shape": "skullBones",
+      "color": "#fff1b8",
+      "revision": "8c3b136179ddb4cf404ebc26d8486262235863da",
+      "source": "src/powerArt.ts#drawPower",
+      "framesSampled": 1,
+      "uniqueFrames": 1
+    },
+    "prim": {
+      "id": "prim",
+      "sourceFighter": "prim",
+      "name": "prim",
+      "shape": "orb",
+      "color": "#ffdf41",
+      "revision": "8c3b136179ddb4cf404ebc26d8486262235863da",
+      "source": "public/fighters/powers/shared-ranged-atlas.webp",
+      "framesSampled": 1,
+      "uniqueFrames": 1,
+      "shared": 22
+    },
+    "benjamin": {
+      "id": "benjamin",
+      "sourceFighter": "benjamin",
+      "name": "Benjamin Button",
+      "shape": "ring",
+      "color": "#ffe14d",
+      "revision": "8c3b136179ddb4cf404ebc26d8486262235863da",
+      "source": "public/fighters/powers/shared-ranged-atlas.webp",
+      "framesSampled": 1,
+      "uniqueFrames": 1,
+      "shared": 4
+    },
+    "maxbiggums": {
+      "id": "maxbiggums",
+      "sourceFighter": "maxbiggums",
+      "name": "Max Biggums",
+      "shape": "prism",
+      "color": "#ffe14d",
+      "revision": "8c3b136179ddb4cf404ebc26d8486262235863da",
+      "source": "public/fighters/powers/shared-ranged-atlas.webp",
+      "framesSampled": 1,
+      "uniqueFrames": 1,
+      "shared": 3
+    },
+    "xav": {
+      "id": "xav",
+      "sourceFighter": "xav",
+      "name": "Xav",
+      "shape": "spark",
+      "color": "#ffe33d",
+      "revision": "8c3b136179ddb4cf404ebc26d8486262235863da",
+      "source": "public/fighters/powers/shared-ranged-atlas.webp",
+      "framesSampled": 1,
+      "uniqueFrames": 1,
+      "shared": 9
+    },
+    "emix": {
+      "id": "emix",
+      "sourceFighter": "emix",
+      "name": "0xEmix0",
+      "shape": "orb",
+      "color": "#ffdd38",
+      "revision": "8c3b136179ddb4cf404ebc26d8486262235863da",
+      "source": "public/fighters/powers/shared-ranged-atlas.webp",
+      "framesSampled": 1,
+      "uniqueFrames": 1,
+      "shared": 18
+    },
+    "pinewaffle": {
+      "id": "pinewaffle",
+      "sourceFighter": "pinewaffle",
+      "name": "pinewaffle",
+      "shape": "spark",
+      "color": "#ffe64d",
+      "revision": "8c3b136179ddb4cf404ebc26d8486262235863da",
+      "source": "public/fighters/powers/shared-ranged-atlas.webp",
+      "framesSampled": 1,
+      "uniqueFrames": 1,
+      "shared": 2
+    },
+    "rainman": {
+      "id": "rainman",
+      "sourceFighter": "rainman",
+      "name": "Rainman_four20",
+      "shape": "orb",
+      "color": "#ffdf42",
+      "revision": "8c3b136179ddb4cf404ebc26d8486262235863da",
+      "source": "public/fighters/powers/shared-ranged-atlas.webp",
+      "framesSampled": 1,
+      "uniqueFrames": 1,
+      "shared": 13
+    },
+    "wifebeater": {
+      "id": "wifebeater",
+      "sourceFighter": "wifebeater",
+      "name": "wifebeater.eth",
+      "shape": "ring",
+      "color": "#ffe341",
+      "revision": "8c3b136179ddb4cf404ebc26d8486262235863da",
+      "source": "public/fighters/powers/shared-ranged-atlas.webp",
+      "framesSampled": 1,
+      "uniqueFrames": 1,
+      "shared": 25
+    },
+    "fiatfudder": {
+      "id": "fiatfudder",
+      "sourceFighter": "fiatfudder",
+      "name": "FIAT FUDDER",
+      "shape": "prism",
+      "color": "#ffe441",
+      "revision": "8c3b136179ddb4cf404ebc26d8486262235863da",
+      "source": "public/fighters/powers/shared-ranged-atlas.webp",
+      "framesSampled": 1,
+      "uniqueFrames": 1,
+      "shared": 45
+    },
+    "moonshiller": {
+      "id": "moonshiller",
+      "sourceFighter": "moonshiller",
+      "name": "MoonShiller",
+      "shape": "spark",
+      "color": "#e43b32",
+      "revision": "8c3b136179ddb4cf404ebc26d8486262235863da",
+      "source": "public/fighters/powers/shared-ranged-atlas.webp",
+      "framesSampled": 1,
+      "uniqueFrames": 1,
+      "shared": 5
+    },
+    "godether": {
+      "id": "godether",
+      "sourceFighter": "godether",
+      "name": "GodEther.eth",
+      "shape": "orb",
+      "color": "#ffe141",
+      "revision": "8c3b136179ddb4cf404ebc26d8486262235863da",
+      "source": "public/fighters/powers/shared-ranged-atlas.webp",
+      "framesSampled": 1,
+      "uniqueFrames": 1,
+      "shared": 17
+    },
+    "aleksander": {
+      "id": "aleksander",
+      "sourceFighter": "aleksander",
+      "name": "Aleksander",
+      "shape": "ring",
+      "color": "#ffe341",
+      "revision": "8c3b136179ddb4cf404ebc26d8486262235863da",
+      "source": "public/fighters/powers/shared-ranged-atlas.webp",
+      "framesSampled": 1,
+      "uniqueFrames": 1,
+      "shared": 7
+    },
+    "realityarchitect": {
+      "id": "realityarchitect",
+      "sourceFighter": "realityarchitect",
+      "name": "RealityArchitect.eth",
+      "shape": "spark",
+      "color": "#ffe147",
+      "revision": "8c3b136179ddb4cf404ebc26d8486262235863da",
+      "source": "public/fighters/powers/shared-ranged-atlas.webp",
+      "framesSampled": 1,
+      "uniqueFrames": 1,
+      "shared": 10
+    },
+    "mrgoldrobe": {
+      "id": "mrgoldrobe",
+      "sourceFighter": "mrgoldrobe",
+      "name": "MrGoldRobe.eth",
+      "shape": "orb",
+      "color": "#ffe14c",
+      "revision": "8c3b136179ddb4cf404ebc26d8486262235863da",
+      "source": "public/fighters/powers/shared-ranged-atlas.webp",
+      "framesSampled": 1,
+      "uniqueFrames": 1,
+      "shared": 27
+    },
+    "sproteth": {
+      "id": "sproteth",
+      "sourceFighter": "sproteth",
+      "name": "sprot.eth",
+      "shape": "ring",
+      "color": "#ffe34d",
+      "revision": "8c3b136179ddb4cf404ebc26d8486262235863da",
+      "source": "public/fighters/powers/shared-ranged-atlas.webp",
+      "framesSampled": 1,
+      "uniqueFrames": 1,
+      "shared": 3
+    },
+    "danocrypto": {
+      "id": "danocrypto",
+      "sourceFighter": "danocrypto",
+      "name": "Dano Crypto",
+      "shape": "ring",
+      "color": "#f5dd44",
+      "revision": "8c3b136179ddb4cf404ebc26d8486262235863da",
+      "source": "public/fighters/powers/shared-ranged-atlas.webp",
+      "framesSampled": 1,
+      "uniqueFrames": 1,
+      "shared": 15
+    },
+    "buddhashadow": {
+      "id": "buddhashadow",
+      "sourceFighter": "buddhashadow",
+      "name": "SPROTO BUDDHA (Shadow Mode)",
+      "shape": "darkRing",
+      "color": "#ffe238",
+      "revision": "8c3b136179ddb4cf404ebc26d8486262235863da",
+      "source": "src/powerArt.ts#drawPower",
+      "framesSampled": 1,
+      "uniqueFrames": 1
+    },
+    "theo": {
+      "id": "theo",
+      "sourceFighter": "theo",
+      "name": "Theo",
+      "shape": "eyeLaser",
+      "color": "#527dff",
+      "revision": "8c3b136179ddb4cf404ebc26d8486262235863da",
+      "source": "src/powerArt.ts#drawPower",
+      "framesSampled": 1,
+      "uniqueFrames": 1
+    },
+    "nomis": {
+      "id": "nomis",
+      "sourceFighter": "nomis",
+      "name": "nomis",
+      "shape": "ring",
+      "color": "#60aaff",
+      "revision": "8c3b136179ddb4cf404ebc26d8486262235863da",
+      "source": "public/fighters/powers/shared-ranged-atlas.webp",
+      "framesSampled": 1,
+      "uniqueFrames": 1,
+      "shared": 23
+    },
+    "clobrwn": {
+      "id": "clobrwn",
+      "sourceFighter": "clobrwn",
+      "name": "CloBrwn",
+      "shape": "spark",
+      "color": "#ee5151",
+      "revision": "8c3b136179ddb4cf404ebc26d8486262235863da",
+      "source": "public/fighters/powers/shared-ranged-atlas.webp",
+      "framesSampled": 1,
+      "uniqueFrames": 1,
+      "shared": 42
+    },
+    "sirbitcoin": {
+      "id": "sirbitcoin",
+      "sourceFighter": "sirbitcoin",
+      "name": "sir bitcoin",
+      "shape": "coin",
+      "color": "#a995ff",
+      "revision": "8c3b136179ddb4cf404ebc26d8486262235863da",
+      "source": "public/fighters/powers/shared-ranged-atlas.webp",
+      "framesSampled": 1,
+      "uniqueFrames": 1,
+      "shared": 39
+    },
+    "saburdo": {
+      "id": "saburdo",
+      "sourceFighter": "saburdo",
+      "name": "saburdo",
+      "shape": "ring",
+      "color": "#60aaff",
+      "revision": "8c3b136179ddb4cf404ebc26d8486262235863da",
+      "source": "public/fighters/powers/shared-ranged-atlas.webp",
+      "framesSampled": 1,
+      "uniqueFrames": 1,
+      "shared": 16
+    },
+    "hermionemichelleamyrose": {
+      "id": "hermionemichelleamyrose",
+      "sourceFighter": "hermionemichelleamyrose",
+      "name": "HermioneMichelleAmyRose",
+      "shape": "spark",
+      "color": "#ee5151",
+      "revision": "8c3b136179ddb4cf404ebc26d8486262235863da",
+      "source": "public/fighters/powers/shared-ranged-atlas.webp",
+      "framesSampled": 1,
+      "uniqueFrames": 1,
+      "shared": 29
+    },
+    "pongohpos10i": {
+      "id": "pongohpos10i",
+      "sourceFighter": "pongohpos10i",
+      "name": "Pongo HPOS10I",
+      "shape": "prism",
+      "color": "#ffdf50",
+      "revision": "8c3b136179ddb4cf404ebc26d8486262235863da",
+      "source": "public/fighters/powers/shared-ranged-atlas.webp",
+      "framesSampled": 1,
+      "uniqueFrames": 1,
+      "shared": 46
+    },
+    "julian": {
+      "id": "julian",
+      "sourceFighter": "julian",
+      "name": "JULIAN",
+      "shape": "coin",
+      "color": "#a995ff",
+      "revision": "8c3b136179ddb4cf404ebc26d8486262235863da",
+      "source": "public/fighters/powers/shared-ranged-atlas.webp",
+      "framesSampled": 1,
+      "uniqueFrames": 1,
+      "shared": 22
+    },
+    "stoto": {
+      "id": "stoto",
+      "sourceFighter": "stoto",
+      "name": "stoto",
+      "shape": "ring",
+      "color": "#f5d941",
+      "revision": "8c3b136179ddb4cf404ebc26d8486262235863da",
+      "source": "public/fighters/powers/shared-ranged-atlas.webp",
+      "framesSampled": 1,
+      "uniqueFrames": 1,
+      "shared": 16
+    },
+    "herbpowell": {
+      "id": "herbpowell",
+      "sourceFighter": "herbpowell",
+      "name": "Herb Powell",
+      "shape": "drop",
+      "color": "#f64a3f",
+      "revision": "8c3b136179ddb4cf404ebc26d8486262235863da",
+      "source": "src/powerArt.ts#drawPower",
+      "framesSampled": 1,
+      "uniqueFrames": 1
+    },
+    "sirdidit": {
+      "id": "sirdidit",
+      "sourceFighter": "sirdidit",
+      "name": "sirdidit",
+      "shape": "pixel",
+      "color": "#ffcc35",
+      "revision": "8c3b136179ddb4cf404ebc26d8486262235863da",
+      "source": "src/powerArt.ts#drawPower",
+      "framesSampled": 4,
+      "uniqueFrames": 4
+    },
+    "ceo": {
+      "id": "ceo",
+      "sourceFighter": "ceo",
+      "name": "CEO",
+      "shape": "prism",
+      "color": "#a8b0ff",
+      "revision": "8c3b136179ddb4cf404ebc26d8486262235863da",
+      "source": "public/fighters/powers/shared-ranged-atlas.webp",
+      "framesSampled": 1,
+      "uniqueFrames": 1,
+      "shared": 4
+    },
+    "ciphersproto": {
+      "id": "ciphersproto",
+      "sourceFighter": "ciphersproto",
+      "name": "Cipher Sproto",
+      "shape": "orb",
+      "color": "#53c7f1",
+      "revision": "8c3b136179ddb4cf404ebc26d8486262235863da",
+      "source": "public/fighters/powers/shared-ranged-atlas.webp",
+      "framesSampled": 1,
+      "uniqueFrames": 1,
+      "shared": 0
+    },
+    "rmacpdx": {
+      "id": "rmacpdx",
+      "sourceFighter": "rmacpdx",
+      "name": "RMacPDX",
+      "shape": "arrow",
+      "color": "#79b4ff",
+      "revision": "8c3b136179ddb4cf404ebc26d8486262235863da",
+      "source": "src/powerArt.ts#drawPower",
+      "framesSampled": 1,
+      "uniqueFrames": 1
+    },
+    "azkarah": {
+      "id": "azkarah",
+      "sourceFighter": "azkarah",
+      "name": "Azkarah",
+      "shape": "needle",
+      "color": "#f0a6df",
+      "revision": "8c3b136179ddb4cf404ebc26d8486262235863da",
+      "source": "src/powerArt.ts#drawPower",
+      "framesSampled": 1,
+      "uniqueFrames": 1
+    },
+    "mrhorsemeat": {
+      "id": "mrhorsemeat",
+      "sourceFighter": "mrhorsemeat",
+      "name": "Mr. Horse Meat",
+      "shape": "drop",
+      "color": "#f64a3f",
+      "revision": "8c3b136179ddb4cf404ebc26d8486262235863da",
+      "source": "src/powerArt.ts#drawPower",
+      "framesSampled": 1,
+      "uniqueFrames": 1
+    },
+    "wyrmblvnt": {
+      "id": "wyrmblvnt",
+      "sourceFighter": "wyrmblvnt",
+      "name": "wyrmblvnt",
+      "shape": "pixel",
+      "color": "#ffcc35",
+      "revision": "8c3b136179ddb4cf404ebc26d8486262235863da",
+      "source": "src/powerArt.ts#drawPower",
+      "framesSampled": 4,
+      "uniqueFrames": 4
+    },
+    "aktree-reborn": {
+      "id": "aktree-reborn",
+      "sourceFighter": "aktree",
+      "name": "Ak Tree",
+      "shape": "prism",
+      "color": "#a8b0ff",
+      "revision": "8c3b136179ddb4cf404ebc26d8486262235863da",
+      "source": "public/fighters/powers/shared-ranged-atlas.webp",
+      "framesSampled": 1,
+      "uniqueFrames": 1,
+      "shared": 37
+    },
+    "fplgremlin": {
+      "id": "fplgremlin",
+      "sourceFighter": "fplgremlin",
+      "name": "FPL Gremlin",
+      "shape": "orb",
+      "color": "#53c7f1",
+      "revision": "8c3b136179ddb4cf404ebc26d8486262235863da",
+      "source": "public/fighters/powers/shared-ranged-atlas.webp",
+      "framesSampled": 1,
+      "uniqueFrames": 1,
+      "shared": 17
+    },
+    "chrisfowler": {
+      "id": "chrisfowler",
+      "sourceFighter": "chrisfowler",
+      "name": "Chris Fowler",
+      "shape": "spark",
+      "color": "#fd8758",
+      "revision": "8c3b136179ddb4cf404ebc26d8486262235863da",
+      "source": "public/fighters/powers/shared-ranged-atlas.webp",
+      "framesSampled": 1,
+      "uniqueFrames": 1,
+      "shared": 15
+    },
+    "spruto": {
+      "id": "spruto",
+      "sourceFighter": "spruto",
+      "name": "Spruto",
+      "shape": "arrow",
+      "color": "#79b4ff",
+      "revision": "8c3b136179ddb4cf404ebc26d8486262235863da",
+      "source": "src/powerArt.ts#drawPower",
+      "framesSampled": 1,
+      "uniqueFrames": 1
+    },
+    "ghostsprotocol": {
+      "id": "ghostsprotocol",
+      "sourceFighter": "ghostsprotocol",
+      "name": "ghost sprotocol",
+      "shape": "needle",
+      "color": "#f0a6df",
+      "revision": "8c3b136179ddb4cf404ebc26d8486262235863da",
+      "source": "src/powerArt.ts#drawPower",
+      "framesSampled": 1,
+      "uniqueFrames": 1
+    },
+    "tdeth": {
+      "id": "tdeth",
+      "sourceFighter": "tdeth",
+      "name": "TD.eth",
+      "shape": "ring",
+      "color": "#f5d941",
+      "revision": "8c3b136179ddb4cf404ebc26d8486262235863da",
+      "source": "public/fighters/powers/shared-ranged-atlas.webp",
+      "framesSampled": 1,
+      "uniqueFrames": 1,
+      "shared": 32
+    },
+    "vicoo": {
+      "id": "vicoo",
+      "sourceFighter": "vicoo",
+      "name": "sprotolicious",
+      "shape": "drop",
+      "color": "#f64a3f",
+      "revision": "8c3b136179ddb4cf404ebc26d8486262235863da",
+      "source": "src/powerArt.ts#drawPower",
+      "framesSampled": 1,
+      "uniqueFrames": 1
+    },
+    "chonky": {
+      "id": "chonky",
+      "sourceFighter": "chonky",
+      "name": "Chonky",
+      "shape": "pixel",
+      "color": "#ffcc35",
+      "revision": "8c3b136179ddb4cf404ebc26d8486262235863da",
+      "source": "src/powerArt.ts#drawPower",
+      "framesSampled": 4,
+      "uniqueFrames": 4
+    },
+    "degenpress": {
+      "id": "degenpress",
+      "sourceFighter": "degenpress",
+      "name": "degenpress.base.eth",
+      "shape": "prism",
+      "color": "#a8b0ff",
+      "revision": "8c3b136179ddb4cf404ebc26d8486262235863da",
+      "source": "public/fighters/powers/shared-ranged-atlas.webp",
+      "framesSampled": 1,
+      "uniqueFrames": 1,
+      "shared": 34
+    },
+    "giavannykitchens": {
+      "id": "giavannykitchens",
+      "sourceFighter": "giavannykitchens",
+      "name": "Giavanny Kitchens",
+      "shape": "orb",
+      "color": "#53c7f1",
+      "revision": "8c3b136179ddb4cf404ebc26d8486262235863da",
+      "source": "public/fighters/powers/shared-ranged-atlas.webp",
+      "framesSampled": 1,
+      "uniqueFrames": 1,
+      "shared": 18
+    },
+    "rektina": {
+      "id": "rektina",
+      "sourceFighter": "rektina",
+      "name": "rektina",
+      "shape": "arrow",
+      "color": "#79b4ff",
+      "revision": "8c3b136179ddb4cf404ebc26d8486262235863da",
+      "source": "src/powerArt.ts#drawPower",
+      "framesSampled": 1,
+      "uniqueFrames": 1
+    },
+    "melo": {
+      "id": "melo",
+      "sourceFighter": "melo",
+      "name": "melo",
+      "shape": "ring",
+      "color": "#f5d941",
+      "revision": "8c3b136179ddb4cf404ebc26d8486262235863da",
+      "source": "public/fighters/powers/shared-ranged-atlas.webp",
+      "framesSampled": 1,
+      "uniqueFrames": 1,
+      "shared": 5
+    },
+    "kern": {
+      "id": "kern",
+      "sourceFighter": "kern",
+      "name": "Kern",
+      "shape": "drop",
+      "color": "#f64a3f",
+      "revision": "8c3b136179ddb4cf404ebc26d8486262235863da",
+      "source": "src/powerArt.ts#drawPower",
+      "framesSampled": 1,
+      "uniqueFrames": 1
+    },
+    "bs9090eth": {
+      "id": "bs9090eth",
+      "sourceFighter": "bs9090eth",
+      "name": "bs9090.eth",
+      "shape": "prism",
+      "color": "#a8b0ff",
+      "revision": "8c3b136179ddb4cf404ebc26d8486262235863da",
+      "source": "public/fighters/powers/shared-ranged-atlas.webp",
+      "framesSampled": 1,
+      "uniqueFrames": 1,
+      "shared": 36
+    },
+    "renzo": {
+      "id": "renzo",
+      "sourceFighter": "renzo",
+      "name": "RENZO",
+      "shape": "orb",
+      "color": "#53c7f1",
+      "revision": "8c3b136179ddb4cf404ebc26d8486262235863da",
+      "source": "public/fighters/powers/shared-ranged-atlas.webp",
+      "framesSampled": 1,
+      "uniqueFrames": 1,
+      "shared": 12
+    },
+    "micsash": {
+      "id": "micsash",
+      "sourceFighter": "micsash",
+      "name": "Micsash __/acc",
+      "shape": "spark",
+      "color": "#fd8758",
+      "revision": "8c3b136179ddb4cf404ebc26d8486262235863da",
+      "source": "public/fighters/powers/shared-ranged-atlas.webp",
+      "framesSampled": 1,
+      "uniqueFrames": 1,
+      "shared": 32
+    },
+    "davidcd": {
+      "id": "davidcd",
+      "sourceFighter": "davidcd",
+      "name": "(Da,vid) DC",
+      "shape": "arrow",
+      "color": "#79b4ff",
+      "revision": "8c3b136179ddb4cf404ebc26d8486262235863da",
+      "source": "src/powerArt.ts#drawPower",
+      "framesSampled": 1,
+      "uniqueFrames": 1
+    },
+    "samixsproto": {
+      "id": "samixsproto",
+      "sourceFighter": "samixsproto",
+      "name": "samiXsproto",
+      "shape": "needle",
+      "color": "#f0a6df",
+      "revision": "8c3b136179ddb4cf404ebc26d8486262235863da",
+      "source": "src/powerArt.ts#drawPower",
+      "framesSampled": 1,
+      "uniqueFrames": 1
+    },
+    "wireitwell": {
+      "id": "wireitwell",
+      "sourceFighter": "wireitwell",
+      "name": "_wireitwell_",
+      "shape": "ring",
+      "color": "#f5d941",
+      "revision": "8c3b136179ddb4cf404ebc26d8486262235863da",
+      "source": "public/fighters/powers/shared-ranged-atlas.webp",
+      "framesSampled": 1,
+      "uniqueFrames": 1,
+      "shared": 8
+    },
+    "cryptoboy": {
+      "id": "cryptoboy",
+      "sourceFighter": "cryptoboy",
+      "name": "CryptoBoy",
+      "shape": "drop",
+      "color": "#f64a3f",
+      "revision": "8c3b136179ddb4cf404ebc26d8486262235863da",
+      "source": "src/powerArt.ts#drawPower",
+      "framesSampled": 1,
+      "uniqueFrames": 1
+    },
+    "osho": {
+      "id": "osho",
+      "sourceFighter": "osho",
+      "name": "Osho",
+      "shape": "pixel",
+      "color": "#ffcc35",
+      "revision": "8c3b136179ddb4cf404ebc26d8486262235863da",
+      "source": "src/powerArt.ts#drawPower",
+      "framesSampled": 4,
+      "uniqueFrames": 4
+    },
+    "pr0lificeth": {
+      "id": "pr0lificeth",
+      "sourceFighter": "pr0lificeth",
+      "name": "Pr0lific.eth",
+      "shape": "prism",
+      "color": "#a8b0ff",
+      "revision": "8c3b136179ddb4cf404ebc26d8486262235863da",
+      "source": "public/fighters/powers/shared-ranged-atlas.webp",
+      "framesSampled": 1,
+      "uniqueFrames": 1,
+      "shared": 20
+    },
+    "bidnehhh": {
+      "id": "bidnehhh",
+      "sourceFighter": "bidnehhh",
+      "name": "Bidnehhh",
+      "shape": "orb",
+      "color": "#53c7f1",
+      "revision": "8c3b136179ddb4cf404ebc26d8486262235863da",
+      "source": "public/fighters/powers/shared-ranged-atlas.webp",
+      "framesSampled": 1,
+      "uniqueFrames": 1,
+      "shared": 4
+    },
+    "jayquant": {
+      "id": "jayquant",
+      "sourceFighter": "jayquant",
+      "name": "JayQuant",
+      "shape": "spark",
+      "color": "#fd8758",
+      "revision": "8c3b136179ddb4cf404ebc26d8486262235863da",
+      "source": "public/fighters/powers/shared-ranged-atlas.webp",
+      "framesSampled": 1,
+      "uniqueFrames": 1,
+      "shared": 47
+    },
+    "infinitysplitter": {
+      "id": "infinitysplitter",
+      "sourceFighter": "infinitysplitter",
+      "name": "infinitysplitter",
+      "shape": "arrow",
+      "color": "#79b4ff",
+      "revision": "8c3b136179ddb4cf404ebc26d8486262235863da",
+      "source": "src/powerArt.ts#drawPower",
+      "framesSampled": 1,
+      "uniqueFrames": 1
+    },
+    "hdizzy": {
+      "id": "hdizzy",
+      "sourceFighter": "hdizzy",
+      "name": "HDIZZY ~ 197 IQ",
+      "shape": "needle",
+      "color": "#f0a6df",
+      "revision": "8c3b136179ddb4cf404ebc26d8486262235863da",
+      "source": "src/powerArt.ts#drawPower",
+      "framesSampled": 1,
+      "uniqueFrames": 1
+    },
+    "cryptoviking420": {
+      "id": "cryptoviking420",
+      "sourceFighter": "cryptoviking420",
+      "name": "420cryptoviking",
+      "shape": "ring",
+      "color": "#f5d941",
+      "revision": "8c3b136179ddb4cf404ebc26d8486262235863da",
+      "source": "public/fighters/powers/shared-ranged-atlas.webp",
+      "framesSampled": 1,
+      "uniqueFrames": 1,
+      "shared": 35
+    },
+    "sweatpantstrust": {
+      "id": "sweatpantstrust",
+      "sourceFighter": "sweatpantstrust",
+      "name": "in sweatpants we trust",
+      "shape": "drop",
+      "color": "#f64a3f",
+      "revision": "8c3b136179ddb4cf404ebc26d8486262235863da",
+      "source": "src/powerArt.ts#drawPower",
+      "framesSampled": 1,
+      "uniqueFrames": 1
+    },
+    "sprotomichaelsaylor": {
+      "id": "sprotomichaelsaylor",
+      "sourceFighter": "sprotomichaelsaylor",
+      "name": "SprotoMichaelSaylor",
+      "shape": "prism",
+      "color": "#a8b0ff",
+      "revision": "8c3b136179ddb4cf404ebc26d8486262235863da",
+      "source": "public/fighters/powers/shared-ranged-atlas.webp",
+      "framesSampled": 1,
+      "uniqueFrames": 1,
+      "shared": 40
+    },
+    "zippy": {
+      "id": "zippy",
+      "sourceFighter": "zippy",
+      "name": "zippy",
+      "shape": "orb",
+      "color": "#53c7f1",
+      "revision": "8c3b136179ddb4cf404ebc26d8486262235863da",
+      "source": "public/fighters/powers/shared-ranged-atlas.webp",
+      "framesSampled": 1,
+      "uniqueFrames": 1,
+      "shared": 0
+    },
+    "bitcoind1rk": {
+      "id": "bitcoind1rk",
+      "sourceFighter": "bitcoind1rk",
+      "name": "BITCOIN D1RK D1GGLER",
+      "shape": "arrow",
+      "color": "#79b4ff",
+      "revision": "8c3b136179ddb4cf404ebc26d8486262235863da",
+      "source": "src/powerArt.ts#drawPower",
+      "framesSampled": 1,
+      "uniqueFrames": 1
+    },
+    "felixsprotoarc": {
+      "id": "felixsprotoarc",
+      "sourceFighter": "felixsprotoarc",
+      "name": "felix (sproto arc)",
+      "shape": "needle",
+      "color": "#f0a6df",
+      "revision": "8c3b136179ddb4cf404ebc26d8486262235863da",
+      "source": "src/powerArt.ts#drawPower",
+      "framesSampled": 1,
+      "uniqueFrames": 1
+    },
+    "onememeaday": {
+      "id": "onememeaday",
+      "sourceFighter": "onememeaday",
+      "name": "1 meme a day til $10",
+      "shape": "ring",
+      "color": "#f5d941",
+      "revision": "8c3b136179ddb4cf404ebc26d8486262235863da",
+      "source": "public/fighters/powers/shared-ranged-atlas.webp",
+      "framesSampled": 1,
+      "uniqueFrames": 1,
+      "shared": 11
+    },
+    "zudi": {
+      "id": "zudi",
+      "sourceFighter": "zudi",
+      "name": "Zudi",
+      "shape": "drop",
+      "color": "#f64a3f",
+      "revision": "8c3b136179ddb4cf404ebc26d8486262235863da",
+      "source": "src/powerArt.ts#drawPower",
+      "framesSampled": 1,
+      "uniqueFrames": 1
+    },
+    "frej": {
+      "id": "frej",
+      "sourceFighter": "frej",
+      "name": "FREJ",
+      "shape": "orb",
+      "color": "#ffde38",
+      "revision": "8c3b136179ddb4cf404ebc26d8486262235863da",
+      "source": "public/fighters/powers/shared-ranged-atlas.webp",
+      "framesSampled": 1,
+      "uniqueFrames": 1,
+      "shared": 9
+    },
+    "crippledlover": {
+      "id": "crippledlover",
+      "sourceFighter": "crippledlover",
+      "name": "Crippled lover",
+      "shape": "spark",
+      "color": "#ff575a",
+      "revision": "8c3b136179ddb4cf404ebc26d8486262235863da",
+      "source": "public/fighters/powers/shared-ranged-atlas.webp",
+      "framesSampled": 1,
+      "uniqueFrames": 1,
+      "shared": 1
+    },
+    "usedtowels": {
+      "id": "usedtowels",
+      "sourceFighter": "usedtowels",
+      "name": "usedtowels",
+      "shape": "prism",
+      "color": "#ffde38",
+      "revision": "8c3b136179ddb4cf404ebc26d8486262235863da",
+      "source": "public/fighters/powers/shared-ranged-atlas.webp",
+      "framesSampled": 1,
+      "uniqueFrames": 1,
+      "shared": 6
+    },
+    "drzmoody": {
+      "id": "drzmoody",
+      "sourceFighter": "drzmoody",
+      "name": "DrZMoody",
+      "shape": "orb",
+      "color": "#ff575a",
+      "revision": "8c3b136179ddb4cf404ebc26d8486262235863da",
+      "source": "public/fighters/powers/shared-ranged-atlas.webp",
+      "framesSampled": 1,
+      "uniqueFrames": 1,
+      "shared": 7
+    },
+    "cam": {
+      "id": "cam",
+      "sourceFighter": "cam",
+      "name": "Cam",
+      "shape": "spark",
+      "color": "#5cb3ff",
+      "revision": "8c3b136179ddb4cf404ebc26d8486262235863da",
+      "source": "public/fighters/powers/shared-ranged-atlas.webp",
+      "framesSampled": 1,
+      "uniqueFrames": 1,
+      "shared": 20
+    },
+    "croy": {
+      "id": "croy",
+      "sourceFighter": "croy",
+      "name": "Croy",
+      "shape": "ring",
+      "color": "#ffde38",
+      "revision": "8c3b136179ddb4cf404ebc26d8486262235863da",
+      "source": "public/fighters/powers/shared-ranged-atlas.webp",
+      "framesSampled": 1,
+      "uniqueFrames": 1,
+      "shared": 43
+    },
+    "stonkyleg69": {
+      "id": "stonkyleg69",
+      "sourceFighter": "stonkyleg69",
+      "name": "StonkyLeg69",
+      "shape": "prism",
+      "color": "#ff575a",
+      "revision": "8c3b136179ddb4cf404ebc26d8486262235863da",
+      "source": "public/fighters/powers/shared-ranged-atlas.webp",
+      "framesSampled": 1,
+      "uniqueFrames": 1,
+      "shared": 44
+    },
+    "janitor": {
+      "id": "janitor",
+      "sourceFighter": "janitor",
+      "name": "Janitor",
+      "shape": "orb",
+      "color": "#5cb3ff",
+      "revision": "8c3b136179ddb4cf404ebc26d8486262235863da",
+      "source": "public/fighters/powers/shared-ranged-atlas.webp",
+      "framesSampled": 1,
+      "uniqueFrames": 1,
+      "shared": 27
+    },
+    "indiapolice": {
+      "id": "indiapolice",
+      "sourceFighter": "indiapolice",
+      "name": "IndiaPolice",
+      "shape": "spark",
+      "color": "#ffde38",
+      "revision": "8c3b136179ddb4cf404ebc26d8486262235863da",
+      "source": "public/fighters/powers/shared-ranged-atlas.webp",
+      "framesSampled": 1,
+      "uniqueFrames": 1,
+      "shared": 28
+    },
+    "veryseriousinvestor": {
+      "id": "veryseriousinvestor",
+      "sourceFighter": "veryseriousinvestor",
+      "name": "veryseriousinvestor",
+      "shape": "ring",
+      "color": "#ff575a",
+      "revision": "8c3b136179ddb4cf404ebc26d8486262235863da",
+      "source": "public/fighters/powers/shared-ranged-atlas.webp",
+      "framesSampled": 1,
+      "uniqueFrames": 1,
+      "shared": 45
+    },
+    "agentsproto": {
+      "id": "agentsproto",
+      "sourceFighter": "agentsproto",
+      "name": "Agent SPROTO",
+      "shape": "prism",
+      "color": "#5cb3ff",
+      "revision": "8c3b136179ddb4cf404ebc26d8486262235863da",
+      "source": "public/fighters/powers/shared-ranged-atlas.webp",
+      "framesSampled": 1,
+      "uniqueFrames": 1,
+      "shared": 5
+    },
+    "glow": {
+      "id": "glow",
+      "sourceFighter": "glow",
+      "name": "glow",
+      "shape": "orb",
+      "color": "#ffde38",
+      "revision": "8c3b136179ddb4cf404ebc26d8486262235863da",
+      "source": "public/fighters/powers/shared-ranged-atlas.webp",
+      "framesSampled": 1,
+      "uniqueFrames": 1,
+      "shared": 21
+    },
+    "tingsmol": {
+      "id": "tingsmol",
+      "sourceFighter": "tingsmol",
+      "name": "tingsmol",
+      "shape": "spark",
+      "color": "#ff575a",
+      "revision": "8c3b136179ddb4cf404ebc26d8486262235863da",
+      "source": "public/fighters/powers/shared-ranged-atlas.webp",
+      "framesSampled": 1,
+      "uniqueFrames": 1,
+      "shared": 29
+    },
+    "johnson": {
+      "id": "johnson",
+      "sourceFighter": "johnson",
+      "name": "Johnson",
+      "shape": "ring",
+      "color": "#5cb3ff",
+      "revision": "8c3b136179ddb4cf404ebc26d8486262235863da",
+      "source": "public/fighters/powers/shared-ranged-atlas.webp",
+      "framesSampled": 1,
+      "uniqueFrames": 1,
+      "shared": 46
+    },
+    "loqi": {
+      "id": "loqi",
+      "sourceFighter": "loqi",
+      "name": "loqi",
+      "shape": "prism",
+      "color": "#ffde38",
+      "revision": "8c3b136179ddb4cf404ebc26d8486262235863da",
+      "source": "public/fighters/powers/shared-ranged-atlas.webp",
+      "framesSampled": 1,
+      "uniqueFrames": 1,
+      "shared": 41
+    },
+    "marfrog": {
+      "id": "marfrog",
+      "sourceFighter": "marfrog",
+      "name": "MarFrog",
+      "shape": "orb",
+      "color": "#ff575a",
+      "revision": "8c3b136179ddb4cf404ebc26d8486262235863da",
+      "source": "public/fighters/powers/shared-ranged-atlas.webp",
+      "framesSampled": 1,
+      "uniqueFrames": 1,
+      "shared": 19
+    },
+    "familywagon": {
+      "id": "familywagon",
+      "sourceFighter": "familywagon",
+      "name": "familywagon.eth",
+      "shape": "spark",
+      "color": "#5cb3ff",
+      "revision": "8c3b136179ddb4cf404ebc26d8486262235863da",
+      "source": "public/fighters/powers/shared-ranged-atlas.webp",
+      "framesSampled": 1,
+      "uniqueFrames": 1,
+      "shared": 15
+    },
+    "otorps": {
+      "id": "otorps",
+      "sourceFighter": "otorps",
+      "name": "Otorps",
+      "shape": "ring",
+      "color": "#ffde38",
+      "revision": "8c3b136179ddb4cf404ebc26d8486262235863da",
+      "source": "public/fighters/powers/shared-ranged-atlas.webp",
+      "framesSampled": 1,
+      "uniqueFrames": 1,
+      "shared": 23
+    },
+    "berserk": {
+      "id": "berserk",
+      "sourceFighter": "berserk",
+      "name": "𝔅𝔢𝔯𝔰𝔢𝔯𝔎",
+      "shape": "prism",
+      "color": "#ff575a",
+      "revision": "8c3b136179ddb4cf404ebc26d8486262235863da",
+      "source": "public/fighters/powers/shared-ranged-atlas.webp",
+      "framesSampled": 1,
+      "uniqueFrames": 1,
+      "shared": 33
+    },
+    "crumpleii": {
+      "id": "crumpleii",
+      "sourceFighter": "crumpleii",
+      "name": "c𝘙𝘶𝘮ple 𝐈𝐈",
+      "shape": "orb",
+      "color": "#5cb3ff",
+      "revision": "8c3b136179ddb4cf404ebc26d8486262235863da",
+      "source": "public/fighters/powers/shared-ranged-atlas.webp",
+      "framesSampled": 1,
+      "uniqueFrames": 1,
+      "shared": 41
+    },
+    "feistyboi": {
+      "id": "feistyboi",
+      "sourceFighter": "feistyboi",
+      "name": "Feisty boi",
+      "shape": "spark",
+      "color": "#ffde38",
+      "revision": "8c3b136179ddb4cf404ebc26d8486262235863da",
+      "source": "public/fighters/powers/shared-ranged-atlas.webp",
+      "framesSampled": 1,
+      "uniqueFrames": 1,
+      "shared": 14
+    },
+    "isaac": {
+      "id": "isaac",
+      "sourceFighter": "isaac",
+      "name": "Isaac",
+      "shape": "ring",
+      "color": "#ff575a",
+      "revision": "8c3b136179ddb4cf404ebc26d8486262235863da",
+      "source": "public/fighters/powers/shared-ranged-atlas.webp",
+      "framesSampled": 1,
+      "uniqueFrames": 1,
+      "shared": 34
+    },
+    "mikemike": {
+      "id": "mikemike",
+      "sourceFighter": "mikemike",
+      "name": "Mike Mike",
+      "shape": "prism",
+      "color": "#5cb3ff",
+      "revision": "8c3b136179ddb4cf404ebc26d8486262235863da",
+      "source": "public/fighters/powers/shared-ranged-atlas.webp",
+      "framesSampled": 1,
+      "uniqueFrames": 1,
+      "shared": 36
+    },
+    "godsson": {
+      "id": "godsson",
+      "sourceFighter": "godsson",
+      "name": "GodsSon",
+      "shape": "orb",
+      "color": "#ffde38",
+      "revision": "8c3b136179ddb4cf404ebc26d8486262235863da",
+      "source": "public/fighters/powers/shared-ranged-atlas.webp",
+      "framesSampled": 1,
+      "uniqueFrames": 1,
+      "shared": 44
+    },
+    "durlan": {
+      "id": "durlan",
+      "sourceFighter": "durlan",
+      "name": "Durlan",
+      "shape": "spark",
+      "color": "#ff575a",
+      "revision": "8c3b136179ddb4cf404ebc26d8486262235863da",
+      "source": "public/fighters/powers/shared-ranged-atlas.webp",
+      "framesSampled": 1,
+      "uniqueFrames": 1,
+      "shared": 38
+    },
+    "dollarbitcoin": {
+      "id": "dollarbitcoin",
+      "sourceFighter": "dollarbitcoin",
+      "name": "$Bitcoin",
+      "shape": "ring",
+      "color": "#5cb3ff",
+      "revision": "8c3b136179ddb4cf404ebc26d8486262235863da",
+      "source": "public/fighters/powers/shared-ranged-atlas.webp",
+      "framesSampled": 1,
+      "uniqueFrames": 1,
+      "shared": 14
+    },
+    "lowernipple": {
+      "id": "lowernipple",
+      "sourceFighter": "lowernipple",
+      "name": "SPROTO",
+      "shape": "lowerTorsoBolt",
+      "color": "#ffde38",
+      "revision": "8c3b136179ddb4cf404ebc26d8486262235863da",
+      "source": "src/powerArt.ts#drawPower",
+      "framesSampled": 1,
+      "uniqueFrames": 1
+    },
+    "obamasega420": {
+      "id": "obamasega420",
+      "sourceFighter": "obamasega420",
+      "name": "YES_WE_CAN_OBAMASEGA_420",
+      "shape": "orb",
+      "color": "#ff575a",
+      "revision": "8c3b136179ddb4cf404ebc26d8486262235863da",
+      "source": "public/fighters/powers/shared-ranged-atlas.webp",
+      "framesSampled": 1,
+      "uniqueFrames": 1,
+      "shared": 7
+    },
+    "bigal": {
+      "id": "bigal",
+      "sourceFighter": "bigal",
+      "name": "Big al",
+      "shape": "spark",
+      "color": "#5cb3ff",
+      "revision": "8c3b136179ddb4cf404ebc26d8486262235863da",
+      "source": "public/fighters/powers/shared-ranged-atlas.webp",
+      "framesSampled": 1,
+      "uniqueFrames": 1,
+      "shared": 22
+    },
+    "cryptorizzler": {
+      "id": "cryptorizzler",
+      "sourceFighter": "cryptorizzler",
+      "name": "CryptoRizzler",
+      "shape": "ring",
+      "color": "#ffde38",
+      "revision": "8c3b136179ddb4cf404ebc26d8486262235863da",
+      "source": "public/fighters/powers/shared-ranged-atlas.webp",
+      "framesSampled": 1,
+      "uniqueFrames": 1,
+      "shared": 19
+    },
+    "cryptomonger": {
+      "id": "cryptomonger",
+      "sourceFighter": "cryptomonger",
+      "name": "Crypto Monger",
+      "shape": "prism",
+      "color": "#ff575a",
+      "revision": "8c3b136179ddb4cf404ebc26d8486262235863da",
+      "source": "public/fighters/powers/shared-ranged-atlas.webp",
+      "framesSampled": 1,
+      "uniqueFrames": 1,
+      "shared": 43
+    },
+    "teahupoo": {
+      "id": "teahupoo",
+      "sourceFighter": "teahupoo",
+      "name": "0xTeahupoo",
+      "shape": "spark",
+      "color": "#ffde38",
+      "revision": "8c3b136179ddb4cf404ebc26d8486262235863da",
+      "source": "public/fighters/powers/shared-ranged-atlas.webp",
+      "framesSampled": 1,
+      "uniqueFrames": 1,
+      "shared": 6
+    },
+    "homosproto": {
+      "id": "homosproto",
+      "sourceFighter": "homosproto",
+      "name": "I Am Homo Sproto",
+      "shape": "ring",
+      "color": "#ff575a",
+      "revision": "8c3b136179ddb4cf404ebc26d8486262235863da",
+      "source": "public/fighters/powers/shared-ranged-atlas.webp",
+      "framesSampled": 1,
+      "uniqueFrames": 1,
+      "shared": 6
+    },
+    "pars": {
+      "id": "pars",
+      "sourceFighter": "pars",
+      "name": "PARS SPRO TOTO",
+      "shape": "prism",
+      "color": "#5cb3ff",
+      "revision": "8c3b136179ddb4cf404ebc26d8486262235863da",
+      "source": "public/fighters/powers/shared-ranged-atlas.webp",
+      "framesSampled": 1,
+      "uniqueFrames": 1,
+      "shared": 35
+    },
+    "accidentallyrich": {
+      "id": "accidentallyrich",
+      "sourceFighter": "accidentallyrich",
+      "name": "AccidentallyRich.eth",
+      "shape": "orb",
+      "color": "#ffde38",
+      "revision": "8c3b136179ddb4cf404ebc26d8486262235863da",
+      "source": "public/fighters/powers/shared-ranged-atlas.webp",
+      "framesSampled": 1,
+      "uniqueFrames": 1,
+      "shared": 38
+    },
+    "np": {
+      "id": "np",
+      "sourceFighter": "np",
+      "name": "NP",
+      "shape": "spark",
+      "color": "#ff575a",
+      "revision": "8c3b136179ddb4cf404ebc26d8486262235863da",
+      "source": "public/fighters/powers/shared-ranged-atlas.webp",
+      "framesSampled": 1,
+      "uniqueFrames": 1,
+      "shared": 47
+    },
+    "slabcorn": {
+      "id": "slabcorn",
+      "sourceFighter": "slabcorn",
+      "name": "Slabcorn",
+      "shape": "ring",
+      "color": "#5cb3ff",
+      "revision": "8c3b136179ddb4cf404ebc26d8486262235863da",
+      "source": "public/fighters/powers/shared-ranged-atlas.webp",
+      "framesSampled": 1,
+      "uniqueFrames": 1,
+      "shared": 1
+    },
+    "sprotopia": {
+      "id": "sprotopia",
+      "sourceFighter": "sprotopia",
+      "name": "Sprotopia",
+      "shape": "ring",
+      "color": "#ff9129",
+      "revision": "8c3b136179ddb4cf404ebc26d8486262235863da",
+      "source": "public/fighters/powers/shared-ranged-atlas.webp",
+      "framesSampled": 1,
+      "uniqueFrames": 1,
+      "shared": 33
+    },
+    "lestrange": {
+      "id": "lestrange",
+      "sourceFighter": "lestrange",
+      "name": "LeStrange",
+      "shape": "spark",
+      "color": "#fae341",
+      "revision": "8c3b136179ddb4cf404ebc26d8486262235863da",
+      "source": "public/fighters/powers/shared-ranged-atlas.webp",
+      "framesSampled": 1,
+      "uniqueFrames": 1,
+      "shared": 11
+    },
+    "cryptobartender": {
+      "id": "cryptobartender",
+      "sourceFighter": "cryptobartender",
+      "name": "CryptoBARTENDER",
+      "shape": "prism",
+      "color": "#ff7d3a",
+      "revision": "8c3b136179ddb4cf404ebc26d8486262235863da",
+      "source": "public/fighters/powers/shared-ranged-atlas.webp",
+      "framesSampled": 1,
+      "uniqueFrames": 1,
+      "shared": 10
+    },
+    "razz": {
+      "id": "razz",
+      "sourceFighter": "razz",
+      "name": "Razz",
+      "shape": "coin",
+      "color": "#f8d747",
+      "revision": "8c3b136179ddb4cf404ebc26d8486262235863da",
+      "source": "public/fighters/powers/shared-ranged-atlas.webp",
+      "framesSampled": 1,
+      "uniqueFrames": 1,
+      "shared": 13
+    },
+    "laserbach": {
+      "id": "laserbach",
+      "sourceFighter": "laserbach",
+      "name": "Laserbach",
+      "shape": "ring",
+      "color": "#ff412f",
+      "revision": "8c3b136179ddb4cf404ebc26d8486262235863da",
+      "source": "public/fighters/powers/shared-ranged-atlas.webp",
+      "framesSampled": 1,
+      "uniqueFrames": 1,
+      "shared": 8
+    },
+    "freedfrida": {
+      "id": "freedfrida",
+      "sourceFighter": "freedfrida",
+      "name": "Freed Frida",
+      "shape": "spark",
+      "color": "#f6dc3d",
+      "revision": "8c3b136179ddb4cf404ebc26d8486262235863da",
+      "source": "public/fighters/powers/shared-ranged-atlas.webp",
+      "framesSampled": 1,
+      "uniqueFrames": 1,
+      "shared": 30
+    },
+    "contresens": {
+      "id": "contresens",
+      "sourceFighter": "contresens",
+      "name": "Contre-Sens",
+      "shape": "prism",
+      "color": "#ffd338",
+      "revision": "8c3b136179ddb4cf404ebc26d8486262235863da",
+      "source": "public/fighters/powers/shared-ranged-atlas.webp",
+      "framesSampled": 1,
+      "uniqueFrames": 1,
+      "shared": 12
+    },
+    "sprotomidnightfx": {
+      "id": "sprotomidnightfx",
+      "sourceFighter": "sprotomidnightfx",
+      "name": "SprotoMidnightFX",
+      "shape": "ring",
+      "color": "#ffda3c",
+      "revision": "8c3b136179ddb4cf404ebc26d8486262235863da",
+      "source": "public/fighters/powers/shared-ranged-atlas.webp",
+      "framesSampled": 1,
+      "uniqueFrames": 1,
+      "shared": 24
+    },
+    "mildtacos": {
+      "id": "mildtacos",
+      "sourceFighter": "mildtacos",
+      "name": "mildtacos",
+      "shape": "spark",
+      "color": "#ff6749",
+      "revision": "8c3b136179ddb4cf404ebc26d8486262235863da",
+      "source": "public/fighters/powers/shared-ranged-atlas.webp",
+      "framesSampled": 1,
+      "uniqueFrames": 1,
+      "shared": 42
+    },
+    "sprotosurvivor": {
+      "id": "sprotosurvivor",
+      "sourceFighter": "sprotosurvivor",
+      "name": "Sproto Survivor",
+      "shape": "prism",
+      "color": "#e9d044",
+      "revision": "8c3b136179ddb4cf404ebc26d8486262235863da",
+      "source": "public/fighters/powers/shared-ranged-atlas.webp",
+      "framesSampled": 1,
+      "uniqueFrames": 1,
+      "shared": 2
+    },
+    "d86": {
+      "id": "d86",
+      "sourceFighter": "d86",
+      "name": "D86",
+      "shape": "spark",
+      "color": "#ff6b3e",
+      "revision": "8c3b136179ddb4cf404ebc26d8486262235863da",
+      "source": "public/fighters/powers/shared-ranged-atlas.webp",
+      "framesSampled": 1,
+      "uniqueFrames": 1,
+      "shared": 19
+    },
+    "cantankerous": {
+      "id": "cantankerous",
+      "sourceFighter": "cantankerous",
+      "name": "Can Tankerous",
+      "shape": "ring",
+      "color": "#ffd447",
+      "revision": "8c3b136179ddb4cf404ebc26d8486262235863da",
+      "source": "public/fighters/powers/shared-ranged-atlas.webp",
+      "framesSampled": 1,
+      "uniqueFrames": 1,
+      "shared": 10
+    },
+    "autistophrenicsprotagonist": {
+      "id": "autistophrenicsprotagonist",
+      "sourceFighter": "autistophrenicsprotagonist",
+      "name": "Autistophrenic Sprotagonist",
+      "shape": "spark",
+      "color": "#ff9b39",
+      "revision": "8c3b136179ddb4cf404ebc26d8486262235863da",
+      "source": "public/fighters/powers/shared-ranged-atlas.webp",
+      "framesSampled": 1,
+      "uniqueFrames": 1,
+      "shared": 2
+    },
+    "sprotolg": {
+      "id": "sprotolg",
+      "sourceFighter": "sprotolg",
+      "name": "Sproto LG",
+      "shape": "prism",
+      "color": "#ffe33c",
+      "revision": "8c3b136179ddb4cf404ebc26d8486262235863da",
+      "source": "public/fighters/powers/shared-ranged-atlas.webp",
+      "framesSampled": 1,
+      "uniqueFrames": 1,
+      "shared": 13
+    },
+    "kerrieanne": {
+      "id": "kerrieanne",
+      "sourceFighter": "kerrieanne",
+      "name": "Kerrie Anne",
+      "shape": "coin",
+      "color": "#fce44e",
+      "revision": "8c3b136179ddb4cf404ebc26d8486262235863da",
+      "source": "public/fighters/powers/shared-ranged-atlas.webp",
+      "framesSampled": 1,
+      "uniqueFrames": 1,
+      "shared": 9
+    },
+    "yusuf": {
+      "id": "yusuf",
+      "sourceFighter": "yusuf",
+      "name": "Yusuf",
+      "shape": "ring",
+      "color": "#f0b945",
+      "revision": "8c3b136179ddb4cf404ebc26d8486262235863da",
+      "source": "public/fighters/powers/shared-ranged-atlas.webp",
+      "framesSampled": 1,
+      "uniqueFrames": 1,
+      "shared": 21
+    },
+    "bobdobbs": {
+      "id": "bobdobbs",
+      "sourceFighter": "bobdobbs",
+      "name": "Bob Dobbs",
+      "shape": "spark",
+      "color": "#f6dc51",
+      "revision": "8c3b136179ddb4cf404ebc26d8486262235863da",
+      "source": "public/fighters/powers/shared-ranged-atlas.webp",
+      "framesSampled": 1,
+      "uniqueFrames": 1,
+      "shared": 40
+    },
+    "gluttony": {
+      "id": "gluttony",
+      "sourceFighter": "gluttony",
+      "name": "GLUTTONY",
+      "shape": "prism",
+      "color": "#ffdc30",
+      "revision": "8c3b136179ddb4cf404ebc26d8486262235863da",
+      "source": "public/fighters/powers/shared-ranged-atlas.webp",
+      "framesSampled": 1,
+      "uniqueFrames": 1,
+      "shared": 28
+    },
+    "slakesly": {
+      "id": "slakesly",
+      "sourceFighter": "slakesly",
+      "name": "Slakesly",
+      "shape": "coin",
+      "color": "#a7d842",
+      "revision": "8c3b136179ddb4cf404ebc26d8486262235863da",
+      "source": "public/fighters/powers/shared-ranged-atlas.webp",
+      "framesSampled": 1,
+      "uniqueFrames": 1,
+      "shared": 37
+    },
+    "jameskaminski": {
+      "id": "jameskaminski",
+      "sourceFighter": "jameskaminski",
+      "name": "James Kaminski",
+      "shape": "ring",
+      "color": "#ff4f45",
+      "revision": "8c3b136179ddb4cf404ebc26d8486262235863da",
+      "source": "public/fighters/powers/shared-ranged-atlas.webp",
+      "framesSampled": 1,
+      "uniqueFrames": 1,
+      "shared": 26
+    },
+    "86gwei": {
+      "id": "86gwei",
+      "sourceFighter": "86gwei",
+      "name": "86.gwei",
+      "shape": "spark",
+      "color": "#ffe039",
+      "revision": "8c3b136179ddb4cf404ebc26d8486262235863da",
+      "source": "public/fighters/powers/shared-ranged-atlas.webp",
+      "framesSampled": 1,
+      "uniqueFrames": 1,
+      "shared": 21
+    },
+    "sidelinereferee": {
+      "id": "sidelinereferee",
+      "sourceFighter": "sidelinereferee",
+      "name": "The Sideline Referee",
+      "shape": "prism",
+      "color": "#fcea53",
+      "revision": "8c3b136179ddb4cf404ebc26d8486262235863da",
+      "source": "public/fighters/powers/shared-ranged-atlas.webp",
+      "framesSampled": 1,
+      "uniqueFrames": 1,
+      "shared": 30
+    },
+    "zebracorn": {
+      "id": "zebracorn",
+      "sourceFighter": "zebracorn",
+      "name": "Zebracorn",
+      "shape": "coin",
+      "color": "#ffe64b",
+      "revision": "8c3b136179ddb4cf404ebc26d8486262235863da",
+      "source": "public/fighters/powers/shared-ranged-atlas.webp",
+      "framesSampled": 1,
+      "uniqueFrames": 1,
+      "shared": 11
+    },
+    "zakarum": {
+      "id": "zakarum",
+      "sourceFighter": "zakarum",
+      "name": "Zakarum",
+      "shape": "spark",
+      "color": "#ffd43c",
+      "revision": "8c3b136179ddb4cf404ebc26d8486262235863da",
+      "source": "public/fighters/powers/shared-ranged-atlas.webp",
+      "framesSampled": 1,
+      "uniqueFrames": 1,
+      "shared": 0
+    },
+    "bgbadger": {
+      "id": "bgbadger",
+      "sourceFighter": "bgbadger",
+      "name": "BGBadger",
+      "shape": "prism",
+      "color": "#ff5041",
+      "revision": "8c3b136179ddb4cf404ebc26d8486262235863da",
+      "source": "public/fighters/powers/shared-ranged-atlas.webp",
+      "framesSampled": 1,
+      "uniqueFrames": 1,
+      "shared": 39
+    },
+    "stonedalabamahuman": {
+      "id": "stonedalabamahuman",
+      "sourceFighter": "stonedalabamahuman",
+      "name": "StonedAlabamaHuman",
+      "shape": "catToss",
+      "color": "#bd173a",
+      "revision": "8c3b136179ddb4cf404ebc26d8486262235863da",
+      "source": "public/fighters/powers/alabama-cat.webp",
+      "framesSampled": 4,
+      "uniqueFrames": 4
     }
   },
   "mainCrossCheck": {
     "sourceSelectorBlob": "3605b2b30b2ede88b2f1c08e0c199378ffd28405",
     "powerRendererBlob": "a2611999ec3a36a9ceaea36340aede22ddffae5f",
     "rosterBlob": "9421e3b05b487700376de8c835e66f7dcb0d2005",
-    "finding": "Compared upstream main. Same 25 selected shot branches, same original per-ID alternates, signature data, hash ordering and directional rules. Main converts PNG originals to WebP and adds an unrelated cat throw. Used preconversion PNG originals."
-  }
+    "finding": "The earlier 25-player pass checked the original per-ID alternates, signature data, hash ordering and directional rules against main. In that release main converted PNG originals to WebP and added an unrelated cat throw. The legacy art was captured from the original preconversion PNGs."
+  },
+  "rosterExpansion": {
+    "revision": "8c3b136179ddb4cf404ebc26d8486262235863da",
+    "sourceSelector": "src/render.ts#L223-L233; complete PLAYABLE_FIGHTERS ordering and hash from src/sim/step.ts used for shared tiles",
+    "projections": "Pixels drawn directly by powerArt.ts at native simulation frame ages. Rotating, wobbling and mirror-only shapes follow the source transforms. Preserve existing Coop shot movement and damage. The mind beam is rendered at projectile length with the upstream mindBeamArt.ts renderer, and the disconnected stream uses its native airborne cel.",
+    "retainedSheetCells": 137
+  },
+  "legacyRevision": "d1a1d9c6f9ff91635e6dd32a6ad1a020aef29f02"
 }

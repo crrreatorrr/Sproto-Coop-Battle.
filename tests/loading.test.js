@@ -69,8 +69,32 @@ function harness(registry) {
   return { AssetLoader, manifest, loader, pending, timers, drain, flush() { timers.splice(0).forEach(fn => fn()); } };
 }
 
+function testIndependentNativeDrawing(api, compactReady) {
+  const sheet = (ready, size) => ({ complete: ready, naturalWidth: ready ? size : 0, naturalHeight: size });
+  const compact = sheet(compactReady,512), original = sheet(!compactReady,128);
+  const fighter = { id:'native-demo', native:true, nativePages:1, cell:64, box:[30,40,94,110], foot:[64,110], hands:[[78,70]] };
+  const meta = { facing:1, frames:[[0,0,0,100,100,31,42,64,64]], hands:[[78,70]], clips:{} };
+  const loader = { fighterAtlas:()=>compact, nativePage:()=>original, nativeMeta:()=>meta };
+  const canvas = () => {
+    const images = [], target = { images, drawImage:(source)=>images.push(source) };
+    const context = new Proxy(target,{get:(obj,key)=>obj[key] || (()=>{})});
+    return { getContext:()=>context };
+  };
+  const scope = { document:{createElement:canvas}, Sim:{}, MANIFEST:{fighters:[fighter]},
+    AssetLoader:{...api,shared:()=>loader}, RenderFx:{pose:()=>({pose:0,ang:0}),gear:()=>false} };
+  scope.window = scope;
+  vm.runInNewContext(fs.readFileSync(path.join(__dirname,'../public/js/render.js'),'utf8'),scope);
+  const g = canvas().getContext();
+  scope.Render.drawFighter(g,{f:0,st:'idle',t:0,fc:1},0,0,0);
+  if (compactReady) assert.equal(g.images[0].getContext().images[0],compact,'compact remains visible after a native failure');
+  else assert.equal(g.images[0],original,'native is visible after a compact failure');
+  assert.equal(scope.Render.drawNativeHead(g,fighter,0,32,30,32,30,0,0,32,30),!compactReady);
+}
+
 async function main() {
   const { AssetLoader } = loadApi();
+  testIndependentNativeDrawing(AssetLoader, true);
+  testIndependentNativeDrawing(AssetLoader, false);
   assert.strictEqual(AssetLoader.poseIndex(0), 0);
   assert.strictEqual(AssetLoader.poseIndex(31), 31);
   assert.strictEqual(AssetLoader.poseIndex('w00'), 32);
@@ -147,6 +171,19 @@ async function main() {
   assert.ok(rejected && /asset failed/.test(rejected.message));
   assert.strictEqual(boom.status().error, 1);
 
+  let time = 0, downloads = 0;
+  class Unavailable {
+    set src(url) { if (url) { downloads++; this.onerror(); } }
+  }
+  const recoverable = AssetLoader.create({ Image:Unavailable, attempts:1, now:()=>time });
+  const missingPage = {id:'recovery-test',native:true,nativePages:1};
+  const beforeRetry = recoverable.nativePage(missingPage,0);
+  assert.equal(recoverable.nativePage(missingPage,0),beforeRetry);
+  assert.equal(downloads,1,'a failed frame cannot retry on every draw');
+  time = 5000;
+  assert.notEqual(recoverable.nativePage(missingPage,0),beforeRetry);
+  assert.equal(downloads,2,'a temporary failure can recover without evicting the fighter');
+
   const detail = harness(), dl = detail.loader;
   // Switching moves retains all visited rows for the current team, including the HUD/idle row.
   const open = dl.fighterDetail('vamp', 0);
@@ -161,6 +198,17 @@ async function main() {
   assert.equal(dl.loaded('assets/fighters/guest09/detail-2.webp'), null, 'old owner releases every row');
   assert.equal(dl.status().resident.fighterDetail, 21);
   assert.equal(dl.status().error, 0);
+  const source = { id: 'native-test', native: true, nativePages: 15 };
+  const active = dl.nativePage(source, 0);
+  for (let page = 1; page < 15; page++) {
+    dl.nativePage(source, page);
+    assert.strictEqual(dl.nativePage(source, 0), active);
+  }
+  await detail.drain();
+  assert.equal(dl.status().resident.fighterNative, detail.AssetLoader.NATIVE_PAGE_LIMIT);
+  assert.equal(dl.loaded('assets/fighters/native-test/native-1.webp'), null);
+  assert.equal(dl.loaded('assets/fighters/native-test/native-0.webp'), active);
+  assert.equal(dl.nativePage(source, 15), null);
   const compact = detail.manifest.fighters.filter(f => f.cell === 64);
   const body = dl.fighterAtlas(compact[0]);
   for (const f of compact.slice(1, 5)) dl.fighterAtlas(f);

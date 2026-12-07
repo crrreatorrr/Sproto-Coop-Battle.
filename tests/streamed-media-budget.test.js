@@ -400,7 +400,7 @@ async function main() {
     banks.forEach(src=>assert(report.streamedMedia.optionalPaths.includes(src)));
     assert.equal(before.fallbackDecodedBytes,decoded(plan.boss(index-1)));
     assert.equal(here.fallbackDecodedBytes,decoded(plan.boss(index)));
-    const files=copy(report.files), bank=files.find(file=>file.path===banks[0]);
+    const files=report.files.map(file=>file.path===banks[0]?{...file}:file), bank=files.find(file=>file.path===banks[0]);
     bank.bytes=limits.encodedPageBytes+1;
     const bad=analyze(manifest,registry,files);
     assert(bad.validationErrors.some(error=>error.owner.endsWith('/stage-only-banks')));
@@ -423,7 +423,7 @@ async function main() {
     assert.equal(before.fallbackDecodedBytes,decoded(plan.boss(index-1)));
     assert.equal(here.fallbackDecodedBytes,decoded(plan.boss(index)));
 
-    const files=copy(report.files), bad=files.find(file=>file.path===banks[0]);
+    const files=report.files.map(file=>file.path===banks[0]?{...file}:file), bad=files.find(file=>file.path===banks[0]);
     bad.width++;
     bad.decodedBytes=bad.width*bad.height*4;
     const invalidReport=analyze(manifest,registry,files);

@@ -15,6 +15,8 @@ for (const name of ['sprite-timeline', 'boss-transform-player', 'boss-fx-selecti
 
 export const MEDIA_LIMITS = Object.freeze({
   optionalBytes: 64 * 1024 * 1024,
+  nativeLibraryBytes: 384 * 1024 * 1024,
+  nativeDecodedPageBytes: 2 * 1024 * 1024,
   encodedPageBytes: 1024 * 1024,
   decodedPageBytes: 8 * 1024 * 1024,
   textureSide: 2048,
@@ -240,19 +242,69 @@ export function analyzeStreamedMedia(manifest, registry, files) {
   // the active roster participants are retained, independently of the boss page cache.
   const detailSizes = [], compactSizes = [];
   let detailPages = 0;
-  let compactAtlases = 0;
+  let compactAtlases = 0, nativeLibraryBytes = 0, nativeFileCount = 0;
+  let largestNativePage = 0, largestNativeTint = 0;
+  const nativeSizes = [];
+  function validateNative(fighter) {
+    const [index, ...pages] = scope.AssetLoader.nativePaths(fighter);
+    const metadataFile = byPath.get(index);
+    const meta = metadataFile?.nativeMeta;
+    if (!meta || ![-1, 1].includes(meta.facing) || !Array.isArray(meta.pages) ||
+        !pages.length || pages.length !== meta.pages.length || !Array.isArray(meta.frames) ||
+        meta.frames.length < 40 || meta.hands?.length !== meta.frames.length || !object(meta.clips))
+      throw Error('missing or invalid native frame table');
+    const files = pages.map((src, i) => {
+      const page = byPath.get(src);
+      if (meta.pages[i] !== path.posix.basename(src) || !page || !safe(page.width) || !safe(page.height) ||
+          !page.width || !page.height || page.width > 1024 || page.height > 1024 ||
+          page.decodedBytes !== 4 * page.width * page.height || page.decodedBytes > MEDIA_LIMITS.nativeDecodedPageBytes ||
+          !safe(page.bytes) || !page.bytes || page.bytes > MEDIA_LIMITS.encodedPageBytes)
+        throw Error('invalid native texture page: ' + src);
+      return page;
+    });
+    let maxTint = 0;
+    for (const [i, frame] of meta.frames.entries()) {
+      if (!Array.isArray(frame) || frame.length !== 9 || !frame.every(Number.isFinite)) throw Error('invalid native frame ' + i);
+      const [page, x, y, w, h, , , dw, dh] = frame;
+      if (![page,x,y,w,h].every(safe) || !w || !h || !files[page] ||
+          x + w > files[page].width || y + h > files[page].height || dw <= 0 || dh <= 0 ||
+          !Array.isArray(meta.hands[i]) || meta.hands[i].length !== 2 || !meta.hands[i].every(Number.isFinite))
+        throw Error('invalid native source rectangle or grip ' + i);
+      maxTint = Math.max(maxTint, w * h * 4);
+    }
+    if (meta.rangedClip && !Object.hasOwn(meta.clips, meta.rangedClip)) throw Error('unregistered native ranged clip');
+    if (Object.values(meta.clips).some(range => !Array.isArray(range) || range.length !== 2 ||
+        !range.every(safe) || !range[1] || range[0] + range[1] > meta.frames.length)) throw Error('invalid native clip range');
+    for (const file of [metadataFile, ...files]) {
+      optional.set(file.path, file);
+      nativeLibraryBytes += file.bytes;
+      nativeFileCount++;
+    }
+    for (const file of files) {
+      nativeSizes.push(file.decodedBytes);
+      largestNativePage = Math.max(largestNativePage, file.bytes);
+    }
+    largestNativeTint = Math.max(largestNativeTint, maxTint);
+    return meta.frames.length;
+  }
   for (const fighter of manifest.fighters || []) {
-    let decoded = 0;
+    let decoded = 0, nativeFrames = 0;
+    if (fighter.native) {
+      try { nativeFrames = validateNative(fighter); }
+      catch (error) { fail(fighter.id, error.message); }
+    }
     if (fighter.cell === 64) {
       const src = scope.AssetLoader.atlasPath(fighter), file = byPath.get(src);
-      const frames = Math.max(40, ...Object.values(fighter.clips || {}).map(([start, count]) => start + count));
-      const width = 8 * 64, height = Math.ceil(frames / 8) * 64;
+      const frames = Math.max(40, nativeFrames, ...Object.values(fighter.clips || {}).map(([start, count]) => start + count));
+      const cols = fighter.native && frames > 128 ? 16 : 8;
+      const width = cols * 64, height = Math.ceil(frames / cols) * 64;
       if (!file || file.width !== width || file.height !== height ||
           file.decodedBytes !== width * height * 4 || file.decodedBytes > MEDIA_LIMITS.decodedPageBytes ||
           !safe(file.bytes) || !file.bytes || file.bytes > MEDIA_LIMITS.encodedPageBytes) {
         fail(fighter.id, 'invalid streamed compact atlas: ' + src);
       } else {
         optional.set(src, file);
+        if (fighter.native) nativeLibraryBytes += file.bytes;
         compactSizes.push(file.decodedBytes);
         compactAtlases++;
       }
@@ -270,9 +322,24 @@ export function analyzeStreamedMedia(manifest, registry, files) {
     }
     detailSizes.push(decoded);
   }
+  const portraitSizes = [];
+  for (const src of scope.AssetLoader.nativePortraitPaths(manifest)) {
+    const file = byPath.get(src);
+    if (!file || file.width !== 224 || file.height !== 112 || file.decodedBytes !== 224 * 112 * 4 ||
+        !safe(file.bytes) || !file.bytes || file.bytes > MEDIA_LIMITS.encodedPageBytes) {
+      fail(src, 'invalid native portrait bank');
+      continue;
+    }
+    nativeFileCount++;
+    nativeLibraryBytes += file.bytes;
+    optional.set(src, file);
+    portraitSizes.push(file.decodedBytes);
+  }
+  const maxPortraitBytes = portraitSizes.slice(0,2).reduce((a,b) => a+b, 0);
   const residentLimit = sizes => sizes.sort((a, b) => b - a)
     .slice(0, scope.AssetLoader.DETAIL_OWNERS).reduce((a, b) => a + b, 0);
-  const maxFighterSheetBytes = residentLimit(detailSizes) + residentLimit(compactSizes);
+  const maxNativePageBytes = nativeSizes.sort((a,b) => b-a).slice(0, scope.AssetLoader.NATIVE_PAGE_LIMIT).reduce((a,b) => a+b, 0);
+  const maxFighterSheetBytes = residentLimit(detailSizes) + residentLimit(compactSizes) + maxNativePageBytes + largestNativeTint + maxPortraitBytes;
   const paths = [...optional.keys()].sort();
   for (const file of files) {
     if (/^assets\/bosses\/(actions|transformations|effects)\//.test(file.path) && !optional.has(file.path))
@@ -331,7 +398,8 @@ export function analyzeStreamedMedia(manifest, registry, files) {
     }
   }
   const limitErrors = [];
-  if (optionalBytes > MEDIA_LIMITS.optionalBytes) limitErrors.push('optional encoded media exceeds 64 MiB');
+  if (nativeLibraryBytes > MEDIA_LIMITS.nativeLibraryBytes) limitErrors.push('native fighter library exceeds 384 MiB');
+  if (optionalBytes - nativeLibraryBytes > MEDIA_LIMITS.optionalBytes) limitErrors.push('optional encoded media exceeds 64 MiB');
   for (const row of scenes) {
     if (row.retainedTransformPages > 2 || row.retainedActionPages > 2)
       limitErrors.push(row.boss + '/' + row.state + ': more than two retained pages per stream');
@@ -342,8 +410,9 @@ export function analyzeStreamedMedia(manifest, registry, files) {
     policyVersion: 1, limits: MEDIA_LIMITS, optionalPaths: paths, optionalCount: paths.length,
     optionalBytes, optionalTreeSha256: tree.digest('hex'), basePublicBytes: publicBytes - optionalBytes,
     maxEncodedPageBytes: paths.reduce((n, src) => Math.max(n, optional.get(src).bytes), 0),
-    maxDecodedPageBytes: paths.reduce((n, src) => Math.max(n, optional.get(src).decodedBytes), 0),
+    maxDecodedPageBytes: paths.reduce((n, src) => Math.max(n, (optional.get(src).decodedBytes || 0)), 0),
     maxPresentationDecodedBytes: scenes.reduce((n, row) => Math.max(n, row.decodedBytes), 0),
+    nativeFileCount, nativeLibraryBytes, maxPortraitBytes, largestNativePage, maxNativePageBytes, largestNativeTint,
     fighterDetailPageCount: detailPages, fighterCompactAtlasCount: compactAtlases, maxFighterSheetBytes,
     registeredTransformClips: clips.filter(c => c.kind === 'transformations').length,
     registeredActionClips: clips.filter(c => c.kind === 'actions').length,

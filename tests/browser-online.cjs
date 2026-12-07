@@ -127,7 +127,8 @@ async function main() {
     await local.waitForFunction(() => window.SprotoApp.roster?.slot === 1);
     const roster = await local.evaluate(() => NetHub.playableFids());
     const labels = await local.evaluate(() => MANIFEST.fighters.map(f => f.name));
-    if (roster.length !== labels.length - 1 || roster.some(fid => labels[fid] === 'Ak Tree')) throw Error('unexpected crew roster');
+    const expected = await local.evaluate(() => MANIFEST.fighters.flatMap((f, i) => ['aktree','solanadelray'].includes(f.id) ? [] : [i]));
+    if (String(roster) !== String(expected)) throw Error('unexpected crew roster');
     const pages = Math.ceil(roster.length / 12);
     for (let page = 1; page < pages; page++) {
       await local.getByRole('button', { name: 'NEXT >', exact: true }).click();
@@ -138,16 +139,17 @@ async function main() {
     // Return to the original CPU slot and exercise the controller grid across Ak Tree's reserved wire index.
     for (let page = pages - 1; page > 0; page--) await local.getByRole('button', { name: '< PREV', exact: true }).click();
     await local.getByRole('button', { name: labels[1], exact: true }).click();
-    for (const fid of [5, 10]) {
+    const picked = roster[9];
+    for (const fid of [roster[5], picked]) {
       await local.keyboard.press('KeyS');
       await local.waitForFunction(index => window.SprotoApp.roster?.fid === index, fid);
     }
     await local.keyboard.press('KeyF');
     await local.keyboard.press('KeyR');
-    await local.waitForFunction(() => {
+    await local.waitForFunction(fid => {
       const { slots } = window.SprotoApp;
-      return slots[1].ctrl === 'cpu' && slots[1].fid === 10 && slots[1].classId === 'healer' && slots[0].fid === 0;
-    });
+      return slots[1].ctrl === 'cpu' && slots[1].fid === fid && slots[1].classId === 'healer' && slots[0].fid === 0;
+    }, picked);
     await local.screenshot({ path: path.join(out, 'cpu-roster.png') });
     summary.screenshots.push('cpu-roster.png');
     await local.keyboard.press('Escape');
@@ -162,10 +164,10 @@ async function main() {
     await local.waitForFunction(() => window.SprotoApp.screen === 'stages');
     await local.keyboard.press('KeyF');
     await local.waitForFunction(() => window.SprotoApp.screen === 'game' && window.SprotoApp.sim);
-    const cpuLoaded = await local.evaluate(() => {
+    const cpuLoaded = await local.evaluate(fid => {
       const p = window.SprotoApp.sim.players[1];
-      return p.ctrl === 'cpu' && p.fid === 10 && p.classId === 'healer';
-    });
+      return p.ctrl === 'cpu' && p.fid === fid && p.classId === 'healer';
+    }, picked);
     if (!cpuLoaded) throw new Error('the configured CPU did not enter the battle with its loadout');
     summary.cpuLoadoutInBattle = true;
     await local.evaluate(() => { window.SprotoApp.sim.mode = 'clear'; });
