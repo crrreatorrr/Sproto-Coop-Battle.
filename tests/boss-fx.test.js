@@ -199,7 +199,7 @@ function renderer(registry=animations) {
       canvas.getContext=()=>cell;canvases.push(canvas);return canvas;
     }},
     Render:{img:src=>{requested.push(src);return images.get(src);},ready:im=>!!im,
-      text(){},frameCanvas:()=>null,canFilter:()=>false,drawFighter(){},drawBackground(){},
+      text(){},playableFrame:()=>null,canFilter:()=>false,drawFighter(){},drawBackground(){},
       weapon:()=>({c:{width:32,height:32},gx:0,gy:0})}};
   scope.window=scope;
   for(const name of ['sprite-timeline','boss-fx-selection','render-fx']) {

@@ -47,6 +47,12 @@
     var list = root.MANIFEST && root.MANIFEST.fighters;
     return list && list.length ? list.length : 6;
   }
+  // A retired selection keeps its slot in the wire manifest, saved runs and portrait sheet.
+  function playableFids() {
+    var ids = [];
+    for (var i = 0; i < fighterCount(); i++) if (fighterId(i) !== 'aktree') ids.push(i);
+    return ids;
+  }
   function normalizeCode(input) {
     var code = String(input || '').toUpperCase().replace(/[\s-]/g, '');
     if (code.length !== 12) return '';
@@ -835,7 +841,7 @@
     }
     function setPick(pick, key, value, tier) {
       var sim = root.Sim;
-      if (key === 'fid' && Number.isInteger(value) && value >= 0 && value < fighterCount()) pick.fid = value;
+      if (key === 'fid' && playableFids().indexOf(value) >= 0) pick.fid = value;
       else if (key === 'classId' && sim.CLASSES.some(function (row) { return row.id === value; })) {
         pick.classId = value;
         pick.weapon = sim.weaponFor(value, pick.weapon, tier);
@@ -871,7 +877,10 @@
       if (!seat || !sim || !sim.weaponChoices) return;
       var pick = draft(seat, state.picks, dev);
       var value;
-      if (key === 'fid') value = (pick.fid + dir + fighterCount()) % fighterCount();
+      if (key === 'fid') {
+        var fighters = playableFids();
+        value = fighters[(Math.max(0, fighters.indexOf(pick.fid)) + dir + fighters.length) % fighters.length];
+      }
       else if (key === 'classId') {
         var ci = sim.CLASSES.findIndex(function (row) { return row.id === pick.classId; });
         value = sim.CLASSES[(ci + dir + sim.CLASSES.length) % sim.CLASSES.length].id;
@@ -1130,6 +1139,7 @@
     applySnapshotDelta: applySnapshotDelta,
     planFrames: planFrames,
     slotsOf: slotsOf,
+    playableFids: playableFids,
     viewOf: viewOf,
     leadTicks: leadTicks,
     create: create,

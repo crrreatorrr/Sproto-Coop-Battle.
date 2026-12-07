@@ -5,7 +5,7 @@
 const S = root.Sim, R = root.Render, M = root.MANIFEST;
 const { W, H, FLOOR_TOP } = S;
 const BS = S.BOSS_SCALE, img = R.img, ready = R.ready, text = R.text;
-const { frameCanvas, canFilter, drawFighter, drawBackground, weapon } = R;
+const { playableFrame, canFilter, drawFighter, drawBackground, weapon } = R;
 const fxImg = k => img('assets/fx/' + k + '.png');
 
 // Actor rows: walk, lane/lob, spread, homing, charge, sweep, transform keys, summon.
@@ -602,9 +602,10 @@ function shadow(g, sx, sy, w) { g.fillStyle = 'rgba(0,0,0,.32)'; g.beginPath(); 
 function variantOf(snap, p) { let v = 0; for (const o of snap.players) if (o.s < p.s && o.f === p.f) v++; return v; }
 
 function drawHead(g, fid, variant, x, y, size) {
-  const f = M.fighters[fid], src = frameCanvas(fid, 0, variant);
+  const f = M.fighters[fid], src = playableFrame(fid, 0, variant);
   if (!src || (!ready(src) && !src.getContext)) return;
-  g.drawImage(src, f.foot[0] - 18, f.box[1] - 3, 36, 30, x, y, size, size * 30 / 36);
+  const k = src.width / 128;
+  g.drawImage(src, (f.foot[0] - 18) * k, (f.box[1] - 3) * k, 36 * k, 30 * k, x, y, size, size * 30 / 36);
 }
 
 function drawUfo(g, p, sx, sy) {
@@ -613,10 +614,13 @@ function drawUfo(g, p, sx, sy) {
   const sc = 0.62, face = p.fc || 1;
   g.save(); g.translate(Math.round(sx), Math.round(sy)); g.scale(face * sc, sc); g.translate(-94, -51);
   g.drawImage(rear, 0, 0);
-  const f = M.fighters[p.f], src = frameCanvas(p.f, 0, 0);
+  const f = M.fighters[p.f], src = playableFrame(p.f, 0, 0);
   const [sx0, sy0, sw, sh] = [f.foot[0] - 18, f.box[1] - 3, 40, 32];
   const scale = Math.min(53 / sw, 43 / sh) * 1.05, w = sw * scale, h = sh * scale;
-  if (src && (ready(src) || src.getContext)) g.drawImage(src, sx0, sy0, sw, sh, 100 - w / 2, 55 - h, w, h);
+  if (src && (ready(src) || src.getContext)) {
+    const k = src.width / 128;
+    g.drawImage(src, sx0 * k, sy0 * k, sw * k, sh * k, 100 - w / 2, 55 - h, w, h);
+  }
   g.drawImage(front, 0, 0);
   g.restore();
   if (p.inv > 0 && p.inv % 8 < 5) { const sh = img('assets/ufo/shield' + (1 + (Math.floor(p.t / 4) % 4)) + '.png'); if (ready(sh)) g.drawImage(sh, sx - sh.width * 0.35, sy - sh.height * 0.35, sh.width * 0.7, sh.height * 0.7); }

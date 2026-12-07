@@ -147,6 +147,21 @@ async function main() {
   assert.ok(rejected && /asset failed/.test(rejected.message));
   assert.strictEqual(boom.status().error, 1);
 
+  const detail = harness(), dl = detail.loader;
+  // Switching moves retains all visited rows for the current team, including the HUD/idle row.
+  const open = dl.fighterDetail('vamp', 0);
+  for (const id of ['vamp', 'guest09', 'guest10', 'rivet', 'dumpstar']) {
+    for (let row = 0; row < 5; row++) dl.fighterDetail(id, row);
+  }
+  await detail.drain();
+  assert.strictEqual(dl.fighterDetail('vamp', 0), open);
+  dl.fighterDetail('sproto3106', 0);
+  await detail.drain();
+  assert.strictEqual(dl.fighterDetail('vamp', 0), open, 'the in-use row survives a picker change');
+  assert.equal(dl.loaded('assets/fighters/guest09/detail-2.webp'), null, 'old owner releases every row');
+  assert.equal(dl.status().resident.fighterDetail, 21);
+  assert.equal(dl.status().error, 0);
+
   const memory = harness();
   const plan = memory.AssetLoader.groups(memory.manifest);
   assert.strictEqual(Array.from(plan.startup).join(), "assets/menus/pier.webp,assets/menus/logo.webp");

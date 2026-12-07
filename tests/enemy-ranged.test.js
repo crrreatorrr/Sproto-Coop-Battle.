@@ -238,7 +238,7 @@ for (const [weapon, left] of [[3, true], [4, false]]) {
   const scope = { Sim, MANIFEST, CoopBossTransformations: {}, Render: {
     img(src) { requests.push(src); return images.get(src); },
     ready: image => Boolean(image?.naturalWidth),
-    text() {}, frameCanvas() { return null; }, canFilter() { return false; }, drawFighter() {}, drawBackground() {},
+    text() {}, playableFrame() { return null; }, canFilter() { return false; }, drawFighter() {}, drawBackground() {},
   } };
   scope.window = scope;
   for (const script of ['asset-loader', 'render-fx']) {

@@ -5,6 +5,7 @@ const S = Sim, R = Render, I = Input, A = Audio2, M = MANIFEST, P = Progress;
 const cv = document.getElementById('game'), g = cv.getContext('2d');
 g.imageSmoothingEnabled = false;
 const STEP = 1000 / 60;
+const playableFids = NetHub.playableFids();
 // crash.js (loaded first) counts uncaught errors and opens the "Something broke" panel.
 const C = window.CrashGuard, crash = C.guard;
 // feedback-link.js: the hub's feedback window (N twice). Absent or not installed, these do nothing.
@@ -146,6 +147,11 @@ function stageClear(stageIdx, god, players) {
 // background. Pixels stay square (no stretch) and nothing is cropped.
 function fit() {
   const k = Math.min(innerWidth / S.W, innerHeight / S.H);
+  // Keep gameplay coordinates at 640×360, but show the extra source pixels on larger displays.
+  const density = k * (window.devicePixelRatio || 1) > 1 ? 2 : 1;
+  if (cv.width !== S.W * density) {
+    cv.width = S.W * density; cv.height = S.H * density;
+  }
   cv.style.width = Math.floor(S.W * k) + 'px'; cv.style.height = Math.floor(S.H * k) + 'px';
 }
 addEventListener('resize', fit); fit();
@@ -295,7 +301,7 @@ function canEditSeat(s) {
 }
 function applyLobbyPick(i, key, value, tier) {
   const s = app.slots[i];
-  if (key === 'fid' && Number.isInteger(value) && M.fighters[value]) s.fid = value;
+  if (key === 'fid' && playableFids.includes(value)) s.fid = value;
   else if (key === 'classId' && S.CLASSES.some(role => role.id === value)) {
     s.classId = value;
     s.weapon = S.weaponFor(value, s.weapon, tier);
@@ -306,7 +312,7 @@ function applyLobbyPick(i, key, value, tier) {
 function nextLobbyPick(s, key, d, tier) {
   const role = S.classOf(s);
   const next = (list, value) => list[(Math.max(0, list.indexOf(value)) + d + list.length) % list.length];
-  if (key === 'fid') return (s.fid + d + M.fighters.length) % M.fighters.length;
+  if (key === 'fid') return next(playableFids, s.fid);
   if (key === 'classId') return next(S.CLASSES, role).id;
   if (key === 'weapon') return next(S.weaponChoices(role.id, tier), s.weapon);
 }
@@ -316,7 +322,7 @@ function cycle(i, key, d, tier) {
 }
 function selectFighter(i, fid) {
   const s = app.slots[i];
-  if (!canEditSeat(s) || !M.fighters[fid]) return;
+  if (!canEditSeat(s) || !playableFids.includes(fid)) return;
   if (app.role === 'banked') {
     if (cpuSeat(s)) app.authority.pickCpu(i, 'fid', fid);
     else app.authority.pick(s.dev, 'fid', fid);
@@ -522,7 +528,7 @@ function abandonBanked() {
 function openRoster(slot, dev) {
   const seat = app.slots[slot];
   if (!canEditSeat(seat) || app.hostChoosing != null && app.role === 'guest') return;
-  app.roster = { slot, fid: seat.fid, dev: dev || seat.dev || 'k1', gear: null };
+  app.roster = { slot, fid: playableFids.includes(seat.fid) ? seat.fid : playableFids[0], dev: dev || seat.dev || 'k1', gear: null };
   A.play('menu');
 }
 function closeRoster() { app.roster = null; A.play('menu'); }
@@ -1143,6 +1149,7 @@ function drawTitle() {
   );
 }
 const lobbyUI = {
+  playableFids,
   T,
   hit,
   modal,
@@ -1495,7 +1502,8 @@ function frameStep(now) {
   if ((app.screen === 'lobby' || app.screen === 'stages') && app.role === 'host' && (app.lobbyDirty || app.t % 60 === 0)) broadcastLobby();
 
   hits.length = 0;
-  g.setTransform(1, 0, 0, 1, 0, 0); g.imageSmoothingEnabled = false;
+  const density = cv.width / S.W;
+  g.setTransform(density, 0, 0, density, 0, 0); g.imageSmoothingEnabled = false;
   g.fillStyle = '#000'; g.fillRect(0, 0, S.W, S.H);
   if (app.screen === 'loading') {
     T(g, app.loadErr ? 'COULD NOT LOAD ART' : 'LOADING SPROTOS…', S.W / 2, S.H / 2 - 8, 10, '#fff', 'center');
