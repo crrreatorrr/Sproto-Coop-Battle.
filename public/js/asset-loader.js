@@ -15,6 +15,7 @@ const DECODE_SLOTS = 2;
 const STAGE_EXTRA = 8;
 const UFO_EXTRA = 12;
 const PORTRAITS = 'assets/fighters/portraits.png';
+const FIGHTER_PROJECTILES = 'assets/fx/fighter-projectiles.webp';
 
 function poseIndex(pose) {
   if (Number.isInteger(pose) && pose >= 0) return pose;
@@ -185,7 +186,7 @@ function groups(manifest) {
     transformations: transformations,
     actions: actions,
     boards: boards,
-    all: unique(startup.concat(boards, atlas, details, motion, [PORTRAITS], stages, bosses, transformations, actions, shadows, UFO, fx)),
+    all: unique(startup.concat(boards, atlas, details, motion, [PORTRAITS, FIGHTER_PROJECTILES], stages, bosses, transformations, actions, shadows, UFO, fx)),
     scenery: function (i) { return scenery(i, manifest); },
     boss: function (i) { return bossPaths(manifest, i); },
   };
@@ -210,7 +211,7 @@ function pageScripts(html) {
   return out;
 }
 
-const DEFERRED_SCRIPTS = ['js/render-fx.js', 'js/boss-transform-player.js', 'js/sprite-timeline.js', 'js/sprite-clip-player.js', 'js/boss-action-selection.js', 'js/boss-action-player.js', 'js/boss-fx-selection.js', 'js/boss-morph-field.js', 'js/boss-morph.js', 'js/ai.js', 'js/party-picker.js'];
+const DEFERRED_SCRIPTS = ['js/fighter-projectiles.js', 'js/render-fx.js', 'js/boss-transform-player.js', 'js/sprite-timeline.js', 'js/sprite-clip-player.js', 'js/boss-action-selection.js', 'js/boss-action-player.js', 'js/boss-fx-selection.js', 'js/boss-morph-field.js', 'js/boss-morph.js', 'js/ai.js', 'js/party-picker.js'];
 
 // deferredScripts: the scripts fetched after the title (the built page fetches one fx bundle).
 function budgetOf(manifest, bytesOf, scriptPaths, htmlBytes, deferredScripts) {
@@ -231,7 +232,7 @@ function budgetOf(manifest, bytesOf, scriptPaths, htmlBytes, deferredScripts) {
   }).sort((a, b) => b - a).slice(0, 4).reduce((total, n) => total + n, 0);
   const deferred = (deferredScripts || DEFERRED_SCRIPTS).filter(path => !scriptPaths.includes(path));
   const firstTransform = transformPaths(manifest, 0).slice(0, 1);
-  const firstStageBytes = titleBytes + sum(firstTransform) + sum(deferred) + sum(g.boards) + sum(g.scenery(0)) + lineup + bytesOf(PORTRAITS) + sum(g.firstBoss.concat(g.ufo, g.fx, g.shadows.slice(0, 1)));
+  const firstStageBytes = titleBytes + sum(firstTransform) + sum(deferred) + sum(g.boards) + sum(g.scenery(0)) + lineup + bytesOf(PORTRAITS) + bytesOf(FIGHTER_PROJECTILES) + sum(g.firstBoss.concat(g.ufo, g.fx, g.shadows.slice(0, 1)));
   return {
     titleBytes: titleBytes,
     firstStageBytes: firstStageBytes,
@@ -283,6 +284,7 @@ function create(opts) {
   const records = new Map();
   // Four active fighters plus one picker preview. Retire old masters as the selection changes.
   const fighterDetails = new Map();
+  const compactBodies = new Map();
   const queue = [];
   const decodeQueue = [];
   const maxLoad = opts.loadSlots || LOAD_SLOTS;
@@ -444,23 +446,25 @@ function create(opts) {
     return job.record.img;
   }
 
-  function fighterDetail(id, row) {
-    let pages = fighterDetails.get(id);
-    if (pages) fighterDetails.delete(id);
+  function fighterImage(owners, id, src) {
+    let pages = owners.get(id);
+    if (pages) owners.delete(id);
     else {
-      if (fighterDetails.size >= DETAIL_OWNERS) {
-        const first = fighterDetails.keys().next().value;
-        for (const src of fighterDetails.get(first)) drop(records.get(src));
-        fighterDetails.delete(first);
+      if (owners.size >= DETAIL_OWNERS) {
+        const first = owners.keys().next().value;
+        for (const previous of owners.get(first)) drop(records.get(previous));
+        owners.delete(first);
       }
       pages = new Set();
     }
-    fighterDetails.set(id, pages);
-    const src = detailPath(id, row);
+    owners.set(id, pages);
     if (pages.has(src)) return records.get(src).img;
     pages.add(src);
     return image(src);
   }
+
+  function fighterDetail(id, row) { return fighterImage(fighterDetails, id, detailPath(id, row)); }
+  function fighterAtlas(fighter) { return fighterImage(compactBodies, fighter.id, atlasPath(fighter)); }
 
   function preload(list, onProgress) {
     if (!list.length) {
@@ -584,7 +588,7 @@ function create(opts) {
     return { loadSlots: loadSlots, decodeSlots: decodeSlots, peakLoad: peakLoad, peakDecode: peakDecode, queued: queue.length, records: records.size };
   }
 
-  return { request: request, image: image, fighterDetail: fighterDetail, loaded: loaded, preload: preload, prefetch: prefetch,
+  return { request: request, image: image, fighterAtlas: fighterAtlas, fighterDetail: fighterDetail, loaded: loaded, preload: preload, prefetch: prefetch,
     enterStage: enterStage, setTransformPages: setTransformPages, setActionPages: setActionPages, status: status, debug: debug };
 }
 
@@ -613,6 +617,7 @@ root.AssetLoader = {
   DETAIL_CELL: DETAIL_CELL,
   shadowSheet: shadowSheet,
   portraits: PORTRAITS,
+  fighterProjectiles: FIGHTER_PROJECTILES,
   groups: groups,
   enemyProjectileSheet: enemyProjectileSheet,
   stageOnlyBoss: stageOnlyBoss,

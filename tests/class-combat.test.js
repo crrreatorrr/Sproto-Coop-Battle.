@@ -37,6 +37,22 @@ function enemy(game, distance, depth = 0) {
   return e;
 }
 
+// A remote renderer can distinguish simultaneous shots of the same class and tier.
+{
+  const game = match(['ranged', 'ranged']);
+  const shooters = game.players.slice(0, 2);
+  for (const p of shooters) p.in = { a: 1 };
+  Sim.step(game);
+  for (const p of shooters) p.in = {};
+  advance(game, Sim.classMoveTiming('ranged', shooters[0].weapon, false).windup);
+  const view = () => Sim.snapshot(game).projs.filter(p => p.k === 'arrow').map(p => p.f);
+  assert.deepEqual(view(), [0, 1]);
+  shooters[0].fid = 2;
+  assert.deepEqual(view(), [0, 1], 'a projectile keeps the fighter who fired it');
+  delete game.projs[0].fid;
+  assert.deepEqual(view(), [2, 1], 'pre-existing saves recover the firing seat');
+}
+
 {
   assert.deepEqual(Sim.WEAPONS.slice(0, 6).map(w => w.id), ['katana', 'bo', 'hammer', 'spear', 'axe', 'flail']);
   assert.deepEqual(Sim.CLASSES.map(role => role.id), ['fighter', 'mage', 'healer', 'ranged']);

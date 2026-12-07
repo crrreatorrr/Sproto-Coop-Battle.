@@ -17,7 +17,7 @@ async function main() {
   assert.ok(live.optionalMediaBytes <= 64 * MiB, 'optional ' + live.optionalMediaBytes);
   assert.ok(live.maxPresentationDecodedBytes <= 32 * MiB, 'presentation ' + live.maxPresentationDecodedBytes);
   assert.strictEqual(live.staticBytes, live.baseStaticBytes + live.optionalMediaBytes, 'no public byte is hidden');
-  assert.strictEqual(live.atlasCount, 16);
+  assert.strictEqual(live.atlasCount, assets.loadManifest().fighters.length);
   assert.ok(live.atlasEdge <= 1024);
   assert.strictEqual(live.poseCount, 240);
   assert.strictEqual(live.startupImages, 2);

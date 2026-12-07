@@ -610,7 +610,7 @@ function fireClassShot(state, p, role) {
   if (role.id === 'healer' && !state.cpuParty && humansOf(state) === 1) baseDamage += 2;
   const hit = has(p, 'brawler') ? Math.round(baseDamage * 1.1) : baseDamage;
   const dmg = p.ctrl === 'cpu' ? Math.ceil(hit * cpuDmg(state)) : hit;
-  state.projs.push({ id: state.nextId++, kind, owner: p.slot, weapon: p.weapon, x, y, z, vx, vy, vz: 0, dmg, t: 0, life: Math.round(range / speed), hit: [], classShot: true });
+  state.projs.push({ id: state.nextId++, kind, owner: p.slot, fid: p.fid, weapon: p.weapon, x, y, z, vx, vy, vz: 0, dmg, t: 0, life: Math.round(range / speed), hit: [], classShot: true });
   ev(state, role.id === 'ranged' ? 'bowfire' : p.ability ? 'orbcast' : 'magicbolt');
 }
 
@@ -1740,7 +1740,7 @@ function snapshot(state) {
     banner: state.banner,
     players: state.players.map(p => ({ s: p.slot, f: p.fid, w: p.weapon, c: p.ctrl, n: p.name, x: r1(p.x), y: r1(p.y), z: r1(p.z), fc: p.face, hp: p.hp, l: p.lives, sc: p.score, st: p.st, t: p.t, cb: p.launch ? 2 : Math.min(3, p.combo), kn: p.st === 'grab' && state.t - (p.kneeT || -99) < 8 ? 1 : 0, inv: p.inv, dt: p.downT, rv: p.revive, ut: p.ufoT, us: p.ufoShield, nr: p.npcRevived ? 1 : 0, pw: p.powers.slice(), k: p.kills || 0, rvn: p.revs || 0, pa: p.parries || 0, mh: maxHp(p), cl: p.classId || 'fighter', ac: p.abilityCd || 0, ab: p.ability ? 1 : 0 })),
     enemies: state.enemies.map(e => ({ id: e.id, f: e.fid, w: e.weapon, x: r1(e.x), y: r1(e.y), z: r1(e.z), fc: e.face, st: e.st, t: e.t, hp: e.hp, mh: e.maxHp, d: e.dead ? 1 : 0, el: e.elite ? (e.guard > 0 ? 2 : 1) : 0, ax: e.st === 'ranged' ? r1(e.aimX) : undefined, ay: e.st === 'ranged' ? r1(e.aimY) : undefined, sh: e.sh })),
-    projs: state.projs.map(p => ({ id: p.id, k: p.kind, r: p.row, ph: p.phase, bi: p.bi, ba: p.bar, ma: p.marlin, vz: p.marlin === undefined ? undefined : r1(p.vz), x: r1(p.x), y: r1(p.y), z: r1(p.z), vx: r1(p.vx), vy: p.vy === undefined ? undefined : r1(p.vy), t: p.t, w: p.weapon, sh: p.sh })),
+    projs: state.projs.map(p => ({ id: p.id, k: p.kind, f: p.classShot ? (p.fid ?? state.players[p.owner]?.fid) : undefined, r: p.row, ph: p.phase, bi: p.bi, ba: p.bar, ma: p.marlin, vz: p.marlin === undefined ? undefined : r1(p.vz), x: r1(p.x), y: r1(p.y), z: r1(p.z), vx: r1(p.vx), vy: p.vy === undefined ? undefined : r1(p.vy), t: p.t, w: p.weapon, sh: p.sh })),
     items: state.items.map(i => ({ id: i.id, k: i.kind, x: i.x, y: i.y, pt: i.pt })),
     fx: state.fx.map(f => ({ id: f.id, k: f.kind, x: r1(f.x), y: r1(f.y), z: r1(f.z), t: f.t, tx: f.text, sm: f.small, bi: f.bi, ph: f.ph })),
     boss: b && { bi: b.bi, ph: b.phase, hp: b.hp, mh: b.maxHp, x: r1(b.x), y: r1(b.y), fc: b.face, st: b.st, t: b.t, row: b.row, wl: b.st === 'fire' ? b.warn : null, fl: b.flash, mi: b.missile ? 1 : 0, ba: b.barAttack, by: b.barAttack === undefined ? undefined : r1(b.ty), bx: b.barAttack === undefined ? undefined : r1(b.tx), bo: b.st === 'fire' && b.both ? 1 : 0, w: Math.round(b.w), ar: b.arch || 0, su: summonAge < 27 ? summonAge : undefined, az: b.st === 'signature' || b.st === 'special' ? b.extraZones : undefined },

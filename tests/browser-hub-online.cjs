@@ -10,7 +10,7 @@ const path = require('path');
 const { WebSocketServer } = require('ws');
 
 const root = path.join(__dirname, '..');
-const FINGERPRINT = '3fddedd1b65c0e2d71600e54822e0db5c66b45ac765535b7d0e88c2cf262e97b';
+const FINGERPRINT = '3699a75333ca158af854c9b68ab2ed8817823958833a24642ff3440a05fe08b5';
 const PROTOCOL = 1;
 const OP = { HELLO: 1, WELCOME: 2, READY: 3, START: 4, INPUT: 10, SNAPSHOT: 11, SEATS: 12, REJECT: 13, RESUME: 14, END: 15, RELEASE: 16, PING: 17, PONG: 18, COMMAND: 19 };
 const DEVICES = ['k1', 'k2', 'gp0', 'gp1', 'gp2', 'gp3'];
@@ -850,10 +850,10 @@ async function main() {
     await host.waitForFunction(() => window.SprotoApp.authority.view().seats.filter(s => s.human).length === 2);
     await host.evaluate(() => {
       const auth = window.SprotoApp.authority;
-      auth.pickCpu(2, 'fid', 10);
+      auth.pickCpu(2, 'fid', NetHub.playableFids().at(-1));
       auth.pickCpu(2, 'classId', 'fighter');
     });
-    await guest.waitForFunction(() => window.SprotoApp.authority.view().seats.some(s => s.slot === 2 && s.ctrl === 'cpu' && s.fighter === 10 && s.classId === 'fighter'));
+    await guest.waitForFunction(() => window.SprotoApp.authority.view().seats.some(s => s.slot === 2 && s.ctrl === 'cpu' && s.fighter === NetHub.playableFids().at(-1) && s.classId === 'fighter'));
     summary.bankedCpuLoadout = true;
     const readClass = () => guest.evaluate(() => window.SprotoApp.authority.view().seats.find(s => s.accountId === 'acct-bea').classId);
     for (let i = 0; i < 4 && await readClass() !== 'healer'; i++) {

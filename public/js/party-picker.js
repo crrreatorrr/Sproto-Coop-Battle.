@@ -4,6 +4,7 @@
 const { Sim: S, MANIFEST: M, Render: R } = root;
 const GOLD = '#ffd35a', TEXT = '#f8efff', MUTED = '#cfc3dd', PANEL = '#130f24';
 const COLS = 4;
+const PAGE_SIZE = COLS * 3;
 
 function rect(g, x, y, w, h, color) {
   g.fillStyle = color;
@@ -59,7 +60,12 @@ function drawRoster(g, app, ui) {
     if (ui.canEditSeat(slot)) hit(x, 45, 146, 26, () => ui.openRoster(i, focus.dev),null,label);
   });
 
-  ui.playableFids.forEach((fid, index) => {
+  const roster = ui.playableFids;
+  const position = Math.max(0, roster.indexOf(focus.fid));
+  const page = Math.floor(position / PAGE_SIZE);
+  const pages = Math.ceil(roster.length / PAGE_SIZE);
+  const start = page * PAGE_SIZE;
+  roster.slice(start, start + PAGE_SIZE).forEach((fid, index) => {
     const fighter = M.fighters[fid];
     const x = 14 + index % COLS * 96, y = 81 + Math.floor(index / COLS) * 61;
     const hovered = fid === focus.fid && !focus.gear;
@@ -82,6 +88,17 @@ function drawRoster(g, app, ui) {
       if (current) ui.selectFighter(current.slot, fid);
     }, focusPortrait,fighter.name);
   });
+
+  if (pages > 1) {
+    const turn = dir => {
+      const next = page + dir;
+      focus.fid = roster[Math.min(roster.length - 1, next * PAGE_SIZE + position % PAGE_SIZE)];
+      focus.gear = null;
+    };
+    button(g, ui, 14, 278, 90, 29, '< PREV', page > 0 ? () => turn(-1) : null);
+    T(g, 'PAGE ' + (page + 1) + ' / ' + pages, 202, 292, 8, MUTED, 'center');
+    button(g, ui, 302, 278, 90, 29, 'NEXT >', page + 1 < pages ? () => turn(1) : null);
+  }
 
   rect(g, 400, 81, 226, 238, PANEL);
   rect(g, 400, 81, 226, 3, S.SLOT_COLORS[focus.slot]);

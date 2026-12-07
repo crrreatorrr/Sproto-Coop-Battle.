@@ -158,10 +158,10 @@ async function verifyImportedFrames(page) {
   await page.waitForFunction(() => window.RenderFx);
   return page.evaluate(() => {
     const canvas = document.createElement('canvas');
-    canvas.width = 640; canvas.height = 256;
+    canvas.width = 640; canvas.height = Math.ceil(MANIFEST.fighters.filter(f => f.cell).length / 5) * 120;
     const ctx = canvas.getContext('2d');
     ctx.imageSmoothingEnabled = false;
-    ctx.fillStyle = '#201830'; ctx.fillRect(0, 0, 640, 256);
+    ctx.fillStyle = '#201830'; ctx.fillRect(0, 0, canvas.width, canvas.height);
     let count = 0;
     for (const [fid, f] of MANIFEST.fighters.entries()) {
       if (f.cell) {
@@ -224,6 +224,48 @@ async function paintBoss(page) {
       actor: changed(read(...actor), bgActor), shot: changed(read(...shot), bgShot),
       errors: Render.loadStatus().errors, png: canvas.toDataURL('image/png'),
     };
+  });
+}
+
+async function verifyFighterProjectiles(page) {
+  return page.evaluate(async () => {
+    const src = AssetLoader.fighterProjectiles, loader = AssetLoader.shared();
+    await loader.preload([src]);
+    const sheet = loader.loaded(src);
+    const ctx = document.createElement('canvas').getContext('2d');
+    ctx.canvas.width = Sim.W; ctx.canvas.height = Sim.H;
+    const snap = { camX: 0, sk: 0, si: 0, t: 0, items: [], players: [], enemies: [], fx: [], boss: null, projs: [] };
+    const p = { k: 'arrow', x: 320, y: 60, z: 24, vx: 8, vy: 0 };
+    const region = [296, Sim.FLOOR_TOP + 12, 48, 48];
+    Render.drawWorld(ctx, snap);
+    const floor = ctx.getImageData(...region);
+    const compare = document.createElement('canvas').getContext('2d');
+    compare.canvas.width = Sim.W; compare.canvas.height = Sim.H;
+    compare.imageSmoothingEnabled = false;
+    let checked = 0;
+    for (const [fid, fighter] of MANIFEST.fighters.entries()) {
+      if (fighter.id === 'aktree') continue;
+      const clip = CoopFighterProjectiles[fighter.id];
+      const size = clip.size, half = size / 2;
+      for (const [tick, cell] of clip.frames.entries()) {
+        snap.projs = [{ ...p, t: tick, f: fid }];
+        Render.drawWorld(ctx, snap);
+        compare.putImageData(floor, region[0], region[1]);
+        compare.save();
+        compare.translate(p.x, Sim.FLOOR_TOP + p.y - p.z);
+        compare.rotate(tick / 60 * clip.spin);
+        compare.drawImage(sheet, cell % 8 * 96, Math.floor(cell / 8) * 96, 96, 96, -half, -half, size, size);
+        compare.restore();
+        const want = compare.getImageData(...region).data;
+        const got = ctx.getImageData(...region).data;
+        if (!want.some((n, i) => n !== floor.data[i]) || !got.every((n, i) => n === want[i])) {
+          const maxDelta = got.reduce((n, value, i) => Math.max(n, Math.abs(value - want[i])), 0);
+          throw new Error('wrong onscreen projectile: ' + fighter.id + ' frame ' + tick + ' max channel delta ' + maxDelta);
+        }
+        checked++;
+      }
+    }
+    return checked;
   });
 }
 
@@ -981,7 +1023,9 @@ async function main() {
         const cells = await compareCells(opened.page);
         if (cells.bad || cells.checked !== 240) throw new Error('atlas cells differ from poses: ' + JSON.stringify(cells));
         const roster = await verifyImportedFrames(opened.page);
-        if (roster.count !== 10) throw new Error('expected ten imported fighters');
+        console.log('verified projectile frames', await verifyFighterProjectiles(opened.page));
+        const expected = await opened.page.evaluate(() => MANIFEST.fighters.filter(f => f.cell).length);
+        if (roster.count !== expected) throw new Error('missing imported fighter portraits');
         fs.writeFileSync(path.join(out, 'coop-imported-fighters.png'), Buffer.from(roster.png.replace(/^data:image\/png;base64,/, ''), 'base64'));
         const boss = await paintBoss(opened.page);
         if (boss.errors.length) throw new Error('boss load errors: ' + boss.errors.join(','));

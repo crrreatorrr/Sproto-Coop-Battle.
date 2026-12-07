@@ -267,6 +267,23 @@ function trail(g, id, P, hand) {
 }
 
 function projectile(g, p, sx, sy, shadowSheet) {
+  const art = root.CoopFighterProjectiles?.[M.fighters?.[p.f]?.id];
+  if (art) {
+    const sheet = img(root.AssetLoader.fighterProjectiles);
+    if (ready(sheet)) {
+      const age = p.t / 60;
+      const index = art.frames[Math.floor(p.t / (art.frameMs / (1000 / 60))) % art.frames.length];
+      const angle = art.aim ? Math.atan2(p.vy || 0, p.vx) : 0;
+      g.save();
+      g.translate(Math.round(sx), Math.round(sy));
+      g.rotate(angle + age * art.spin);
+      g.imageSmoothingEnabled = false;
+      const size = art.size;
+      g.drawImage(sheet, index % 8 * 96, Math.floor(index / 8) * 96, 96, 96, -size / 2, -size / 2, size, size);
+      g.restore();
+      return true;
+    }
+  }
   const imported = p.k === 'enemyBolt' || p.k === 'enemyTwin';
   const row = imported ? SHOT_ROWS.enemyArrow : SHOT_ROWS[p.k];
   if (row === undefined) return false;
@@ -1154,7 +1171,7 @@ function interpolateSnapshot(a, b, k) {
   for (const shot of b.projs || []) {
     const prev = ra.get(shot.id);
     const blended = mix(shot, prev);
-    if (prev && shot.k === 'boss' && prev.k === shot.k && a.si === b.si) {
+    if (prev && (shot.k === 'boss' || shot.f !== undefined) && prev.k === shot.k && a.si === b.si) {
       blended.t = L(prev.t, shot.t);
     } else if (!prev && sameBarAttack && shot.k === 'boss' && shot.bi === boss.bi &&
                shot.ph === boss.ph && (shot.ma ?? shot.ba) === boss.ba) {

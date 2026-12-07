@@ -175,7 +175,7 @@ export function assertBudgets(report, built) {
     if (budget.firstStageBytes > FIRST_STAGE_BUDGET_BYTES) problems.push(`first stage bytes ${budget.firstStageBytes} exceed ${FIRST_STAGE_BUDGET_BYTES}`);
     if (budget.criticalRequests > CRITICAL_REQUESTS) problems.push(`critical requests ${budget.criticalRequests} exceed ${CRITICAL_REQUESTS}`);
     if (budget.baseStaticBytes > STATIC_BUDGET_BYTES) problems.push(`base public bytes ${budget.baseStaticBytes} exceed ${STATIC_BUDGET_BYTES}`);
-    if (budget.atlasCount !== 16) problems.push('expected 16 fighter atlases, got ' + budget.atlasCount);
+    if (budget.atlasCount !== report.manifestFighters) problems.push('fighter atlas count differs from roster length: ' + budget.atlasCount);
     if (budget.atlasEdge > 1024) problems.push('atlas edge ' + budget.atlasEdge);
     if (budget.poseCount !== 240) problems.push('source poses changed: ' + budget.poseCount);
     if (budget.fighterMetaSha256 !== FIGHTER_META_SHA256) problems.push('fighter foot/hand/box metadata changed');

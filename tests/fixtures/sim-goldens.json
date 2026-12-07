@@ -3,7 +3,7 @@
   "loopHz": 20,
   "substeps": 3,
   "snapshotHz": 10,
-  "content": "3fddedd1b65c0e2d71600e54822e0db5c66b45ac765535b7d0e88c2cf262e97b",
+  "content": "3699a75333ca158af854c9b68ab2ed8817823958833a24642ff3440a05fe08b5",
   "cases": [
     {
       "id": "cpu-seed42-terminal",
@@ -21,8 +21,8 @@
         "boss": 7325,
         "bossPhase": 1
       },
-      "stateHash": "86a6d171c428fce366e97cd5d5d69a11b17f3cf2ecfe01f866792ee456de5864",
-      "snapHash": "794a0bd9b73d0c904e9883aade9d98d7031f1d31c2fde55b4b80c9fedfacf8a7",
+      "stateHash": "696c3bce84313e60239bbd8f904570232d7904739731a1c94581373483f14ef1",
+      "snapHash": "68b3fdc9bed66ed0b1bddcea7e88cd84ac5dd557a37d33dc1a04fa8264b1a96e",
       "stateBytes": 6571,
       "resume": null
     },
@@ -42,8 +42,8 @@
         "boss": 10042,
         "bossPhase": 1
       },
-      "stateHash": "5fff62c0aa518f5807ac46135c3b2cc2717dbe36a540d609c5962064479957af",
-      "snapHash": "51adcdff85e151cd641bfbc95d08c2f15250ef3281268fe69667693db847f49a",
+      "stateHash": "8e11ab74a07a8a5e8512e4ddd507a4ac5fdb736cd5e75f19be4a0faf86c48e7e",
+      "snapHash": "991c7562f40ed032646832479e924fe18c5620d29e34bae4f8e6ca5e111bc445",
       "stateBytes": 6954,
       "resume": null
     },
@@ -63,9 +63,9 @@
         "boss": 0,
         "bossPhase": 0
       },
-      "stateHash": "7a0491d903115be0b635d95853ee63f759c1c50bf84f1a470cf8711ba5c4562f",
-      "snapHash": "2127289b72adbc7a97b98d3b3f936dcf857306b90cccd6b378ab0b2e2e3cf857",
-      "stateBytes": 6642,
+      "stateHash": "ca45b3c67cf0f63b663c68a5e4c0a891e11af4f4a234f087c25a25969cb040c3",
+      "snapHash": "1cf3e39d098af46c22d042897e0eafca5b1a6745741373e1a9728e1d246ad538",
+      "stateBytes": 6644,
       "resume": null
     },
     {
@@ -84,9 +84,9 @@
         "boss": 0,
         "bossPhase": 0
       },
-      "stateHash": "532ab583664a65b26fe87095c352b5d9c59d8d25b542fbf8958651535c5975ae",
-      "snapHash": "c3225865c337a5b178cdc6d7dfccf36c6e2c28862c49740d935b39d2a1510784",
-      "stateBytes": 6137,
+      "stateHash": "5fef20dda6c6aa3c2dd1e71e139beb7bfbe768de86020b929e1ce3299a85726b",
+      "snapHash": "eaf8ea670c74746951831c221dc25a53fb71b35d7f75e7007e3143953d91e781",
+      "stateBytes": 6139,
       "resume": null
     },
     {
@@ -113,7 +113,7 @@
         "powers": 0,
         "items": 4,
         "steps": 120,
-        "hash": "122e6275b5ead0d1062521367e7c5c6f768c8b42c52eac74bd1ad959dd06253e"
+        "hash": "47ad15e1bb864b73b379fc2b44d82a77eab5222e01566fe59241d047a0c7f3b8"
       }
     },
     {
@@ -161,7 +161,7 @@
         "powers": 0,
         "items": 4,
         "steps": 120,
-        "hash": "b6d0d4228b351d3d125834611dd4cf52974b3d218f474dfffcbe935f5da6013a"
+        "hash": "a2ea456ceae1fb9b5da1ede17705c620d22ebbf2fb2b352e6ff909cb896d9298"
       }
     },
     {
@@ -258,9 +258,9 @@
         "boss": 0,
         "bossPhase": 0
       },
-      "stateHash": "b6677b330b2e4080817d5db13d0ab09391deafb39b024d5b38597f35ef212c02",
-      "snapHash": "e73321e80b4d45b3121891ce13c347afb6741fdd1bddc6e15435f76f21951694",
-      "stateBytes": 4843,
+      "stateHash": "5ead903cace8256d71658309e7c0c166718f8f638fa9932eaf67adf538eaeb85",
+      "snapHash": "1d59da5c5423f95f8d894f04664feb33816a87129816e0974885bc3d6465d6d4",
+      "stateBytes": 4844,
       "resume": null
     },
     {
@@ -279,8 +279,8 @@
         "boss": 0,
         "bossPhase": 0
       },
-      "stateHash": "30c0018ac8aa3691f4cdd8daebd6a5aaee2e24e0f0dc90724a375e8986d830d6",
-      "snapHash": "b149f4df2fb86609180f7990af35f68886548159de897e3ed85339ad7fddf04f",
+      "stateHash": "e969eb8f882f09d98aea99f966f804a4cb741b191e8eeea6c51dc0b34a483e6f",
+      "snapHash": "76d824268a0cc2fdb5b4bda09d94c34e5301206b2f8da1ad2d9401ecac583c52",
       "stateBytes": 4472,
       "resume": null
     },
@@ -321,9 +321,9 @@
         "boss": 0,
         "bossPhase": 0
       },
-      "stateHash": "9fafa5887388f080651e7e4b2d41714317e8968769e86a4634601962318f5e9d",
-      "snapHash": "b5b72cfae959adf89efa5b08d0a2400cd6a56401b1389b981efae85a9fe63bb7",
-      "stateBytes": 4345,
+      "stateHash": "7b36be4ac4b6210aec7b8bfc0ef29cfe7d624181db2369e8b6ccc5982b4bc0bd",
+      "snapHash": "b63f9924368046958dd6670ca4bec80325029a41f31b7dd1d104d30e47b64d6b",
+      "stateBytes": 4346,
       "resume": null
     },
     {
@@ -342,9 +342,9 @@
         "boss": 0,
         "bossPhase": 0
       },
-      "stateHash": "a119586ba491823335dccce3705e192ab2e15d7e40ed965972b4016807a02629",
-      "snapHash": "fb8c3c4948b110b2af4ab5ee35257147d4ba0547dcf3f351cbddd002f44dad8a",
-      "stateBytes": 4804,
+      "stateHash": "792cd2b16da269a787e1323dac8e1e6d4c3a9ba83214f0375eced76f198863e8",
+      "snapHash": "58f31adf3b7072901c20610b26f2b899af1098707549c127c623904b91fbaf2c",
+      "stateBytes": 4805,
       "resume": null
     },
     {
@@ -363,9 +363,9 @@
         "boss": 0,
         "bossPhase": 0
       },
-      "stateHash": "b5648e1e2b25a8396e3fd24c94de376dfb0ed5ba36f915e7e7f6d1a676d668d1",
-      "snapHash": "a4b269acd390e8e7a156967ae0db796fefffbca1a3dace7343bbdf53587fb652",
-      "stateBytes": 4346,
+      "stateHash": "568a26ccf9219310dcb854e8b7c17228f4dfaba51f7e2c85989da9501447b619",
+      "snapHash": "a1eff523ba21fb8c2d2053f828b8bd4ec834d947e57f3140136c28a00c3b3c0c",
+      "stateBytes": 4347,
       "resume": null
     },
     {
@@ -384,8 +384,8 @@
         "boss": 0,
         "bossPhase": 0
       },
-      "stateHash": "1196ccef67771773e4249363f0456609963a60b692be5f1551f7a8f9c7d5741a",
-      "snapHash": "df9f502287e5008c3d4fc085472a7593bf120c0905835232be033995693efcd2",
+      "stateHash": "7e416c16568d33b0415797321d28cedf0783484a1816059a20c743bbac197061",
+      "snapHash": "cef7d3dc8405b5b1d8b539bc0fe02d830679fd8de69d0f2896ca045e48788cb5",
       "stateBytes": 4974,
       "resume": null
     },
@@ -405,9 +405,9 @@
         "boss": 0,
         "bossPhase": 0
       },
-      "stateHash": "18114fa436ac9ee63a63f4b3980e8a3d434da57c5e12aee1a9ba044898bd9d66",
-      "snapHash": "a2f0eb5486adaa00e94b0e4cc94dedee4f4cbddf50b7d92e3a87a46d5e8a6e88",
-      "stateBytes": 5056,
+      "stateHash": "4108a10f5129e96bb7250b5195b235f25c5a6988c2f23da2531a884e948114d3",
+      "snapHash": "13e5bd70e8ec35016865f63a6ebcae6ada7139a0e3e9803dcc2b26d0f71645e5",
+      "stateBytes": 5057,
       "resume": null
     },
     {
@@ -426,9 +426,9 @@
         "boss": 0,
         "bossPhase": 0
       },
-      "stateHash": "49325e5c0a1bfaa7f8ea8c29c1f1e711bfb9f9278129dad65a2a79cd302cf43a",
-      "snapHash": "46fb352de0b1fa806dad9a764503b966a0f00a66f4f5bf5950b2a720623363d4",
-      "stateBytes": 5151,
+      "stateHash": "7baeede0f6a62ec92234861d69017de1c71eb50b93541c6cfb448c0003cb8367",
+      "snapHash": "ff0a95c2d6285c64287b42f88d22490c20194c91e2fffeca6d35f4f62d01d382",
+      "stateBytes": 5152,
       "resume": null
     },
     {
@@ -447,9 +447,9 @@
         "boss": 0,
         "bossPhase": 0
       },
-      "stateHash": "9c6c65f7119e78a0ef0fdace272528227d023ac1e1cac88156eb1a552c210572",
-      "snapHash": "b979b3bbbddef88fb37f01be035ac1a0deab5d220436575c92f54b2b20debd8f",
-      "stateBytes": 4652,
+      "stateHash": "c1ecbe17ffeb998cecb13b3ec26d4a5490222cad03fdee050515e692f6f490aa",
+      "snapHash": "31027aa55c29d6020130b90f991420c2aaa768eb09c5bdc2349574ebdf402950",
+      "stateBytes": 4653,
       "resume": null
     },
     {
@@ -468,9 +468,9 @@
         "boss": 0,
         "bossPhase": 0
       },
-      "stateHash": "eba198df3ab0611f51749dc738b50959aa56d0b7b9c6a195f3c6e99d6d626316",
-      "snapHash": "16661bb11ca0154ebacee68fd200f24f5043f4f2361371ee639869ed844ad490",
-      "stateBytes": 5824,
+      "stateHash": "751d79c8ac214e0e95c5c3441ee2205cd39ea09073e2d23d9fcab12b8cf35e7b",
+      "snapHash": "290f09ae40693499784140ad321203f5eea4586761e560058b4318141277e15e",
+      "stateBytes": 5825,
       "resume": null
     },
     {
@@ -489,9 +489,9 @@
         "boss": 0,
         "bossPhase": 0
       },
-      "stateHash": "4b2f9821cbcd1b0fce845b6ae9cd017e51b83fa6e5f8f3ba3d7203333ebaefd0",
-      "snapHash": "019e160adfc3c30eb18782b511c09b88c486ba0bab23c49390e735c814fe6157",
-      "stateBytes": 6031,
+      "stateHash": "bf6d78beef700614cbcbb55df5e9d4ce948856e17bdb1f7f55e7dcaf87b209c8",
+      "snapHash": "841264f1ef03b80ebfeb39d4f7503db65910c1b56e29bf2aa895d60d662fff3e",
+      "stateBytes": 6032,
       "resume": null
     },
     {
@@ -510,9 +510,9 @@
         "boss": 0,
         "bossPhase": 0
       },
-      "stateHash": "b4e225aa80f882a06cd692d3af671993a8e100dcee5cf3d4f71081f541836449",
-      "snapHash": "bc9570a5d072ce51e12c287653799df388342d641ac6d0953f26f6eec0c90f6d",
-      "stateBytes": 4675,
+      "stateHash": "50ec08781a702fb81aeffe99403643daf78e5472f06345e72bf8afb3ce72e518",
+      "snapHash": "98e8ea148739560470c8587acce2b989dda7c56c3c796a36034e566162ff1d1d",
+      "stateBytes": 4676,
       "resume": null
     },
     {
@@ -531,9 +531,9 @@
         "boss": 0,
         "bossPhase": 0
       },
-      "stateHash": "763a62a5f938b2233bf4fc3ef9671eda7354ce64666baa494fd81fdeb5926fd8",
-      "snapHash": "35aaaf0f247c0e2efc197c5acb9e78f1471a331bf2a886d1780029de7b48f76b",
-      "stateBytes": 6201,
+      "stateHash": "be35d3c1e4b756982feffc033d7299f8bddf03eeb23004a092222425e25ce3f9",
+      "snapHash": "fa838de19918b03102ef623c591a1d219a5400e828db4298e88a8a23050ce2c6",
+      "stateBytes": 6202,
       "resume": null
     },
     {
@@ -552,9 +552,9 @@
         "boss": 0,
         "bossPhase": 0
       },
-      "stateHash": "77c85844b6f4d8cf2efc8d8dd262f03529c20d99777457f622e4263dac38b141",
-      "snapHash": "90d70b5328b36539d3f186707a99ce3ab1fb864de67821e6578f34bc1dc006c9",
-      "stateBytes": 6303,
+      "stateHash": "7fea47cd36c78439a48cb92c41975072482f51092cc63ce34a34eae2703fb08a",
+      "snapHash": "b96b07e4c677ebfe312f6978df5653b730416ba08b0dcd0ca6d3bb3d1cbc675a",
+      "stateBytes": 6305,
       "resume": null
     },
     {
@@ -573,9 +573,9 @@
         "boss": 0,
         "bossPhase": 0
       },
-      "stateHash": "42f215f2bb52cc4462108ac3385c440e9dce96e034c1814a5cb992f45fb42056",
-      "snapHash": "ac82e2202bf3ac98c5094df622c0dc62bd247c4413f87fb3b9db8367c3a0f928",
-      "stateBytes": 6658,
+      "stateHash": "ac87385c3304134f43c9db006aec0989162c2da4f6679db2758ee0f47cc9e35a",
+      "snapHash": "43672cf52ceef0ea000879f81e42a3b6674c869724ec060cec38a58789c1961f",
+      "stateBytes": 6659,
       "resume": null
     },
     {
@@ -594,9 +594,9 @@
         "boss": 0,
         "bossPhase": 0
       },
-      "stateHash": "bf57f72a89b1f9e2ce7cc4b86bcdbefb0eca1b657233796792aa6466e984d305",
-      "snapHash": "10a2e60433f99a7167b6b768ddadb20692f0c8fc4847c6360afd87e3067c85e3",
-      "stateBytes": 7367,
+      "stateHash": "e1ae81aeed38d7ea596bb4e0e5140c3822935339a345aa1f6d42805cc4a0931c",
+      "snapHash": "d07a7467c04bd4b86ac689c442192153271f03fe644f0959c222908ecba4bb44",
+      "stateBytes": 7368,
       "resume": null
     },
     {
@@ -615,8 +615,8 @@
         "boss": 0,
         "bossPhase": 0
       },
-      "stateHash": "c0618ffc927c8fbaa118f20d64e4f049f68d499f72a8e4a845f198cfd6494897",
-      "snapHash": "904c366bb17d1fda7c1e978e5b06c622278b08fa4682565f1a082e553279616c",
+      "stateHash": "ea3554262d038bbacb98d9ed6327c812b2bc63cdeeb3c332339099c9e838ee1f",
+      "snapHash": "1dae72b966a978d475953f7025299bf56ac0c4a870d45fae22000bb7781341b4",
       "stateBytes": 6169,
       "resume": null
     },
@@ -636,9 +636,9 @@
         "boss": 0,
         "bossPhase": 0
       },
-      "stateHash": "71c33f14b5abc5d2e598f00b9a77e2f11767a1220e432a89bf17dbe99bfb3d2f",
-      "snapHash": "c8076247531e2df9517c3ea3008d1dcfbbdea08a0426df132e7bcfaa35a5de5a",
-      "stateBytes": 7013,
+      "stateHash": "e7c747cc14a4dab445c17ed91d5493a9bc1fd09b08f777b6ca849c7002f758e6",
+      "snapHash": "d60fb52e378c418540cec4c5f6216885558f10f264b204c8d9897fde5903b123",
+      "stateBytes": 7014,
       "resume": null
     },
     {
@@ -657,9 +657,9 @@
         "boss": 0,
         "bossPhase": 0
       },
-      "stateHash": "741d16c830e632cf6f65b040d8eb310a979d47c20a90ac0706f3dba555186cda",
-      "snapHash": "41ef2a5ae6dcea9ec33a1328321fd042ea416a492d83c996da9482cf8fb7f946",
-      "stateBytes": 6934,
+      "stateHash": "c6d529535b8ca121e8b7586dd7184d90625154a7428f8de0ff3273375b3f458c",
+      "snapHash": "baf1a65c1ac5605b030dd47b53b16c38c4c56d98c0440ecf89e13fd7fb1c9275",
+      "stateBytes": 6936,
       "resume": null
     },
     {
@@ -678,9 +678,9 @@
         "boss": 0,
         "bossPhase": 0
       },
-      "stateHash": "e8b7cf5d964070e9181258f8a66b307f057d3f188e4cc246490be6726091e945",
-      "snapHash": "6320753b74bd0d375d14fe6cbb747cddff37eec7b26fa103152a21eba7c3fad4",
-      "stateBytes": 5170,
+      "stateHash": "a7d5737820bdc8ef2df10504f9ef9144d8da2ce53895a4401f69e985e97b8cc2",
+      "snapHash": "3dd88dc7f0ac7670299dbe784090e56af010740efb07927e1f1c81d32a7f943e",
+      "stateBytes": 5172,
       "resume": null
     },
     {
@@ -699,9 +699,9 @@
         "boss": 0,
         "bossPhase": 0
       },
-      "stateHash": "e778ba027b0a8c2a554bf6a97f8c160888b8c652ee62ac0319fb410068e36a21",
-      "snapHash": "15988e47e88a5c39e70a7797707094eb480de90d12b259a9763d2252a5e1f1ad",
-      "stateBytes": 7943,
+      "stateHash": "4c58cf024978b0a83b6e6410b74a8dffa07c7c07bd650b103d921e0736bdb8c1",
+      "snapHash": "6a4bc90d2f797a0a241de3014fc5f281891b33b7b5f310b8f435a0d8c01e8bd5",
+      "stateBytes": 7947,
       "resume": null
     },
     {
@@ -720,9 +720,9 @@
         "boss": 0,
         "bossPhase": 0
       },
-      "stateHash": "80780b54e987b0fdb005106afd284bfdcdcadf9a9cf58d8a3916d5605bd669f9",
-      "snapHash": "99facfc5eacc3f4dbdd20505ee9b56948cd6d32bcd94d46051a33f15fa790da6",
-      "stateBytes": 7017,
+      "stateHash": "4237cc38f1aa0f958dfd475cd348b066daf6676c8dbc3825ead4d5320e63c587",
+      "snapHash": "56e63471fc71923c4f35ffd0f15162e2735b30e4a833948188d81e655e6a13b0",
+      "stateBytes": 7019,
       "resume": null
     },
     {
@@ -741,8 +741,8 @@
         "boss": 0,
         "bossPhase": 0
       },
-      "stateHash": "e624f99bb9a6b1d3107129603e453164598db7d12ec597270908562a5a3f63ab",
-      "snapHash": "23c424c74ed2f545bedc5275a8c93e1a60c7649286aabbe9b45689c394b8980f",
+      "stateHash": "256b321d7a423890bfcea066d0ae5355e6ae8f728d73319d4d70641fa4c2e014",
+      "snapHash": "b64ebf5b9cca75a00a27edad927a43f0ee2c910dee1c855fd531efb78a8795d5",
       "stateBytes": 6168,
       "resume": null
     },
@@ -762,9 +762,9 @@
         "boss": 0,
         "bossPhase": 0
       },
-      "stateHash": "eea90c162dc0433eafef3259c9fff6fa43f7818cb11a1f5e7db2574e53dfb01f",
-      "snapHash": "4d0f5ad7f2c06c622bdc0005b354c9c5ce405b22d997bcdbefe9ec492aa723ff",
-      "stateBytes": 6693,
+      "stateHash": "b7b948a56a62c97aa60c428ca4288cf36924bb45a5bcff8ae2945cea645fdb35",
+      "snapHash": "011903d19b33223d301afe6b7efb71113e0ebbc855a4aa2ed7bd8c7e6119807e",
+      "stateBytes": 6694,
       "resume": null
     },
     {
@@ -783,9 +783,9 @@
         "boss": 0,
         "bossPhase": 0
       },
-      "stateHash": "8466a4868b5eca23f1332471868b7af24af20ea20224d737d73abaaddc1d0fc4",
-      "snapHash": "5c493d69d52e6cf7dbc02cdc616a2e98dbe2050ca23b037a5ef0aca4702b0be6",
-      "stateBytes": 7764,
+      "stateHash": "83529030a2033f81e36a3a7fa76762388091ca4ee0e48c8f17866727fe162857",
+      "snapHash": "312e6a102f37b9ca7dc31867385ed631f7525482ff6232f726ccb7561b31a38f",
+      "stateBytes": 7765,
       "resume": null
     },
     {
@@ -804,9 +804,9 @@
         "boss": 0,
         "bossPhase": 0
       },
-      "stateHash": "5f9407322ac4aea39b540affda5de1de9bf2664fb3cc3a4d8cd83bc98c671b88",
-      "snapHash": "8372f4307dc9a96020b70cd519f987ef3077bf46ea771ead35b39ef47ee2eef1",
-      "stateBytes": 7277,
+      "stateHash": "03b6ced33798b7cbe97166428e2816eda4245e7044fecd84aedf98f1cbaa8526",
+      "snapHash": "db75d8ff33b92afed9db997d840201b9e175e96cda8a9286fb655fb5a0f4d8dc",
+      "stateBytes": 7280,
       "resume": null
     },
     {
@@ -825,9 +825,9 @@
         "boss": 0,
         "bossPhase": 0
       },
-      "stateHash": "2eba53cf6e2d23dbf98329c3dff5a056fb627a666c5390789ea54ba3a953fb39",
-      "snapHash": "2d311919bc374825ae96cdbb6fb1bf814ec43a6c8517b1819f5ff7e3026cebfe",
-      "stateBytes": 6443,
+      "stateHash": "1e2fb469228edec258f5d3d19ca2578e5b98939cda3c910b8409e01e81e26551",
+      "snapHash": "447c483ec1759a541409a4130a25b3b90b4a5fb1acc8d72df733e12838a94cd8",
+      "stateBytes": 6444,
       "resume": null
     },
     {
@@ -846,9 +846,9 @@
         "boss": 0,
         "bossPhase": 0
       },
-      "stateHash": "4ca6fd9eb6194c56d7171865f26e417a9b51d643aa49478a87f85c7590d6b372",
-      "snapHash": "7d2a1719dc9d6580983dc784099c47609ea1048aec89556c13b9bb0be4345a40",
-      "stateBytes": 7909,
+      "stateHash": "eb4e5cee1ae319e761ff351ba78bac98671e4feaff837b2271a5df5efd017524",
+      "snapHash": "7ab4e0db04d69222da8c0918f262614e088b6d08535ff4543b16bc809b8263a7",
+      "stateBytes": 7912,
       "resume": null
     },
     {
@@ -867,9 +867,9 @@
         "boss": 0,
         "bossPhase": 0
       },
-      "stateHash": "33e7c84b7368703a1e2c63c465eb9cd8de4bcae5fd8d85e2d3a998ba95886eb4",
-      "snapHash": "6e4a58399947d389e7c62765d5f4ddf6bb94e03f5dff1aea45e52a1d4d776da2",
-      "stateBytes": 8254,
+      "stateHash": "0a8c50477bed003583b48942ac03faefa1bc3631c3a2d2de508769265650cf63",
+      "snapHash": "79a26dff0ebccf3b75f20e369bcdf0cb0cd3b68edf1758233a4c2adee70183b8",
+      "stateBytes": 8256,
       "resume": null
     },
     {
@@ -888,9 +888,9 @@
         "boss": 0,
         "bossPhase": 0
       },
-      "stateHash": "256f37e9eff2ff9b21d6e216edf0352ae8d4705f91b63d9a7b50da5cecd9050e",
-      "snapHash": "ee8fd40571764e0574b7d565f5f524f195c30ca21b4df408d257874268fdb7d1",
-      "stateBytes": 5810,
+      "stateHash": "d12178ed4267e8d596b7ae60130164b8c8f2df004c95bfd176e8aa4bc3dd44fd",
+      "snapHash": "e91253eb8b5634d8e931b9ae9a2aa0b825966393c51b3e875fd44a2fb3861b56",
+      "stateBytes": 5811,
       "resume": null
     },
     {
@@ -909,9 +909,9 @@
         "boss": 0,
         "bossPhase": 0
       },
-      "stateHash": "b5c87f08cb0d7039771daeda20f7df4ad41a63ce4e399e2faf24cc1eca6f85fa",
-      "snapHash": "7e24281068dca5c13657e441743aaf0a4813900d96eda2b502de3740308c5968",
-      "stateBytes": 7326,
+      "stateHash": "8f212b09eb4d4f2365c73e24a479746583ab200bd1c157f5f69e0e99ab995bdf",
+      "snapHash": "b3b8715cdff626c3440f768831b18cf000182909cb1c3d5e2f1f76605c3afe21",
+      "stateBytes": 7327,
       "resume": null
     },
     {
@@ -930,9 +930,9 @@
         "boss": 0,
         "bossPhase": 0
       },
-      "stateHash": "9a264c71729b1a4a5d0e0303e1110230a34bb30622827f38e5522078e9a00a49",
-      "snapHash": "3a58586e83dfee7dfddaff287b1c1ad8da7820d563e323058550a70cf44f3cb8",
-      "stateBytes": 7220,
+      "stateHash": "df6fbb453e6cb9a12b1acdd9c37ebea624b8df508220b557f005244cdff89a2f",
+      "snapHash": "cbb23392d13e2d07554844a2e34281b13caedb31621e8723aad1c000fb82c331",
+      "stateBytes": 7223,
       "resume": null
     },
     {
@@ -951,9 +951,9 @@
         "boss": 0,
         "bossPhase": 0
       },
-      "stateHash": "84323f46887b2dc7da43f067f43bf8c21db25b8912897ad617eb2bb5fc690fc5",
-      "snapHash": "02f13edd35e48bf02007a08b7010560fc2a1ca69cddef1b397237f2ce07013ed",
-      "stateBytes": 8310,
+      "stateHash": "398861161374f205aca50cd7f35d7f1e74ec413dc4fb18ec347230dd05abd34d",
+      "snapHash": "a036a27f555b518c572ad112154d00ec3c1487d8ffc1be008453a0b08a5cf9b6",
+      "stateBytes": 8314,
       "resume": null
     },
     {
@@ -972,9 +972,9 @@
         "boss": 0,
         "bossPhase": 0
       },
-      "stateHash": "33ecf98e638f4e49df2390ad9561499fdc18eee03fc858c19cbfb771c4a9d1e0",
-      "snapHash": "8cf3c704ab5eb539ee0d5494c9766fe94dfa6cb0aff66cb6995870ca7b6f1824",
-      "stateBytes": 7286,
+      "stateHash": "ffd48963363d878dbe9a7220a7c1861685a041e6eb738a6bb633201c76bd13b4",
+      "snapHash": "6517b4d72283b2a4a9d291e4671103d21e364d6d394ea21d905acb7f062e4693",
+      "stateBytes": 7288,
       "resume": null
     },
     {
@@ -993,8 +993,8 @@
         "boss": 0,
         "bossPhase": 0
       },
-      "stateHash": "25356c728b3e81e54302468ddc39f1bb3c226ad73d92504d5d77a00845dd087b",
-      "snapHash": "83e7588733c28d475dbff4632e6f7edbb7181dad996383f8120e7b2592abff06",
+      "stateHash": "9eac289e2df8b6f1cdad85638e03df334dc0bc95175d518a13a806441d25ccd0",
+      "snapHash": "b72ebef1d5a00c46edcecaeac81a000a027d9a3347475fac198242b45fbb2cbf",
       "stateBytes": 6649,
       "resume": null
     },
@@ -1014,9 +1014,9 @@
         "boss": 0,
         "bossPhase": 0
       },
-      "stateHash": "3c70a7c20755fb8552f21c9a9e5864a68eb78825fdd372a00eb8dd9dc2e85344",
-      "snapHash": "58044d5443c18bbbfc55d9003363457ed854b82a35f4c2302752a55da891e412",
-      "stateBytes": 7994,
+      "stateHash": "4b329e25a3996e962b92a99a5b25371c3779fc65e195310b0c24f47609264ddc",
+      "snapHash": "47b80b86834b191e8373244a5eb0cb66d3700b1af546e1c537c609d051c3ace8",
+      "stateBytes": 7995,
       "resume": null
     },
     {
@@ -1035,9 +1035,9 @@
         "boss": 0,
         "bossPhase": 0
       },
-      "stateHash": "51caa63a848a0ed4f0d05f509ce7aa0e324a3428d6c692b5f08512df411d61a6",
-      "snapHash": "04be3ab3359fb5ad2ef96484da8fd42a249191016c7631bbb22450aa8393610b",
-      "stateBytes": 6932,
+      "stateHash": "c23e989717775a4d9afad2138d986353c7e7237954dc40cf85bf94cc298724e6",
+      "snapHash": "09a815fb0a357d23f0be12338e0fd2f041e94b36ef257ad8056a44a1293c92a0",
+      "stateBytes": 6935,
       "resume": null
     },
     {
@@ -1047,8 +1047,8 @@
         "ranged": true,
         "heal": true
       },
-      "stateHash": "ac82855225d6b4fe8dae6858c96af9c21a4dd7e572c60951bb67016f1dcc5fc0",
-      "snapHash": "0fadd95261e35cdef1f96b3fdf24c87c6b1fdfc49f0c95a896c109a63cd27b71"
+      "stateHash": "52facacd284fba15d705a949eb0087ffa657096594fb923b20a7f8774055014c",
+      "snapHash": "128dd929a0b8bb32a104d52ced3b7f33af95a146658d2d3dc7fb1d6508b2e904"
     }
   ]
 }

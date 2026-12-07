@@ -238,10 +238,25 @@ export function analyzeStreamedMedia(manifest, registry, files) {
 
   // Each fighter uses at most one 2048×256 row for a new pose. Only visited rows of
   // the active roster participants are retained, independently of the boss page cache.
-  const detailSizes = [];
+  const detailSizes = [], compactSizes = [];
   let detailPages = 0;
+  let compactAtlases = 0;
   for (const fighter of manifest.fighters || []) {
     let decoded = 0;
+    if (fighter.cell === 64) {
+      const src = scope.AssetLoader.atlasPath(fighter), file = byPath.get(src);
+      const frames = Math.max(40, ...Object.values(fighter.clips || {}).map(([start, count]) => start + count));
+      const width = 8 * 64, height = Math.ceil(frames / 8) * 64;
+      if (!file || file.width !== width || file.height !== height ||
+          file.decodedBytes !== width * height * 4 || file.decodedBytes > MEDIA_LIMITS.decodedPageBytes ||
+          !safe(file.bytes) || !file.bytes || file.bytes > MEDIA_LIMITS.encodedPageBytes) {
+        fail(fighter.id, 'invalid streamed compact atlas: ' + src);
+      } else {
+        optional.set(src, file);
+        compactSizes.push(file.decodedBytes);
+        compactAtlases++;
+      }
+    }
     for (const src of scope.AssetLoader.detailPaths(fighter)) {
       const file = byPath.get(src);
       if (!file || file.width !== 2048 || file.height !== 256 || file.decodedBytes !== 2048 * 256 * 4 ||
@@ -255,8 +270,9 @@ export function analyzeStreamedMedia(manifest, registry, files) {
     }
     detailSizes.push(decoded);
   }
-  const maxFighterSheetBytes = detailSizes.sort((a, b) => b - a)
+  const residentLimit = sizes => sizes.sort((a, b) => b - a)
     .slice(0, scope.AssetLoader.DETAIL_OWNERS).reduce((a, b) => a + b, 0);
+  const maxFighterSheetBytes = residentLimit(detailSizes) + residentLimit(compactSizes);
   const paths = [...optional.keys()].sort();
   for (const file of files) {
     if (/^assets\/bosses\/(actions|transformations|effects)\//.test(file.path) && !optional.has(file.path))
@@ -328,7 +344,7 @@ export function analyzeStreamedMedia(manifest, registry, files) {
     maxEncodedPageBytes: paths.reduce((n, src) => Math.max(n, optional.get(src).bytes), 0),
     maxDecodedPageBytes: paths.reduce((n, src) => Math.max(n, optional.get(src).decodedBytes), 0),
     maxPresentationDecodedBytes: scenes.reduce((n, row) => Math.max(n, row.decodedBytes), 0),
-    fighterDetailPageCount: detailPages, maxFighterSheetBytes,
+    fighterDetailPageCount: detailPages, fighterCompactAtlasCount: compactAtlases, maxFighterSheetBytes,
     registeredTransformClips: clips.filter(c => c.kind === 'transformations').length,
     registeredActionClips: clips.filter(c => c.kind === 'actions').length,
     fxScratchDecodedBytes, fxScratchPlans, ignoredFxScratchPlans,
