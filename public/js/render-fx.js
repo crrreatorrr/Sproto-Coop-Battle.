@@ -108,6 +108,73 @@ function shotFrame(t, windup, duration) {
   return t < windup + Math.min(6, (duration - windup) / 2) ? 2 : 3;
 }
 
+// Each stroke uses the original pose's hand as its pivot. The anticipation,
+// contact and settle follow the same ticks in a live game and a network snapshot.
+const STROKES = {
+  //                  guard, load, finish, family, visible pixels beyond the grip
+  katana:         [-48, -136, 45, 'cut', 37],
+  scimitar:       [-54, -113, 58, 'cut', 29],
+  'twin-blades':  [-42, -153, 69, 'cut', 29],
+  greatsword:     [-62, -171, 52, 'weight', 31],
+  axe:            [-58, -152, 67, 'weight', 32],
+  halberd:        [-39, -146, 39, 'weight', 29],
+  hammer:         [-62, -137, 76, 'weight', 33],
+  mace:           [-59, -116, 65, 'weight', 28],
+  cudgel:         [-52, -100, 45, 'weight', 28],
+  bo:             [-40, -156, 77, 'turn', 39],
+  flail:          [-50, -119, 68, 'turn', 37],
+  spear:          [-29, -36, 3, 'thrust', 43],
+  rapier:         [-35, -49, -6, 'thrust', 29],
+  staff:          [-57, -133, 54, 'turn', 27],
+  wand:           [-44, -83, 18, 'cut', 25],
+  rod:            [-55, -116, 40, 'cut', 28],
+  scepter:        [-62, -128, 59, 'weight', 27],
+  bow:            [-15, -64, 26, 'cut', 19],
+  crossbow:       [-10, -38, 10, 'thrust', 20],
+};
+const blend = (a, b, k) => a + (b - a) * k;
+const unit = k => Math.max(0, Math.min(1, k));
+
+function playerStroke(o, w, profile) {
+  const [guard, back, end, family, radius] = profile;
+  const thrust = family === 'thrust', weighted = family === 'weight';
+  const reverse = o.cb === 2 && !thrust;
+  const load = reverse ? end + 5 : back;
+  const finish = reverse ? back + 15 : end;
+  const startup = w.startup, activeEnd = startup + w.active;
+  const t = o.t, swing = t > startup && t <= activeEnd;
+  const attackAngle = tick => {
+    if (tick <= startup) return blend(guard, load, ease(unit(tick / startup)));
+    if (tick <= activeEnd) {
+      const k = (tick - startup) / w.active;
+      // The head of a hammer gathers speed late; an edge or point snaps out early.
+      return blend(load, finish, weighted ? k * k : 1 - (1 - k) ** 2);
+    }
+    const k = unit((tick - activeEnd) / w.recovery);
+    const overshoot = (reverse ? -1 : 1) * (weighted ? 18 : 9);
+    return blend(finish, guard, ease(k)) + Math.sin(k * Math.PI * 2) * (1 - k) * overshoot;
+  };
+  const poses = thrust ? [14, 11, 12, 13] : reverse ? [25, 14, 15, 13]
+    : weighted ? [25, 29, 30, 10] : [25, 11, 12, 13];
+  const body = t <= startup ? Number(t * 2 >= startup) : swing ? 2 : 3;
+  const angles = [attackAngle(t - 1.75), attackAngle(t - .85), attackAngle(t)];
+  const pull = t <= startup ? ease(unit(t / startup))
+    : swing ? 1 - ease(unit((t - startup) / w.active * 1.7)) : 0;
+  return { pose: poses[body], ang: angles[2], phase: swing ? 2 : t > activeEnd ? 3 : 0,
+    swoosh: swing, strokeAngles: angles, radius, thrust,
+    depthScale: thrust ? 1 - .36 * pull : 1,
+    chainLag: blend(angles[0], angles[1], .5) - angles[2] };
+}
+
+function castAngle(t, timing, guard, loaded, release, recoil) {
+  const apex = Math.max(1, timing.windup - 3);
+  if (t <= apex) return blend(guard, loaded, ease(unit(t / apex)));
+  if (t < timing.windup) return blend(loaded, release, ease((t - apex) / (timing.windup - apex)));
+  const elapsed = t - timing.windup;
+  if (elapsed <= 2) return blend(release, recoil, ease(elapsed / 2));
+  return blend(recoil, guard, ease(unit((elapsed - 2) / Math.max(1, timing.duration - timing.windup - 2))));
+}
+
 function combatPose(o, id, weapon) {
   const classId = o.cl || (weapon && weapon.classId);
   if (o.st === 'cast' || o.st === 'shoot' || o.st === 'heal') {
@@ -115,14 +182,16 @@ function combatPose(o, id, weapon) {
     const phase = shotFrame(o.t, timing.windup, timing.duration);
     if (o.st === 'heal') {
       const rod = weapon?.gear === 'rod';
-      return { pose: (rod ? [25, 27, 31, 25] : [25, 15, 31, 27])[phase], ang: [-74, -96, -55, -80][phase], phase };
+      return { pose: (rod ? [25, 27, 31, 25] : [25, 15, 31, 27])[phase], ang: castAngle(o.t, timing, -55, rod ? -110 : -134, -90, -78), phase };
     }
     if (o.st === 'shoot') {
       const crossbow = weapon && weapon.gear === 'crossbow';
-      return { pose: (crossbow ? [25, 27, 13, 25] : [14, 25, 11, 13])[phase], ang: [-28, -6, -4, 10][phase], phase };
+      return { pose: (crossbow ? [25, 27, 13, 25] : [14, 25, 11, 13])[phase], ang: castAngle(o.t, timing, crossbow ? -10 : -15, -3, -4, crossbow ? -18 : -11), phase,
+        rangedFrame: o.t < timing.windup ? Math.min(3, Math.floor(o.t * 4 / timing.windup))
+          : 4 + Math.min(3, Math.floor((o.t - timing.windup) * 4 / (timing.duration - timing.windup))) };
     }
     const cast = CAST_POSES[weapon?.gear] || CAST_POSES.staff;
-    return { pose: cast.body[phase], ang: cast.degrees[phase], phase };
+    return { pose: cast.body[phase], ang: castAngle(o.t, timing, ...cast.degrees), phase };
   }
   if (o.st === 'ranged' && weapon && weapon.ranged) {
     const { startup, recovery } = weapon.ranged;
@@ -133,6 +202,8 @@ function combatPose(o, id, weapon) {
     return { pose: [14, 15, 12, 13][phase], ang: [-48, -105, aim, 35][phase], phase };
   }
   if (o.st !== 'attack' || !weapon) return null;
+  const profile = o.cl && STROKES[weapon.gear || id];
+  if (profile) return playerStroke(o, weapon, profile);
   const t = o.t, a = weapon.startup, b = a + weapon.active;
   const phase = t <= a ? 0 : t <= b ? 1 : 2;
   const k = phase === 0 ? t / a : phase === 1 ? (t - a) / weapon.active : Math.min(1, (t - b) / weapon.recovery);
@@ -173,7 +244,8 @@ function authoredPose(o, id, weapon, base) {
     case 'heal': case 'cast':
       clip = 'cast'; frame = base.phase; break;
     case 'shoot':
-      clip = clips.ranged ? 'ranged' : 'cast'; frame = base.phase; break;
+      clip = clips.authoredRanged ? 'authoredRanged' : clips.ranged ? 'ranged' : 'cast';
+      frame = clips.authoredRanged ? base.rangedFrame : base.phase; break;
     case 'hit':
       clip = 'recoil'; frame = Math.floor(t / 4); break;
     case 'dash':
@@ -198,7 +270,32 @@ function authoredPose(o, id, weapon, base) {
 }
 
 function pose(o, id, weapon) {
-  return authoredPose(o, id, weapon, combatPose(o, id, weapon) || fighterPose(o, weapon));
+  const base = combatPose(o, id, weapon) || fighterPose(o, weapon);
+  const profile = o.cl && STROKES[weapon?.gear || id];
+  if (profile && (o.st === 'idle' || o.st === 'walk')) {
+    const walk = o.st === 'walk';
+    base.ang = profile[0] + Math.sin(o.t / (walk ? 5 : 12)) * (walk ? 5 : 2);
+  }
+  return authoredPose(o, id, weapon, base);
+}
+
+// The ball and grip are cropped from the original Coop flail. Five links bend
+// from the turning handle toward the lagging head, including during recovery.
+function flail(g, o, P) {
+  const { c } = weapon('flail');
+  const lag = Math.max(-95, Math.min(95, P.chainLag || 0));
+  const rest = Math.sin((64 - P.ang) * Math.PI / 180) * 57;
+  const bend = (rest * (P.swoosh ? .12 : .8) + lag * 1.25 + Math.sin(o.t / 6) * 4) * Math.PI / 180;
+  let x = 8, y = 0;
+  g.drawImage(c, 0, 0, 14, 16, -4, -8, 14, 16);
+  for (let i = 0; i < 5; i++) {
+    const a = bend * (.4 + i * .15);
+    x += Math.cos(a) * 4.1; y += Math.sin(a) * 4.1;
+    const xx = Math.round(x), yy = Math.round(y);
+    g.fillStyle = '#35384b'; g.fillRect(xx - 2, yy - 1, 5, 3);
+    g.fillStyle = '#c8d0e0'; g.fillRect(xx - 1, yy - 1, 3, 1);
+  }
+  g.drawImage(c, 30, 0, 16, 16, Math.round(x + Math.cos(bend) * 5) - 8, Math.round(y + Math.sin(bend) * 5) - 8, 16, 16);
 }
 
 function gear(g, o, id, P, hand, scale, weapon) {
@@ -208,12 +305,23 @@ function gear(g, o, id, P, hand, scale, weapon) {
   const variants = CLASS_ROWS[classId];
   const throwing = id === 'knife' && o.st === 'ranged';
   const row = throwing ? 35 : variants ? variants[weapon && weapon.gear] : WEAPON_ROWS[id];
-  if (row === undefined) return false;
+  if (row === undefined && !(o.cl && STROKES[id])) return false;
   g.save();
   g.translate(hand[0] - 3, hand[1]);
-  const bowAtRest = (classId === 'ranged' || id === 'bow') && (o.st === 'idle' || o.st === 'walk');
+  const bowAtRest = !o.cl && id === 'bow' && (o.st === 'idle' || o.st === 'walk');
   g.rotate((bowAtRest ? -15 : P.ang) * Math.PI / 180);
-  const drawn = combatCell(g, row, P.phase || 0, 0, 0, CELL / scale, weapon && weapon.tint);
+  if (P.depthScale) g.scale(P.depthScale, 1);
+  let drawn = true;
+  if (row !== undefined) {
+    drawn = combatCell(g, row, P.phase || 0, 0, 0, CELL / scale, weapon && weapon.tint);
+  } else {
+    g.scale(1 / scale, 1 / scale);
+    if (id === 'flail') flail(g, o, P);
+    else {
+      const { c, gx, gy } = R.weapon(id);
+      g.drawImage(c, -gx, -gy);
+    }
+  }
   g.restore();
   return drawn;
 }
@@ -247,7 +355,31 @@ function drawShadow(g, sheet, e, weapon, sx, sy, alpha) {
   return true;
 }
 
-function trail(g, id, P, hand) {
+function strokeTrail(g, P, hand, scale) {
+  g.save();
+  g.translate(hand[0] - 3, hand[1]);
+  g.scale(1 / scale, 1 / scale);
+  const reach = P.radius;
+  if (P.thrust) {
+    g.rotate(P.ang * Math.PI / 180);
+    g.fillStyle = '#dcefff99';
+    g.fillRect(9, -4, Math.max(5, reach - 17), 1); g.fillRect(15, 4, Math.max(4, reach - 19), 1);
+  } else {
+    for (let i = 0; i < 2; i++) {
+      const a = P.strokeAngles[i] * Math.PI / 180, b = P.strokeAngles[i + 1] * Math.PI / 180;
+      if (Math.abs(b - a) < .025) continue;
+      g.beginPath();
+      g.arc(0, 0, reach, a, b, b < a);
+      g.arc(0, 0, reach - (i ? 3 : 1), b, a, b > a);
+      g.closePath(); g.fillStyle = i ? '#fff2ceae' : '#b0d3ea80'; g.fill();
+    }
+  }
+  g.restore();
+  return true;
+}
+
+function trail(g, id, P, hand, scale) {
+  if (P.strokeAngles) return strokeTrail(g, P, hand, scale);
   const row = TRAIL_ROWS[id];
   if (row === undefined) return false;
   g.save();
