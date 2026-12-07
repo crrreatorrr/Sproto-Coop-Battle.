@@ -65,22 +65,28 @@ def staff(pen, frame, healer, style="staff"):
         pen.polygon([(46, 31), (52, 24), (58, 31), (53, 38)], fill=main)
         pen.polygon([(51, 27), (55, 30), (51, 34), (48, 31)], fill=light)
         pen.line((42, 31, 47, 35, 53, 40), fill="#d4a46f", width=2)
-    if frame:
-        spark(pen, 55 + frame, 24 - frame * 3, min(5, 2 + frame), light)
-        spark(pen, 47, 42 + frame * 3, 1 + frame, main)
-    if frame == 2:
-        spark(pen, 53, 31, 10, light)
+    if frame == 1:
+        # Two motes converge on the head as the caster winds up.
+        spark(pen, 51, 18, 3, light)
+        spark(pen, 48, 44, 3, main)
+        pen.line((53, 20, 55, 24), fill=main)
+    elif frame == 2:
+        spark(pen, 54, 31, 9, light)
+        pen.line((57, 21, 61, 16), fill=main, width=2)
+        pen.line((58, 39, 62, 43), fill=main, width=2)
+    elif frame == 3:
+        spark(pen, 58, 23, 2, light)
 
 
-def bow(pen, frame, hostile):
-    _, main, light = AMBER if hostile else SKY
+def shadow_bow(pen, frame):
+    _, main, light = AMBER
     string = (10, 32) if frame == 1 else (15, 32)
     pen.line([(18, 11), string, (18, 53)], fill="#39283a", width=2)
     pen.line([(18, 11), string, (18, 53)], fill="#ffdead")
     limbs = [(17, 10), (25, 15), (31, 24), (32, 32),
              (31, 40), (25, 49), (17, 54)]
     pen.line(limbs, fill=INK, width=5)
-    pen.line(limbs, fill="#a45436" if hostile else "#824d40", width=3)
+    pen.line(limbs, fill="#a45436", width=3)
     pen.line([(19, 11), (26, 16), (31, 25)], fill="#f2b970")
     pen.rectangle((28, 28, 35, 35), fill=INK)
     pen.rectangle((29, 29, 34, 34), fill=main)
@@ -95,20 +101,47 @@ def bow(pen, frame, hostile):
             spark(pen, end-3, 31, 5, light)
 
 
+def bow(pen, frame):
+    _, main, light = SKY
+    # Keep the fist fixed. Loading draws the tips inward; release sends the
+    # string past its rest line while the real projectile takes over the arrow.
+    tip, top, nock = [(18, 11, 18), (13, 15, 4), (20, 10, 23), (17, 12, 15)][frame]
+    bottom = 64 - top
+    string = [(tip, top), (nock, 32), (tip, bottom)]
+    pen.line(string, fill="#39283a", width=2)
+    pen.line(string, fill="#ffdead")
+    limbs = [(tip, top), (tip+7, top+5), (30, 24), (32, 32),
+             (30, 40), (tip+7, bottom-5), (tip, bottom)]
+    pen.line(limbs, fill=INK, width=5)
+    pen.line(limbs, fill="#824d40", width=3)
+    pen.line([limbs[0], limbs[1], limbs[2]], fill="#f2b970")
+    pen.rectangle((28, 28, 35, 35), fill=INK)
+    pen.rectangle((29, 29, 34, 34), fill=main)
+    pen.line((29, 29, 33, 29), fill=light)
+    if frame == 1:
+        end = nock + 33
+        pen.line((nock, 32, end, 32), fill=INK, width=3)
+        pen.line((nock, 32, end, 32), fill=main)
+        pen.polygon([(end, 29), (end+5, 32), (end, 35)], fill=light)
+        pen.line((nock, 30, nock+4, 32, nock, 34), fill=light)
+
+
 def crossbow(pen, frame):
     dark, main, light = SKY
     pen.polygon([(15, 32), (19, 27), (43, 27), (49, 31), (46, 37),
                  (36, 37), (34, 41), (28, 41), (25, 36), (18, 37)], fill="#824d40", outline=INK)
     pen.line([(18, 30), (43, 29), (47, 31)], fill="#deaa78", width=2)
-    pen.line([(36, 19), (45, 22), (51, 31), (45, 40), (36, 44)], fill=INK, width=4)
-    pen.line([(36, 19), (45, 22), (51, 31), (45, 40), (36, 44)], fill=dark, width=2)
-    back = 26 if frame == 1 else 34
-    pen.line([(36, 19), (back, 32), (36, 44)], fill=light)
-    if frame in (1, 2):
-        pen.line((back, 31, 54, 31), fill=main, width=2)
-        pen.polygon([(54, 28), (59, 31), (54, 34)], fill=light)
-    if frame == 2:
-        spark(pen, 54, 31, 7, light)
+    tip, top, nock = [(36, 19, 36), (32, 21, 20), (38, 18, 42), (35, 20, 32)][frame]
+    limbs = [(tip, top), (44, top+3), (51, 31), (44, 61-top), (tip, 64-top)]
+    pen.line(limbs, fill=INK, width=4)
+    pen.line(limbs, fill=dark, width=2)
+    pen.line([(tip, top), (nock, 32), (tip, 64-top)], fill=light)
+    if frame == 1:
+        pen.line((nock, 31, 52, 31), fill=main, width=2)
+        pen.polygon([(52, 28), (57, 31), (52, 34)], fill=light)
+    elif frame == 2:
+        pen.line((49, 28, 54, 25), fill=light)
+        pen.line((49, 36, 54, 39), fill=main)
 
 
 def scimitar(pen, frame):
@@ -276,8 +309,8 @@ def cut(pen, frame, palette, shape):
 ROWS = [
     lambda p, t: staff(p, t, False),  # mage, healer, bow, shadow bow
     lambda p, t: staff(p, t, True),
-    lambda p, t: bow(p, t, False),
-    lambda p, t: bow(p, t, True),
+    bow,
+    shadow_bow,
     scimitar, mace,
     lambda p, t: bolt(p, t, VIOLET),  # mage bolt, healer bolt, arrow
     lambda p, t: bolt(p, t, MINT),

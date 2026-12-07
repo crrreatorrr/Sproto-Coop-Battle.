@@ -1,20 +1,20 @@
 {
   "description": "Reviewed boss transformations, combat action clips and effects with exact source provenance. Sprotel's standing change adds two key rows on the existing phase-one lower page.",
   "assetCount": 506,
-  "assetBytes": 49816100,
-  "assetMegabytesDecimal": 49.8161,
-  "assetMebibytes": 47.508,
+  "assetBytes": 49816322,
+  "assetMegabytesDecimal": 49.816322,
+  "assetMebibytes": 47.509,
   "publicFileCount": 541,
-  "publicBytes": 50561860,
-  "assetTreeSha256": "afe45fd22e3ef737a275bc8eca13dac17d733427f79da49c1e8f6eb271939f61",
-  "publicTreeSha256": "66f09935d4da1d85ce2d2628cb1bfb5577fb8338c9f6f5ca098ed30108698128",
+  "publicBytes": 50568227,
+  "assetTreeSha256": "f9adc7b374b625c2cd9620d6eb0d7ef96b00ec3331915bf5598f0e62868e4e1e",
+  "publicTreeSha256": "8f526422512c592d1601cfdde4ffde0a5af6ca30b4db6b972f8b3690fc48917e",
   "preloadCount": 2,
   "preloadBytes": 89488,
   "preloadGzipBytes": 89549,
   "preloadDecodedBytes": 1141600,
   "dynamicRefCount": 506,
-  "titleBytes": 405959,
-  "firstStageBytes": 2946140,
+  "titleBytes": 405961,
+  "firstStageBytes": 2949583,
   "criticalRequests": 9,
   "staticBudgetBytes": 10485760,
   "titleBudgetBytes": 1572864,
@@ -54,8 +54,8 @@
     },
     "fx": {
       "count": 7,
-      "bytes": 59342,
-      "gzipBytes": 57647,
+      "bytes": 59564,
+      "gzipBytes": 57956,
       "decodedBytes": 8098208
     },
     "shadow": {
@@ -65,7 +65,7 @@
       "decodedBytes": 58261504
     }
   },
-  "basePublicBytes": 9866115,
+  "basePublicBytes": 9872482,
   "optionalMediaCount": 394,
   "optionalMediaBytes": 40695745,
   "optionalMediaTreeSha256": "1f55aa74e144ea6c3f5bacf9504b6bc55e4d76760d44e4336fd9f54713dd5bd7",

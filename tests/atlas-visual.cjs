@@ -176,6 +176,21 @@ async function verifyImportedFrames(page) {
           64 + count % 5 * 128, 105 + Math.floor(count / 5) * 120, 0, 'katana', Sim.WEAPONS[0]);
         count++;
       }
+      if (f.clips?.authoredRanged) {
+        const w = Sim.weaponChoices('ranged', 1)[0], weapon = Sim.WEAPONS[w];
+        const timing = Sim.classMoveTiming('ranged', w, false);
+        const held = new Set(), released = new Set();
+        for (let t = 0; t < timing.duration; t++) {
+          const {pose} = RenderFx.pose({f: fid, cl: 'ranged', st: 'shoot', t, w}, weapon.id, weapon);
+          (t < timing.windup ? held : released).add(pose);
+        }
+        const [start, count] = f.clips.authoredRanged;
+        for (let i = 0; i < count; i++) {
+          if (!(i < count / 2 ? held : released).has(start + i)) {
+            throw new Error(f.id + ' skips or mistimes its authored ranged cell ' + i);
+          }
+        }
+      }
       if (f.clips?.cast) {
         const w = Sim.weaponChoices('mage', 1)[0];
         const shot = Sim.classMoveTiming('mage', w, false);

@@ -219,7 +219,7 @@ function drawFighter(g, o, sx, sy, variant, wpnId, wpnStats, alpha) {
   if (show && behind) drawW();
   if (show) g.drawImage(fr, 0, 0, 128, 128);
   if (show && !behind) drawW();
-  if (show && P.swoosh && wpnId && !(art && art.trail(g, wpnId, P, hand))) {
+  if (show && P.swoosh && wpnId && !(art && art.trail(g, wpnId, P, hand, FS))) {
     const len = weapon(wpnId).c.width - weapon(wpnId).gx;
     g.strokeStyle = 'rgba(255,255,255,0.55)'; g.lineWidth = 3 / FS;
     g.beginPath(); const a = P.ang * Math.PI / 180;
