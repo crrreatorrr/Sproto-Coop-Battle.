@@ -10,6 +10,7 @@ const FONT = '"Press Start 2P", ui-monospace, monospace';
 if (!root.AssetLoader) throw new Error('asset-loader.js must load before render.js');
 const Cells = root.AssetLoader.lru(96);
 const Tints = root.AssetLoader.lru(96);
+const DetailCells = root.AssetLoader.lru(32);
 function loader() { return root.AssetLoader.shared(); }
 function img(src) { return loader().image(src); }
 const ready = im => !!(im && im.complete && im.naturalWidth > 0);
@@ -62,6 +63,7 @@ function loadStatus() {
   stat.tints = Tints.size;
   stat.cellBytes = Cells.size * 128 * 128 * 4;
   stat.tintBytes = Tints.size * 128 * 128 * 4;
+  stat.detailCellBytes = DetailCells.size * 256 * 256 * 4;
   return stat;
 }
 
@@ -102,16 +104,44 @@ function frameCanvas(fid, pose, variant) { // variant: 0 = original, 1..5 = alt 
   const key = fid + '|' + pose + '|' + variant;
   const hit = Tints.get(key);
   if (hit) return hit;
-  const c = document.createElement('canvas'); c.width = c.height = 128;
-  const g = c.getContext('2d');
-  if (variant === 'shadow') {
-    if (canFilter()) g.filter = 'saturate(0.35) brightness(0.55) contrast(1.2)';
-    g.drawImage(src, 0, 0); g.filter = 'none';
-    g.globalCompositeOperation = 'source-atop'; g.fillStyle = 'rgba(110,30,140,0.35)'; g.fillRect(0, 0, 128, 128);
-  } else if (canFilter()) { g.filter = `hue-rotate(${HUES[variant]}deg) saturate(1.2)`; g.drawImage(src, 0, 0); }
-  else { g.drawImage(src, 0, 0); g.globalCompositeOperation = 'source-atop'; g.fillStyle = S.SLOT_COLORS[variant] + '66'; g.fillRect(0, 0, 128, 128); }
+  const c = copyCell(src, 0, 0, 128, variant);
   Tints.set(key, c);
   return c;
+}
+
+function copyCell(src, x, y, size, variant) {
+  const c = document.createElement('canvas'); c.width = c.height = size;
+  const g = c.getContext('2d');
+  if (!variant) g.drawImage(src, x, y, size, size, 0, 0, size, size);
+  else if (variant === 'shadow') {
+    if (canFilter()) g.filter = 'saturate(0.35) brightness(0.55) contrast(1.2)';
+    g.drawImage(src, x, y, size, size, 0, 0, size, size); g.filter = 'none';
+    g.globalCompositeOperation = 'source-atop'; g.fillStyle = 'rgba(110,30,140,0.35)'; g.fillRect(0, 0, size, size);
+  } else if (canFilter()) { g.filter = `hue-rotate(${HUES[variant]}deg) saturate(1.2)`; g.drawImage(src, x, y, size, size, 0, 0, size, size); }
+  else { g.drawImage(src, x, y, size, size, 0, 0, size, size); g.globalCompositeOperation = 'source-atop'; g.fillStyle = S.SLOT_COLORS[variant] + '66'; g.fillRect(0, 0, size, size); }
+  return c;
+}
+
+function playableFrame(fid, pose, variant, idleAge) {
+  const f = M.fighters[fid];
+  if (!f || f.id === 'aktree' || variant === 'shadow') return frameCanvas(fid, pose, variant);
+  let index = root.AssetLoader.poseIndex(pose);
+  if (index < 0) return null;
+  const beat = Math.floor(idleAge) % 180;
+  if (f.id === 'dumpstar' && index <= 1 && beat >= 92 && beat < 99) {
+    index = 40 + index * 2 + Number(beat >= 94 && beat < 97);
+  }
+  const key = fid + '|' + index + '|' + (variant || 0);
+  const cached = DetailCells.get(key);
+  if (cached) return cached;
+  const sheet = loader().fighterDetail(f.id, Math.floor(index / 8));
+  const x = index % 8 * 256;
+  if (!ready(sheet) || sheet.naturalWidth !== 2048 || sheet.naturalHeight !== 256) {
+    return frameCanvas(fid, pose, variant);
+  }
+  const cell = copyCell(sheet, x, 0, 256, variant);
+  DetailCells.set(key, cell);
+  return cell;
 }
 
 // ---------- pixel weapons (procedural; every Sproto is armed) ----------
@@ -154,10 +184,10 @@ function drawFighter(g, o, sx, sy, variant, wpnId, wpnStats, alpha) {
   const art = root.RenderFx;
   const P = art ? art.pose(o, wpnId, wpnStats) : { pose: Math.floor(o.t / 30) % 2, ang: -52 + Math.sin(o.t / 12) * 3 };
   let pose = P.pose;
-  let fr = frameCanvas(o.f, pose, variant);
+  let fr = playableFrame(o.f, pose, variant, o.st === 'idle' ? o.t : undefined);
   if (!fr && P.fallback !== undefined) {
     pose = P.fallback;
-    fr = frameCanvas(o.f, pose, variant);
+    fr = playableFrame(o.f, pose, variant);
   }
   const poseIdx = typeof pose === 'number' ? pose : (f.cell ? root.AssetLoader.poseIndex(pose) : (o.st === 'walk' ? 2 + (Math.floor(o.t / 5) % 4) : 0));
   const face = o.fc || 1;
@@ -181,7 +211,7 @@ function drawFighter(g, o, sx, sy, variant, wpnId, wpnStats, alpha) {
   const behind = P.ang < -100 || P.ang > 200;
   const show = fr && (ready(fr) || fr.getContext);
   if (show && behind) drawW();
-  if (show) g.drawImage(fr, 0, 0);
+  if (show) g.drawImage(fr, 0, 0, 128, 128);
   if (show && !behind) drawW();
   if (show && P.swoosh && wpnId && !(art && art.trail(g, wpnId, P, hand))) {
     const len = weapon(wpnId).c.width - weapon(wpnId).gx;
@@ -267,6 +297,6 @@ function drawWorld(g, snap, opts) {
   for (const e of snap.enemies) drawFighter(g, e, e.x - snap.camX, FLOOR_TOP + e.y - e.z, 'shadow');
 }
 
-root.Render = { W, H, img, ready, preload, enterStage, bossImages, loadStatus, drawWorld, drawSummary, drawFighter, drawPortrait, drawBackground, text, weapon, frameCanvas, canFilter, FONT,
+root.Render = { W, H, img, ready, preload, enterStage, bossImages, loadStatus, drawWorld, drawSummary, drawFighter, drawPortrait, drawBackground, text, weapon, frameCanvas, playableFrame, canFilter, FONT,
   interpolateSnapshot: (a, b, k) => root.RenderFx ? root.RenderFx.interpolateSnapshot(a, b, k) : b || a };
 })(window);

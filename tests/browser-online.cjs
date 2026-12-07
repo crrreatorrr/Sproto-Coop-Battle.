@@ -125,7 +125,9 @@ async function main() {
     await local.waitForFunction(() => window.SprotoApp.roster?.slot === 0);
     await local.keyboard.press('KeyH');
     await local.waitForFunction(() => window.SprotoApp.roster?.slot === 1);
-    for (const fid of [5, 9]) {
+    const roster = await local.evaluate(() => NetHub.playableFids().map(fid => MANIFEST.fighters[fid].id));
+    if (roster.length !== 15 || roster.includes('aktree')) throw Error('retired fighter appears in crew grid');
+    for (const fid of [5, 10]) {
       await local.keyboard.press('KeyS');
       await local.waitForFunction(index => window.SprotoApp.roster?.fid === index, fid);
     }
@@ -133,7 +135,7 @@ async function main() {
     await local.keyboard.press('KeyR');
     await local.waitForFunction(() => {
       const { slots } = window.SprotoApp;
-      return slots[1].ctrl === 'cpu' && slots[1].fid === 9 && slots[1].classId === 'healer' && slots[0].fid === 0;
+      return slots[1].ctrl === 'cpu' && slots[1].fid === 10 && slots[1].classId === 'healer' && slots[0].fid === 0;
     });
     await local.screenshot({ path: path.join(out, 'cpu-roster.png') });
     summary.screenshots.push('cpu-roster.png');
@@ -151,7 +153,7 @@ async function main() {
     await local.waitForFunction(() => window.SprotoApp.screen === 'game' && window.SprotoApp.sim);
     const cpuLoaded = await local.evaluate(() => {
       const p = window.SprotoApp.sim.players[1];
-      return p.ctrl === 'cpu' && p.fid === 9 && p.classId === 'healer';
+      return p.ctrl === 'cpu' && p.fid === 10 && p.classId === 'healer';
     });
     if (!cpuLoaded) throw new Error('the configured CPU did not enter the battle with its loadout');
     summary.cpuLoadoutInBattle = true;

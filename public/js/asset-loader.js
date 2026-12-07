@@ -7,6 +7,8 @@
 const CELL = 128;
 const COLS = 8;
 const POSES = 40;
+const DETAIL_OWNERS = 5; // four seats and the fighter currently under the roster cursor
+const DETAIL_CELL = 256;
 const ATTEMPTS = 3;
 const LOAD_SLOTS = 4;
 const DECODE_SLOTS = 2;
@@ -34,6 +36,14 @@ function frameRect(pose, cell = CELL, separateMotion = false) {
 // Every fighter atlas, motion sheet, stage floor and shadow sheet ships as lossless WebP (exact,
 // same pixels as the PNG it replaced).
 function atlasPath(fighter) { return 'assets/fighters/' + fighter.id + '/atlas.webp'; }
+
+function detailPath(id, row) { return 'assets/fighters/' + id + '/detail-' + row + '.webp'; }
+function detailPaths(fighter) {
+  if (fighter.id === 'aktree') return [];
+  const end = Math.max(fighter.id === 'dumpstar' ? 44 : POSES,
+    ...Object.values(fighter.clips || {}).map(([start, count]) => start + count));
+  return Array.from({ length: Math.ceil(end / COLS) }, (_, row) => detailPath(fighter.id, row));
+}
 
 function motionPath(fighter) {
   return !fighter.cell && fighter.clips ? 'assets/fighters/' + fighter.id + '/motion.webp' : null;
@@ -145,6 +155,7 @@ function unique(list) {
 
 function groups(manifest) {
   const atlas = manifest.fighters.map(atlasPath);
+  const details = manifest.fighters.flatMap(detailPaths);
   const motion = manifest.fighters.map(motionPath).filter(Boolean);
   const shadows = (manifest.shadows?.sheets || []).map(shadowSheet);
   const stages = [];
@@ -174,7 +185,7 @@ function groups(manifest) {
     transformations: transformations,
     actions: actions,
     boards: boards,
-    all: unique(startup.concat(boards, atlas, motion, [PORTRAITS], stages, bosses, transformations, actions, shadows, UFO, fx)),
+    all: unique(startup.concat(boards, atlas, details, motion, [PORTRAITS], stages, bosses, transformations, actions, shadows, UFO, fx)),
     scenery: function (i) { return scenery(i, manifest); },
     boss: function (i) { return bossPaths(manifest, i); },
   };
@@ -213,9 +224,10 @@ function budgetOf(manifest, bytesOf, scriptPaths, htmlBytes, deferredScripts) {
   for (let i = 0; i < scriptPaths.length; i++) scriptBytes += bytesOf(scriptPaths[i]);
   const titleBytes = htmlBytes + scriptBytes + sum(g.startup);
   // Account for the largest four possible selected bodies, including their motion and portraits.
-  const lineup = manifest.fighters.map(f => {
+  const lineup = manifest.fighters.filter(f => f.id !== 'aktree').map(f => {
     const paths = [atlasPath(f), motionPath(f)].filter(path => path && !g.startup.includes(path));
-    return sum(paths);
+    // HD rows stream independently. Count the largest possible first row for each selected fighter.
+    return sum(paths) + Math.max(0, ...detailPaths(f).map(bytesOf));
   }).sort((a, b) => b - a).slice(0, 4).reduce((total, n) => total + n, 0);
   const deferred = (deferredScripts || DEFERRED_SCRIPTS).filter(path => !scriptPaths.includes(path));
   const firstTransform = transformPaths(manifest, 0).slice(0, 1);
@@ -257,6 +269,7 @@ function lru(cap) {
 function groupOf(src) {
   if (src.indexOf('/bosses/transformations/') >= 0) return 'transform';
   if (src.indexOf('/bosses/actions/') >= 0) return 'action';
+  if (/\/fighters\/[^/]+\/detail-\d+\.webp$/.test(src)) return 'fighterDetail';
   if (src.indexOf('/fighters/') >= 0) return 'fighter';
   if (src.indexOf('/bosses/') >= 0) return 'boss';
   if (src.indexOf('/stages/') >= 0) return 'stage';
@@ -268,6 +281,8 @@ function groupOf(src) {
 function create(opts) {
   opts = opts || {};
   const records = new Map();
+  // Four active fighters plus one picker preview. Retire old masters as the selection changes.
+  const fighterDetails = new Map();
   const queue = [];
   const decodeQueue = [];
   const maxLoad = opts.loadSlots || LOAD_SLOTS;
@@ -429,6 +444,24 @@ function create(opts) {
     return job.record.img;
   }
 
+  function fighterDetail(id, row) {
+    let pages = fighterDetails.get(id);
+    if (pages) fighterDetails.delete(id);
+    else {
+      if (fighterDetails.size >= DETAIL_OWNERS) {
+        const first = fighterDetails.keys().next().value;
+        for (const src of fighterDetails.get(first)) drop(records.get(src));
+        fighterDetails.delete(first);
+      }
+      pages = new Set();
+    }
+    fighterDetails.set(id, pages);
+    const src = detailPath(id, row);
+    if (pages.has(src)) return records.get(src).img;
+    pages.add(src);
+    return image(src);
+  }
+
   function preload(list, onProgress) {
     if (!list.length) {
       if (onProgress) onProgress(1);
@@ -551,7 +584,7 @@ function create(opts) {
     return { loadSlots: loadSlots, decodeSlots: decodeSlots, peakLoad: peakLoad, peakDecode: peakDecode, queued: queue.length, records: records.size };
   }
 
-  return { request: request, image: image, loaded: loaded, preload: preload, prefetch: prefetch,
+  return { request: request, image: image, fighterDetail: fighterDetail, loaded: loaded, preload: preload, prefetch: prefetch,
     enterStage: enterStage, setTransformPages: setTransformPages, setActionPages: setActionPages, status: status, debug: debug };
 }
 
@@ -575,6 +608,9 @@ root.AssetLoader = {
   frameRect: frameRect,
   atlasPath: atlasPath,
   motionPath: motionPath,
+  detailPaths: detailPaths,
+  DETAIL_OWNERS: DETAIL_OWNERS,
+  DETAIL_CELL: DETAIL_CELL,
   shadowSheet: shadowSheet,
   portraits: PORTRAITS,
   groups: groups,

@@ -59,8 +59,9 @@ function drawRoster(g, app, ui) {
     if (ui.canEditSeat(slot)) hit(x, 45, 146, 26, () => ui.openRoster(i, focus.dev),null,label);
   });
 
-  M.fighters.forEach((fighter, fid) => {
-    const x = 14 + fid % COLS * 96, y = 81 + Math.floor(fid / COLS) * 61;
+  ui.playableFids.forEach((fid, index) => {
+    const fighter = M.fighters[fid];
+    const x = 14 + index % COLS * 96, y = 81 + Math.floor(index / COLS) * 61;
     const hovered = fid === focus.fid && !focus.gear;
     const selected = seat.fid === fid;
     rect(g, x, y, 90, 55, hovered ? GOLD : selected ? S.SLOT_COLORS[focus.slot] : '#554863');
@@ -132,14 +133,16 @@ function input(app, ui, keys) {
     if (keys.d) focus.gear = 'weapon';
     return;
   }
-  const count = M.fighters.length;
-  if (keys.l) focus.fid = (focus.fid + count - 1) % count;
-  if (keys.r) focus.fid = (focus.fid + 1) % count;
-  if (keys.u && focus.fid >= COLS) focus.fid -= COLS;
+  const count = ui.playableFids.length;
+  let index = Math.max(0, ui.playableFids.indexOf(focus.fid));
+  if (keys.l) index = (index + count - 1) % count;
+  if (keys.r) index = (index + 1) % count;
+  if (keys.u && index >= COLS) index -= COLS;
   if (keys.d) {
-    if (focus.fid + COLS >= count) focus.gear = 'classId';
-    else focus.fid += COLS;
+    if (index + COLS >= count) focus.gear = 'classId';
+    else index += COLS;
   }
+  focus.fid = ui.playableFids[index];
   if (keys.ok || keys.a) ui.selectFighter(focus.slot, focus.fid);
 }
 
