@@ -16,7 +16,10 @@ const byShape = {
     sproto2569:198:73:9 sproto2789:200:75:11 sproto2884:201:76:12 sproto3215:203:80:0 vaudream:204:83:3
     uncmasterflex:205:84:4 urmometh:207:87:7 chaton:208:88:8 loadthebags:209:89:9 captainhowdy:211:91:11
     sprotosales:212:92:12 sprog:213:93:13 jasper:214:94:14 aaron:215:95:15 brainsprot:216:96:0 sober:217:98:2
-    olnoname:218:100:4 greatcharly:219:101:5`,
+    olnoname:218:100:4 greatcharly:219:101:5 duo:268:21:5 sproto282:269:38:6 sproto704:270:41:9 sproto832:271:45:13
+    sproto1499:272:58:10 sproto1625:273:60:12 sproto2010:274:64:0 sproto2075:275:65:1 sproto2210:276:68:4
+    sproto2344:277:70:6 sproto3181:278:79:15 sproto3224:279:81:1 sproto3235:280:82:2 gryph:281:85:5 godmod3d:282:97:1
+    nosmileclown:283:99:3`,
   gift: `guest10:4`,
   ring: `corn:6 pilgrim:28 satoshi:220 sprotopotamus:135 benjamin:226 wifebeater:11 aleksander:232 sproteth:27
     danocrypto:235 nomis:223 saburdo:221 stoto:221 tdeth:246 melo:231 wireitwell:220 cryptoviking420:250
@@ -61,9 +64,10 @@ const byShape = {
   skullBones: `pirate:224`,
   darkRing: `buddhashadow:236`,
   arrow: `rmacpdx:243 spruto:243 rektina:243 davidcd:243 infinitysplitter:243 bitcoind1rk:243`,
-  needle: `azkarah:244 ghostsprotocol:244 samixsproto:244 hdizzy:244 felixsprotoarc:244`,
+  needle: `azkarah:244 ghostsprotocol:244 samixsproto:244 hdizzy:244 felixsprotoarc:244 twinnyneutron:244`,
   lowerTorsoBolt: `lowernipple:262`,
   catToss: `stonedalabamahuman:264`,
+  twin: `zepump:12 peterpan:12 solanadelray-duo:12`,
 };
 // Animated shots are keyed by the first atlas cell. Repeated indices preserve frame holds.
 const flight = {
@@ -75,29 +79,35 @@ const flight = {
     125,126,127,128,129,130,131,132,133,134],
   137: [137,138,139,140,141,142,140,143,144,145,146,147],
   264: [264,265,266,267],
+  12: [12,13,14,15,15,16,14,13,12,17,18,19,19,18,20,21,22,23,16,15,15,16,14,22,24,
+    17,18,19,19,18,17,24,22,14,16,15,15,16,23,22,21,20,18,19,19,18,17,12,13,14,
+    16,15,15,14,13,12,21,20,19,19,18,20,21,12,23,16,15,15,16,14,13,24,17,18,19,
+    19,18,17,24,22,23,16,15,15,16,23,22,24,20,18,19,19,18,17,24,13,14,16,15,15,
+    14,23,12,21,20,18,19,19,20,21],
 };
 const overrides = {
   dumpstar: {size: 35},
   sproto3106: {aim: false, size: 35},
   vamp: {size: 35},
   guest09: {size: 35},
-  guest10: {size: 35},
   rivet: {size: 35},
+  sproto1011: {size: 41},
+  captainhowdy: {size: 40},
+  guest10: {size: 35},
   vela: {spin: 8.4},
   anni: {size: 34},
+  theo: {aim: false, mirrorX: true},
   highsproto: {wobble: [0.15,19.2]},
   michael: {spin: 5.4},
-  sproto1011: {size: 41},
   sproto1601: {aim: false, wobble: [0.12,14.4]},
   sproto2531: {aim: false, mirrorX: true},
   sproto2616: {spin: 3.3},
   vitaliketh: {aim: false, spin: 6.6},
   sisma: {aim: false, size: 47},
-  captainhowdy: {size: 40},
   pirate: {spin: 11.4},
   buddhashadow: {spin: 2.7},
-  theo: {aim: false, mirrorX: true},
   stonedalabamahuman: {frameMs: 66.66666666666667, aim: false, mirrorX: true},
+  'solanadelray-duo': {size: 41},
 };
 const registry = {};
 for (const [shape, members] of Object.entries(byShape)) {

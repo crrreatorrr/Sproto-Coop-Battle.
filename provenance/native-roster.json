@@ -25,6 +25,7 @@
     "solanadelray",
     "twinnyneutron"
   ],
+  "pairedImports": "The multi-body fighters excluded from this single-body import are registered separately. See paired-fighters/ for source bodies and frame provenance.",
   "registeredSlots": "tools/native-roster.json",
   "poseAtlas": "public/fighters/pose-atlas.json",
   "poseAtlasSHA256": "31c9de7202a058731b26689cc97fa020522115c3940ddb6c3d1eab0f47b5532a",
@@ -35,6 +36,6 @@
   "sourcePixelFormat": "Lossless WebP with original RGBA texels and palette. Native frame tables retain source anchors, facing and registration. Compact atlases provide a temporary fallback.",
   "reservedSlots": {
     "aktree": "replaced by aktree-reborn",
-    "solanadelray": "excluded multi-body fighter"
+    "solanadelray": "paired team registered separately as solanadelray-duo"
   }
 }

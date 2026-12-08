@@ -140,7 +140,8 @@ function welcome(handle) {
   // A banked lobby backed by the previous server only offers fighters it can simulate.
   require('../public/js/manifest.js');
   const previousPin = '3699a75333ca158af854c9b68ab2ed8817823958833a24642ff3440a05fe08b5';
-  for (const fingerprint of [previousPin, NetHub.FINGERPRINT]) {
+  const singlePin = '658a844079162287e6343e114becf24bf00df9f02b3243327d15bd971e952e17';
+  for (const [fingerprint, count] of [[previousPin, 24], [singlePin, 235], [NetHub.FINGERPRINT, 255]]) {
     const { rt, handle } = fakeHub({ version: { enabled: true, protocol: NetHub.PROTOCOL, fingerprint } });
     const call = rt.rpc.bind(rt);
     rt.rpc = async (id, args) => {
@@ -157,9 +158,10 @@ function welcome(handle) {
     ctl.claim('k1');
     await ctl.createRoom();
     const offered = ctl.view().playableFids.map(i => MANIFEST.fighters[i].id);
-    assert.strictEqual(offered.length, fingerprint === previousPin ? 24 : 235);
+    assert.strictEqual(offered.length, count);
     assert.ok(!offered.includes('aktree') && !offered.includes('solanadelray'));
-    assert.strictEqual(offered.includes('aktree-reborn'), fingerprint === NetHub.FINGERPRINT);
+    assert.strictEqual(offered.includes('aktree-reborn'), fingerprint !== previousPin);
+    assert.strictEqual(offered.includes('solanadelray-duo'), fingerprint === NetHub.FINGERPRINT);
     assert.ok(sent.some(msg => msg.t === 'hello' && msg.fingerprint === fingerprint));
     await ctl.leave();
   }

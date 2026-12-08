@@ -298,6 +298,108 @@ function pose(o, id, weapon, native) {
   return authoredPose(o, id, weapon, base, native);
 }
 
+// One simulated seat has one collision origin. The second combo stroke exchanges
+// the partners' positions before contact; roles and offsets are snapshot-derived.
+const PAIR_POSES = {
+  idle:[0,1], walk:[32,33,34,35,36,37,38,39], jab:[11,12,12,13],
+  heavy:[13,15,15,12,26,13], cast:[29,27,30,13], ranged:[29,27,30,13],
+  special:[7,11,12,13,15,29,30,13], recoil:[0,24,24,7,0], defeat:[24,7,20,20,7,0],
+};
+// Rightmost phase-two ink of grip-centred gear atlas cells, measured from x=32.
+const PAIR_TIP = {0:32,1:32,2:4,3:29,4:30,5:32,24:32,25:32,26:32,27:32,28:32,29:23,30:31,31:31,32:30,33:30,34:30};
+function pairTipLength(o, weapon) {
+  const row = CLASS_ROWS[o.cl]?.[weapon.gear] ?? WEAPON_ROWS[weapon.id];
+  if (row !== undefined) return PAIR_TIP[row];
+  const art = R.weapon(weapon.id);
+  return art.c.width - art.gx;
+}
+
+function pairLayout(o, w, meta) {
+  const f = M.fighters[o.f], t = o.t, scale = R.fighterScale;
+  const melee = o.st === 'attack' && w;
+  const second = melee && o.cb === 2;
+  const casting = o.st === 'cast' || o.st === 'shoot' || o.st === 'heal';
+  const hit = melee ? w.startup + 1 : 0;
+  const end = melee ? w.startup + w.active + w.recovery + (o.cb === 3 ? 6 : 0) : 1;
+  const plant = melee ? ease(unit(t / hit)) *
+    (1 - ease(unit((t - w.startup - w.active) / Math.max(1,end - w.startup - w.active)))) : 0;
+  const timing = casting ? S.classMoveTiming(o.cl, o.w, Boolean(o.ab)) : null;
+  const spacing = (meta?.spacing || 61.2) * scale / 2;
+  // Solana's approved down animation uses upright reaction art and a foot pivot.
+  // Hold that pose until a real revive advances; other pairs have authored falls.
+  const solanaDown = f.id === 'solanadelray-duo' && ['down','dead','knock','lying'].includes(o.st);
+  const downAge = o.st === 'down' && Number.isFinite(o.dt) ? Math.max(t, S.DOWN_TICKS - o.dt) : t;
+  const rising = o.st === 'down' ? unit(((o.rv || 0) - (S.REVIVE_TICKS - 17)) / 17) : 0;
+  const base = pose(o, w?.id, w);
+  const members = [0,1].map(i => {
+    const member = meta?.pair?.[i];
+    const active = melee && (second ? i === 1 : i === 0);
+    let action = 'idle', progress = (t / 52 + i * .23) % 1, contactTick = 0, duration = 1;
+    if (active) { action = second ? 'heavy' : 'jab'; contactTick = hit; duration = end; }
+    else if (melee && second) { action = 'recoil'; progress = Math.sin(Math.PI * unit(t / end)) * .65; }
+    else if (casting) { action = o.st === 'shoot' ? 'ranged' : 'cast'; contactTick = timing.windup; duration = timing.duration; }
+    else if (o.st === 'walk') { action = 'walk'; progress = (t / 40 + i * .25) % 1; }
+    else if (o.st === 'special') { action = 'special'; progress = unit(t / 36); }
+    else if (o.st === 'hit') { action = 'recoil'; progress = unit(t / 17); }
+    else if (['down','dead','lying','knock'].includes(o.st)) {
+      action = 'defeat';
+      progress = solanaDown ? Math.min(.48,downAge*1.75/66) + rising*.51 : Math.min(.68, t / 25);
+    } else if (o.st !== 'idle' && !melee) action = null;
+    let compact = member?.compact ?? i * 40, index;
+    let nativePose;
+    if (action) {
+      const seq = member?.actions?.[action] || PAIR_POSES[action];
+      const contact = member?.contact?.[action] ?? ({jab:1, heavy:3, cast:2, ranged:2})[action];
+      if (contactTick) {
+        index = t < contactTick ? Math.floor(t * contact / contactTick)
+          : contact + Math.floor((t - contactTick) * (seq.length - contact) / Math.max(1,duration - contactTick));
+      } else index = Math.floor(progress * seq.length);
+      index = Math.min(seq.length - 1, Math.max(0,index));
+      nativePose = member ? seq[index] : null;
+      compact += PAIR_POSES[action][Math.min(PAIR_POSES[action].length-1,Math.floor(index*PAIR_POSES[action].length/seq.length))];
+    } else {
+      const local = root.AssetLoader.poseIndex(base.pose);
+      const fallback = local >= 0 && local < 40 ? local : 0;
+      nativePose = member ? member.start + fallback : null;
+      compact += fallback;
+    }
+    compact = meta?.compactFrames?.[nativePose] ?? compact;
+    const hand = meta?.hands[nativePose] || f.hands[i] || f.hands[0];
+    const p = { ...base, pose:nativePose, phase:0, ang:-38, swoosh:false, lying:false, tilt:false };
+    let x = i ? -spacing : spacing, floor = i ? -2 : 2, lift = 0;
+    if (melee) {
+      if (active) {
+        const target = w.reach + (o.cb === 3 ? 8 : 0) - (hand[0] - 3 - f.foot[0]) * scale - pairTipLength(o,w);
+        x = blend(x, target, plant);
+        p.ang = t < hit ? blend(-38,-124,ease(unit(t / Math.max(1,w.startup)))) :
+          t === hit ? 0 : blend(14, -38, ease(unit((t-hit)/(end-hit))));
+        p.phase = t < hit ? (t === 0 ? 0 : 1) : t <= w.startup + w.active ? 2 : 3;
+        p.swoosh = p.phase === 2;
+      } else if (second) x = blend(x,-spacing-7,plant);
+      if (second) floor = blend(floor,i ? 3 : -3,plant);
+    } else if (casting) {
+      const plant = ease(unit(t / timing.windup)) * (1 - ease(unit((t - timing.windup - 2) / Math.max(1,timing.duration - timing.windup - 2))));
+      // Align the lead's authored glove to fireClassShot's actual (12,-24) origin.
+      if (!i) {
+        x = blend(x,12 - (hand[0] - f.foot[0]) * scale,plant);
+        lift = plant * (-24 - (hand[1] - f.foot[1]) * scale - floor);
+      } else x -= plant * 8;
+      p.ang = 28;
+    } else if (o.st === 'special') { p.ang = base.ang; p.swoosh = base.swoosh; }
+    if (solanaDown) p.bodyAngle = (i ? -.84 : .84) * Math.min(1,downAge/16,1-rising);
+    return { i, x, floor, lift, hand, P:p, pose:nativePose, compact, active, facing:member?.facing || 1 };
+  });
+  if (melee) {
+    const attacker = members[second ? 1 : 0], partner = members[second ? 0 : 1];
+    partner.x = blend(partner.x,Math.min(partner.x,attacker.x-spacing),plant);
+  }
+  if (second) {
+    // Lift the crossing partner as their horizontal silhouettes overlap.
+    members[1].lift -= 13 * (1 - ease(unit(Math.abs(members[0].x-members[1].x) / Math.max(1,spacing*1.3))));
+  }
+  return members.sort((a,b) => a.floor-b.floor);
+}
+
 // The ball and grip are cropped from the original Coop flail. Five links bend
 // from the turning handle toward the lagging head, including during recovery.
 function flail(g, o, P) {
@@ -1247,12 +1349,12 @@ function drawWorld(g, snap, opts) {
     if (p.st === 'dead' || p.c === 'none') continue;
     const sx = p.x - camX, sy = FLOOR_TOP + p.y;
     list.push({ y: p.y - (p.st === 'down' ? 1 : 0), d: () => {
-      shadow(g, sx, sy, p.st === 'ufo' ? 26 : 13);
+      if (p.st === 'ufo' || !M.fighters[p.f]?.paired) shadow(g, sx, sy, p.st === 'ufo' ? 26 : 13);
       g.fillStyle = S.SLOT_COLORS[p.s]; g.fillRect(sx - 9, sy + 2, 18, 2);
       if (p.st === 'ufo') { drawUfo(g, p, sx, sy - p.z - 6); }
       else {
         const blink = p.inv > 0 && p.st !== 'attack' && Math.floor(p.inv / 3) % 2;
-        drawFighter(g, p, sx, sy - p.z, variantOf(snap, p), S.WEAPONS[p.w].id, S.WEAPONS[p.w], blink ? 0.45 : 1);
+        drawFighter(g, p, sx, sy - p.z, variantOf(snap, p), S.WEAPONS[p.w].id, S.WEAPONS[p.w], blink ? 0.45 : 1, true);
       }
       const tagY = sy - p.z - (p.st === 'ufo' ? 60 : 72);
       text(g, 'P' + (p.s + 1), sx, tagY, 6, S.SLOT_COLORS[p.s], 'center');
@@ -1350,5 +1452,5 @@ function interpolateSnapshot(a, b, k) {
   });
 }
 
-root.RenderFx = { pose, gear, trail, makeStageWeapon, drawFallbackBackground, drawWorld, drawSummary, interpolateSnapshot };
+root.RenderFx = { pose, pairLayout, gear, trail, makeStageWeapon, drawFallbackBackground, drawWorld, drawSummary, interpolateSnapshot };
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -218,6 +218,17 @@ async function main() {
     const onlineSlots = await host.evaluate(() => window.SprotoApp.slots.map(slot => slot.ctrl));
     summary.onlineSlots = onlineSlots;
     if (onlineSlots.length !== 4) throw new Error('online room lost a seat');
+    await guest.keyboard.press('Slash');
+    await guest.waitForFunction(() => window.SprotoApp.roster?.slot === 1);
+    for (let page = 1; page < pages; page++) {
+      await guest.getByRole('button', { name: 'NEXT >', exact: true }).click();
+      await guest.getByRole('button', { name: labels[roster[page * 12]], exact: true }).waitFor();
+    }
+    const lastTeam = roster.at(-1);
+    await guest.getByRole('button', { name: labels[lastTeam], exact: true }).click();
+    await host.waitForFunction(fid => SprotoApp.slots.some(slot => slot.ctrl === 'remote' && slot.fid === fid), lastTeam);
+    await guest.getByRole('button', { name: 'DONE', exact: true }).click();
+    await guest.waitForFunction(() => !window.SprotoApp.roster);
     const remoteClass = () => host.evaluate(() => window.SprotoApp.slots.find(slot => slot.ctrl === 'remote').classId);
     for (let i = 0; i < 4 && await remoteClass() !== 'healer'; i++) {
       const role = await remoteClass();
@@ -232,6 +243,9 @@ async function main() {
     await host.waitForFunction(() => window.SprotoApp.screen === 'stages', null, { timeout: 5000 });
     await host.keyboard.press('KeyF');
     await guest.waitForFunction(() => window.SprotoApp.screen === 'game' && window.SprotoApp.snap, null, { timeout: 10000 });
+    await guest.waitForFunction(fid => SprotoApp.snap.players[1].f === fid, lastTeam);
+    await host.waitForFunction(fid => SprotoApp.sim.players[1].fid === fid, lastTeam);
+    summary.remoteTeamInBattle = labels[lastTeam];
     await host.evaluate(() => {
       const sim = window.SprotoApp.sim;
       sim.players[0].hp = 30;
