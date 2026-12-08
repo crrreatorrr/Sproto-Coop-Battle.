@@ -5,10 +5,12 @@
   'use strict';
   var PROTOCOL = 1;
   var GAME_ID = 'sproto-coop-battle';
-  var FINGERPRINT = '658a844079162287e6343e114becf24bf00df9f02b3243327d15bd971e952e17';
-  // The 25-fighter hub and this client share the same player wire format and the first 26 slots.
-  var PREVIOUS_ROSTER_PIN = '3699a75333ca158af854c9b68ab2ed8817823958833a24642ff3440a05fe08b5';
-  var PREVIOUS_ROSTER_SLOTS = 26;
+  var FINGERPRINT = '215e37dfc3dde16f03aecea79e3180a340b057d10c1e8ac5dd5fa1e2bb7ea98f';
+  // Earlier hub pins share these leading wire slots; the host owns the newer roster.
+  var LEGACY_ROSTER_SLOTS = new Map([
+    ['3699a75333ca158af854c9b68ab2ed8817823958833a24642ff3440a05fe08b5', 26],
+    ['658a844079162287e6343e114becf24bf00df9f02b3243327d15bd971e952e17', 237],
+  ]);
   var OP = {
     HELLO: 1, WELCOME: 2, READY: 3, START: 4, INPUT: 10, SNAPSHOT: 11, SEATS: 12,
     REJECT: 13, RESUME: 14, END: 15, RELEASE: 16, PING: 17, PONG: 18, COMMAND: 19, RECEIPT: 20,
@@ -787,7 +789,7 @@
         emit();
         return false;
       }
-      if (version.protocol !== PROTOCOL || (version.fingerprint !== FINGERPRINT && version.fingerprint !== PREVIOUS_ROSTER_PIN)) {
+      if (version.protocol !== PROTOCOL || (version.fingerprint !== FINGERPRINT && !LEGACY_ROSTER_SLOTS.has(version.fingerprint))) {
         state.phase = 'dark';
         state.banked = false;
         state.message = 'Sim version does not match this client';
@@ -795,7 +797,7 @@
         return false;
       }
       state.fingerprint = version.fingerprint;
-      state.playableFids = playableFids(version.fingerprint === PREVIOUS_ROSTER_PIN ? PREVIOUS_ROSTER_SLOTS : undefined);
+      state.playableFids = playableFids(LEGACY_ROSTER_SLOTS.get(version.fingerprint));
       // A controller can visit different hub versions during the same client session.
       [state.picks, state.cpuPicks].forEach(function (picks) {
         Object.keys(picks).forEach(function (key) {

@@ -262,6 +262,29 @@ export function analyzeStreamedMedia(manifest, registry, files) {
         throw Error('invalid native texture page: ' + src);
       return page;
     });
+    if (fighter.paired) {
+      if (!Array.isArray(meta.pair) || meta.pair.length !== 2 || !Number.isFinite(meta.spacing) || meta.spacing <= 0 ||
+          !Array.isArray(meta.compactFrames) || meta.compactFrames.length !== meta.frames.length)
+        throw Error('incomplete paired-body registration');
+      let start = 0;
+      for (const [i,body] of meta.pair.entries()) {
+        const end = start + body.count;
+        if (body.start !== start || !safe(body.count) || body.count < 40 || end > meta.frames.length ||
+            body.compact !== i*40 || ![-1,1].includes(body.facing) || body.box?.length !== 4 ||
+            !body.box.every(Number.isFinite) || !object(body.actions) || !object(body.contact))
+          throw Error('invalid paired member range');
+        if (!meta.compactFrames.slice(start,end).every(n => safe(n) && n >= i*40 && n < (i+1)*40))
+          throw Error('paired fallback addresses the wrong body');
+        for (const name of ['idle','walk','jab','heavy','cast','ranged','special','recoil','defeat']) {
+          const action = body.actions[name], contact = body.contact[name];
+          if (!Array.isArray(action) || !action.length || !action.every(n=>safe(n) && n >= start && n < end) ||
+              (['jab','heavy','cast','ranged'].includes(name) && !(safe(contact) && contact < action.length)))
+            throw Error('invalid paired '+name+' action');
+        }
+        start = end;
+      }
+      if (start !== meta.frames.length) throw Error('unowned paired frames');
+    }
     let maxTint = 0;
     for (const [i, frame] of meta.frames.entries()) {
       if (!Array.isArray(frame) || frame.length !== 9 || !frame.every(Number.isFinite)) throw Error('invalid native frame ' + i);
@@ -285,7 +308,7 @@ export function analyzeStreamedMedia(manifest, registry, files) {
       largestNativePage = Math.max(largestNativePage, file.bytes);
     }
     largestNativeTint = Math.max(largestNativeTint, maxTint);
-    return meta.frames.length;
+    return fighter.paired ? 80 : meta.frames.length;
   }
   for (const fighter of manifest.fighters || []) {
     let decoded = 0, nativeFrames = 0;

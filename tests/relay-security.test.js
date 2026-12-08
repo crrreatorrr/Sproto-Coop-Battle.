@@ -179,6 +179,10 @@ async function main() {
     const peer = await nextMsg(host);
     check(peer.t === 'peer' && peer.name === 'TesterNameTh' && peer.id === joined.id, 'name capped at 12');
 
+    guest.send(JSON.stringify({ t: 'pick', key: 'fid', fid: 256, dev: 'k2' }));
+    const lastTwin = await nextMsg(host);
+    check(lastTwin.fid === 256 && lastTwin.from === joined.id, 'roster indices above 255 reach the host');
+
     guest.send(JSON.stringify({ t: 'in', inp: { k2: 1 }, from: 999 }));
     const forwarded = await nextMsg(host);
     check(forwarded.t === 'in' && forwarded.from === joined.id && forwarded.inp.k2 === 1, 'from is the socket, not the client');

@@ -90,6 +90,23 @@ function seat(session, slot, device, generation) {
 }
 
 {
+  const session = banked();
+  seat(session, 0, 'k1');
+  const teammates = session.state.players.slice(1).map(p => p.fid);
+  const pairs = MANIFEST.fighters.filter(f => f.paired);
+  assert.strictEqual(pairs.length, 20);
+  for (const pair of pairs) {
+    const pick = { accountId: 'ken', generation: 1, slot: 0, fighter: pair.id };
+    assert.strictEqual(CoopProtocol.selectLoadout(session, pick, 1).ok, true, pair.name);
+    const { players } = CoopProtocol.snapshotEnvelope(session).state;
+    assert.strictEqual(players.length, 4);
+    assert.strictEqual(players[0].f, MANIFEST.fighters.indexOf(pair));
+    assert.deepStrictEqual(players.slice(1).map(p => p.f), teammates);
+    assert.strictEqual(session.seats.filter(s => s.human).length, 1);
+  }
+}
+
+{
   const session = banked(11);
   const player = session.state.players[2];
   assert.ok(session.state.players.every(p => p.ctrl === 'cpu' && p.st === 'idle'));

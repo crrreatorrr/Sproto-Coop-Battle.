@@ -15,7 +15,7 @@ PER_PAGE = 32
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--source', type=Path, required=True, help='read-only Sproto Fighter checkout')
-    parser.add_argument('--staging', type=Path, required=True, help='import-native-fighters.py staging directory')
+    parser.add_argument('--staging', type=Path, nargs='+', required=True, help='body staging directories for singles and pairs')
     parser.add_argument('--group', type=Path, default=DEFAULT_ROSTER, help='ordered full import list')
     args = parser.parse_args()
     fighters = json.loads(args.group.read_text())
@@ -27,7 +27,10 @@ def main():
         for i, fighter in enumerate(fighters[start:start + PER_PAGE]):
             fid = fighter['id']
             source_id = fighter.get('sourceId', fid)
-            entry = json.loads((args.staging / fid / 'entry.json').read_text())
+            entries = [base / fid / 'entry.json' for base in args.staging if (base / fid / 'entry.json').is_file()]
+            if len(entries) != 1:
+                raise ValueError(f'{fid}: expected a single staged entry, found {len(entries)}')
+            entry = json.loads(entries[0].read_text())
             if entry['id'] != fid or entry['name'] != fighter['name']:
                 raise ValueError(f'{fid}: staged entry does not match roster')
             with Image.open(args.source / f'public/portraits/thumb/{source_id}.webp') as portrait:

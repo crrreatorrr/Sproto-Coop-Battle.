@@ -9,14 +9,14 @@
   "snapshotHz": 10,
   "snapshotMaxHz": 15,
   "files": {
-    "manifest.js": "137c63626ecd2c730346f575eac66a57fe7f7ac606c6c1b86b06a190f86b59de",
+    "manifest.js": "1e3a280fe0ae8f6dc3bfce11d1d985cd7834ab68902758b50b759657424b7555",
     "combat.js": "2a28b6791593e90c95df2d030865f24bbd538ce7a9e2c36485de81a3a0fe9add",
     "sim.js": "376eef18a19396c7dd3f1cb935d9f42cf90d5fbcbd94e0e75bd05d4ec7925cf0",
     "ai.js": "57b71db6a1e1161fc7dc8e85e9d966c205c30e1929b294c7c394265dff057035",
     "net-protocol.js": "008262448b68da62ce8e7ba3486746f26b8fa35b0a2a55813b5955928267b301"
   },
-  "bundleSha256": "d4b6626ddde29d859c49b64416fb218d4ffd92e9ff74da7ec3011fda76bcb7a5",
-  "contentSha256": "658a844079162287e6343e114becf24bf00df9f02b3243327d15bd971e952e17",
+  "bundleSha256": "0015144994916abfdbb8926c007ca90a7e8825f094c45394e4535855e7e39b43",
+  "contentSha256": "215e37dfc3dde16f03aecea79e3180a340b057d10c1e8ac5dd5fa1e2bb7ea98f",
   "goja": "github.com/dop251/goja v0.0.0-20261107161106-d6eaa50db8bc",
   "node": ">=22"
 }

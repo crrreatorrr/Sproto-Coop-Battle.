@@ -181,8 +181,9 @@ for (const [weapon, left] of [[3, true], [4, false]]) {
   assert.equal(ids.length, 254, 'the original shadow import keeps its 254 stage rows');
   assert.equal(new Set(ids).size, ids.length, 'each fighter belongs to exactly one stage');
   const newerThanShadowImport = new Set(['stonedalabamahuman']);
+  const sourceNames = { 'aktree-reborn': 'aktree', 'solanadelray-duo': 'solanadelray' };
   for (const row of MANIFEST.fighters) {
-    const sourceId = row.id === 'aktree-reborn' ? 'aktree' : row.id;
+    const sourceId = sourceNames[row.id] || row.id;
     assert.equal(ids.includes(sourceId), !newerThanShadowImport.has(sourceId), 'original shadow source for ' + sourceId);
   }
   assert.equal(roster.stages[0][0].id, 'buddhashadow');
@@ -313,11 +314,17 @@ for (const [weapon, left] of [[3, true], [4, false]]) {
   const playerSource = scope.AssetLoader.fighterProjectiles;
   const srcShot = { k: 'arrow', x: 80, y: 20, z: 24, vx: -6, vy: 2, t: 0, f: 0 };
   assert.equal(draw(snapshot, srcShot).tag, 'combat', 'cold art uses the existing shot');
-  images.set(playerSource, { tag: 'fighterProjectile', naturalWidth: 768, naturalHeight: 3264 });
+  images.set(playerSource, { tag: 'fighterProjectile', naturalWidth: 768, naturalHeight: 3456 });
   const retired = new Set(['aktree', 'solanadelray']);
   const playable = MANIFEST.fighters.filter(fighter => !retired.has(fighter.id)).map(fighter => fighter.id);
   assert.deepEqual(Object.keys(scope.CoopFighterProjectiles).sort(), playable.sort());
-  assert.equal(playable.length, 235);
+  assert.equal(playable.length, 255);
+  const profiles = scope.CoopFighterProjectiles;
+  assert.equal(profiles['solanadelray-duo'].sourceShape, 'twin');
+  assert.equal(profiles['solanadelray-duo'].frames.length, 110);
+  assert.deepEqual(profiles.zepump.frames, profiles['solanadelray-duo'].frames);
+  assert.deepEqual(profiles.peterpan.frames, profiles['solanadelray-duo'].frames);
+  assert.equal(profiles.twinnyneutron.sourceShape, 'needle');
   for (const [fid, fighter] of MANIFEST.fighters.entries()) {
     if (retired.has(fighter.id)) {
       assert.equal(draw(snapshot, { ...srcShot, f: fid }).tag, 'combat', 'retired slot keeps its fallback');

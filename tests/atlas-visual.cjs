@@ -254,7 +254,7 @@ async function paintBoss(page) {
 async function verifyNativeDrawing(page) {
   return page.evaluate(async () => {
     const loader = AssetLoader.shared(), g = document.createElement('canvas').getContext('2d');
-    const fids = MANIFEST.fighters.flatMap((f,i) => f.native ? [i] : []);
+    const fids = MANIFEST.fighters.flatMap((f,i) => f.native && !f.paired ? [i] : []);
     if (!fids.length) throw Error('missing native roster');
     const observed = [];
     const draw = g.drawImage.bind(g);
@@ -289,6 +289,68 @@ async function verifyNativeDrawing(page) {
   });
 }
 
+async function verifyPairedDrawing(page) {
+  return page.evaluate(async () => {
+    const loader=AssetLoader.shared(),g=document.createElement('canvas').getContext('2d');
+    const draws=[], paint=g.drawImage.bind(g), sleep=()=>new Promise(r=>setTimeout(r,10));
+    g.drawImage=(im,...args)=>{
+      draws.push({src:im.src || '',args,m:g.getTransform()});
+      paint(im,...args);
+    };
+    await loader.preload(['assets/fx/combat.png']);
+    const teams=MANIFEST.fighters.flatMap((f,i)=>f.paired?[i]:[]);
+    const sx=100,sy=100;
+    let contacts=0, framematches=0;
+    for (const fid of teams) {
+      const f=MANIFEST.fighters[fid];
+      let meta;
+      for (let n=0;n<300 && !meta;n++) { meta=loader.nativeMeta(f); if (!meta) await sleep(); }
+      if (!meta) throw Error(f.id+' missing pair metadata');
+      for (const st of ['attack','shoot','hit','down','idle','walk']) {
+        const w=st==='shoot'?Sim.weaponChoices('ranged',1)[0]:Sim.WEAPONS.findIndex(w=>w.id==='scimitar');
+        const weapon=Sim.WEAPONS[w],t=st==='attack'?weapon.startup+1:st==='shoot'?Sim.classMoveTiming('ranged',w,false).windup:st==='down'?90:12;
+        for (const fc of [-1,1]) for (const cb of (st==='attack'?[1,2]:[1])) {
+          const o={f:fid,fc,w,cl:weapon.classId,st,cb,t,z:0};
+          const members=RenderFx.pairLayout(o,weapon,meta);
+          const positions=()=>{
+            let after=-1;
+            for (const member of members) {
+              const [p,...rect]=meta.frames[member.pose];
+              const file='/assets/fighters/'+f.id+'/'+meta.pages[p];
+              const at=draws.findIndex((d,k)=>k>after && new URL(d.src || 'about:blank').pathname.endsWith(file) &&
+                JSON.stringify(d.args)===JSON.stringify(rect) && Math.sign(d.m.a)===fc*member.facing &&
+                Math.abs(d.m.b/d.m.a-Math.tan(member.P.bodyAngle || 0))<.001);
+              if (at<0) return false;
+              after=at;
+            }
+            return true;
+          };
+          for (let n=0;n<300;n++) {
+            draws.length=0;
+            Render.drawFighter(g,o,sx,sy,0,weapon.id,weapon,1,true);
+            if (positions()) break;
+            await sleep();
+          }
+          if (!positions()) throw Error(f.id+' missing a native '+st+' member in depth order');
+          framematches+=2;
+          if (st==='attack') {
+            const weaponDraw=draws.find(d=>d.src.includes('/fx/combat.png') && d.args[0]===128 && d.args[1]===128);
+            if (!weaponDraw) throw Error(f.id+' missing active scimitar');
+            const {args:a,m}=weaponDraw;
+            const tip=m.e+m.a*(a[4]+62*a[6]/64)+m.c*(a[5]+32*a[7]/64);
+            if (Math.abs(tip-sx-fc*weapon.reach)>1.5) throw Error(f.id+' scimitar ink misses real hit range: '+tip);
+            contacts++;
+          }
+        }
+      }
+      draws.length=0;
+      if (!Render.drawNativeHead(g,f,0,0,0,36,30,0,0,24,20) || draws.length!==2)
+        throw Error(f.id+' missing a member from the HUD/cockpit crop');
+    }
+    return {teams:teams.length,framematches,contacts};
+  });
+}
+
 async function verifyFighterProjectiles(page) {
   return page.evaluate(async () => {
     const src = AssetLoader.fighterProjectiles, loader = AssetLoader.shared();
@@ -304,10 +366,11 @@ async function verifyFighterProjectiles(page) {
     const compare = document.createElement('canvas').getContext('2d');
     compare.canvas.width = Sim.W; compare.canvas.height = Sim.H;
     compare.imageSmoothingEnabled = false;
-    let checked = 0, fighters = 0;
+    let checked = 0, fighters = 0, pairedFighters = 0, pairedPixelComparisons = 0;
     for (const [fid, fighter] of MANIFEST.fighters.entries()) {
       if (['aktree', 'solanadelray'].includes(fighter.id)) continue;
       const clip = CoopFighterProjectiles[fighter.id];
+      const previous = checked;
       const size = clip.size, half = size / 2, frameTicks = Math.round(clip.frameMs * 60 / 1000);
       const ticks = new Set(clip.frames.map((_, i) => i * frameTicks));
       ticks.add(clip.frames.length * frameTicks); // Loop back to the first cel.
@@ -338,8 +401,10 @@ async function verifyFighterProjectiles(page) {
         }
       }
       fighters++;
+      if (fighter.paired) { pairedFighters++; pairedPixelComparisons += checked - previous; }
     }
-    return { fighters, pixelComparisons: checked };
+    if (pairedFighters !== 20) throw new Error('Expected 20 playable twin teams, found ' + pairedFighters);
+    return { fighters, pixelComparisons: checked, pairedFighters, pairedPixelComparisons };
   });
 }
 
@@ -1097,6 +1162,7 @@ async function main() {
         const cells = await compareCells(opened.page);
         if (cells.bad || cells.checked !== 240) throw new Error('atlas cells differ from poses: ' + JSON.stringify(cells));
         const roster = await verifyImportedFrames(opened.page);
+        console.log('verified paired body draws', await verifyPairedDrawing(opened.page));
         console.log('verified native draws in both directions', await verifyNativeDrawing(opened.page));
         console.log('verified projectile frames', await verifyFighterProjectiles(opened.page));
         const expected = await opened.page.evaluate(() => MANIFEST.fighters.filter(f => f.cell).length);

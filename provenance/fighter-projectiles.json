@@ -3037,6 +3037,402 @@
       "source": "public/fighters/powers/alabama-cat.webp",
       "framesSampled": 4,
       "uniqueFrames": 4
+    },
+    "duo": {
+      "id": "duo",
+      "sourceFighter": "duo",
+      "name": "candles",
+      "bodies": [
+        "duo",
+        "duo-blue"
+      ],
+      "shape": "signature:21:5",
+      "color": "#ffcf45",
+      "revision": "8c3b136179ddb4cf404ebc26d8486262235863da",
+      "source": "src/powerArt.ts#drawPower",
+      "framesSampled": 1,
+      "uniqueFrames": 1,
+      "sourceSignature": {
+        "icon": "chain",
+        "detail": "fist",
+        "name": "linked duet gauntlets",
+        "color": "#6a9ee9"
+      }
+    },
+    "sproto282": {
+      "id": "sproto282",
+      "sourceFighter": "sproto282",
+      "name": "hly3",
+      "bodies": [
+        "sproto282",
+        "sproto282-companion"
+      ],
+      "shape": "signature:38:6",
+      "color": "#ff655e",
+      "revision": "8c3b136179ddb4cf404ebc26d8486262235863da",
+      "source": "src/powerArt.ts#drawPower",
+      "framesSampled": 1,
+      "uniqueFrames": 1,
+      "sourceSignature": {
+        "icon": "nunchuk",
+        "detail": "chain",
+        "name": "red-blue nunchucks",
+        "color": "#e84d55"
+      }
+    },
+    "sproto704": {
+      "id": "sproto704",
+      "sourceFighter": "sproto704",
+      "name": "bill and John",
+      "bodies": [
+        "sproto704",
+        "sproto704-companion"
+      ],
+      "shape": "signature:41:9",
+      "color": "#60aaff",
+      "revision": "8c3b136179ddb4cf404ebc26d8486262235863da",
+      "source": "src/powerArt.ts#drawPower",
+      "framesSampled": 1,
+      "uniqueFrames": 1,
+      "sourceSignature": {
+        "icon": "scepter",
+        "detail": "crown",
+        "name": "tiny-king scepter",
+        "color": "#efbd44"
+      }
+    },
+    "sproto832": {
+      "id": "sproto832",
+      "sourceFighter": "sproto832",
+      "name": "Frog and Tonic",
+      "bodies": [
+        "sproto832",
+        "sproto832-companion"
+      ],
+      "shape": "signature:45:13",
+      "color": "#60aaff",
+      "revision": "8c3b136179ddb4cf404ebc26d8486262235863da",
+      "source": "src/powerArt.ts#drawPower",
+      "framesSampled": 1,
+      "uniqueFrames": 1,
+      "sourceSignature": {
+        "icon": "planet",
+        "detail": "button",
+        "name": "orbital eyes",
+        "color": "#6a9ee9"
+      }
+    },
+    "sproto1499": {
+      "id": "sproto1499",
+      "sourceFighter": "sproto1499",
+      "name": "Dancing Partners",
+      "bodies": [
+        "sproto1499",
+        "sproto1499-companion"
+      ],
+      "shape": "signature:58:10",
+      "color": "#60aaff",
+      "revision": "8c3b136179ddb4cf404ebc26d8486262235863da",
+      "source": "src/powerArt.ts#drawPower",
+      "framesSampled": 1,
+      "uniqueFrames": 1,
+      "sourceSignature": {
+        "icon": "domino",
+        "detail": "teeth",
+        "name": "twin-tooth domino",
+        "color": "#6a9ee9"
+      }
+    },
+    "sproto1625": {
+      "id": "sproto1625",
+      "sourceFighter": "sproto1625",
+      "name": "schizos",
+      "bodies": [
+        "sproto1625",
+        "sproto1625-companion"
+      ],
+      "shape": "signature:60:12",
+      "color": "#60aaff",
+      "revision": "8c3b136179ddb4cf404ebc26d8486262235863da",
+      "source": "src/powerArt.ts#drawPower",
+      "framesSampled": 1,
+      "uniqueFrames": 1,
+      "sourceSignature": {
+        "icon": "pin",
+        "detail": "bow",
+        "name": "duet juggling pin",
+        "color": "#efbd44"
+      }
+    },
+    "sproto2010": {
+      "id": "sproto2010",
+      "sourceFighter": "sproto2010",
+      "name": "Tartarian Soldiers",
+      "bodies": [
+        "sproto2010",
+        "sproto2010-companion"
+      ],
+      "shape": "signature:64:0",
+      "color": "#60aaff",
+      "revision": "8c3b136179ddb4cf404ebc26d8486262235863da",
+      "source": "src/powerArt.ts#drawPower",
+      "framesSampled": 1,
+      "uniqueFrames": 1,
+      "sourceSignature": {
+        "icon": "pinwheel",
+        "detail": "sun",
+        "name": "red-yellow pinwheel",
+        "color": "#efbd44"
+      }
+    },
+    "sproto2075": {
+      "id": "sproto2075",
+      "sourceFighter": "sproto2075",
+      "name": "Twinners",
+      "bodies": [
+        "sproto2075",
+        "sproto2075-companion"
+      ],
+      "shape": "signature:65:1",
+      "color": "#60aaff",
+      "revision": "8c3b136179ddb4cf404ebc26d8486262235863da",
+      "source": "src/powerArt.ts#drawPower",
+      "framesSampled": 1,
+      "uniqueFrames": 1,
+      "sourceSignature": {
+        "icon": "medal",
+        "detail": "shield",
+        "name": "vest relay medal",
+        "color": "#efbd44"
+      }
+    },
+    "sproto2210": {
+      "id": "sproto2210",
+      "sourceFighter": "sproto2210",
+      "name": "Suburban Couple",
+      "bodies": [
+        "sproto2210",
+        "sproto2210-companion"
+      ],
+      "shape": "signature:68:4",
+      "color": "#60aaff",
+      "revision": "8c3b136179ddb4cf404ebc26d8486262235863da",
+      "source": "src/powerArt.ts#drawPower",
+      "framesSampled": 1,
+      "uniqueFrames": 1,
+      "sourceSignature": {
+        "icon": "mitten",
+        "detail": "sun",
+        "name": "giant yellow mitten",
+        "color": "#efbd44"
+      }
+    },
+    "sproto2344": {
+      "id": "sproto2344",
+      "sourceFighter": "sproto2344",
+      "name": "Sproto #2344",
+      "bodies": [
+        "sproto2344",
+        "sproto2344-companion"
+      ],
+      "shape": "signature:70:6",
+      "color": "#60aaff",
+      "revision": "8c3b136179ddb4cf404ebc26d8486262235863da",
+      "source": "src/powerArt.ts#drawPower",
+      "framesSampled": 1,
+      "uniqueFrames": 1,
+      "sourceSignature": {
+        "icon": "heart",
+        "detail": "cape",
+        "name": "red-blue heart brooch",
+        "color": "#e84d55"
+      }
+    },
+    "sproto3181": {
+      "id": "sproto3181",
+      "sourceFighter": "sproto3181",
+      "name": "10 Inu",
+      "bodies": [
+        "sproto3181",
+        "sproto3181-companion"
+      ],
+      "shape": "signature:79:15",
+      "color": "#60aaff",
+      "revision": "8c3b136179ddb4cf404ebc26d8486262235863da",
+      "source": "src/powerArt.ts#drawPower",
+      "framesSampled": 1,
+      "uniqueFrames": 1,
+      "sourceSignature": {
+        "icon": "satellite",
+        "detail": "mask",
+        "name": "stomach-creature satellite",
+        "color": "#6a9ee9"
+      }
+    },
+    "sproto3224": {
+      "id": "sproto3224",
+      "sourceFighter": "sproto3224",
+      "name": "Comedy Club",
+      "bodies": [
+        "sproto3224",
+        "sproto3224-companion"
+      ],
+      "shape": "signature:81:1",
+      "color": "#60aaff",
+      "revision": "8c3b136179ddb4cf404ebc26d8486262235863da",
+      "source": "src/powerArt.ts#drawPower",
+      "framesSampled": 1,
+      "uniqueFrames": 1,
+      "sourceSignature": {
+        "icon": "bow",
+        "detail": "teeth",
+        "name": "red bow-tie blade",
+        "color": "#e84d55"
+      }
+    },
+    "sproto3235": {
+      "id": "sproto3235",
+      "sourceFighter": "sproto3235",
+      "name": "Cyclops and Joey",
+      "bodies": [
+        "sproto3235",
+        "sproto3235-companion"
+      ],
+      "shape": "signature:82:2",
+      "color": "#60aaff",
+      "revision": "8c3b136179ddb4cf404ebc26d8486262235863da",
+      "source": "src/powerArt.ts#drawPower",
+      "framesSampled": 1,
+      "uniqueFrames": 1,
+      "sourceSignature": {
+        "icon": "horn",
+        "detail": "grin",
+        "name": "lip trumpet",
+        "color": "#e84d55"
+      }
+    },
+    "gryph": {
+      "id": "gryph",
+      "sourceFighter": "gryph",
+      "name": "gryph",
+      "bodies": [
+        "gryph",
+        "gryph-companion"
+      ],
+      "shape": "signature:85:5",
+      "color": "#60aaff",
+      "revision": "8c3b136179ddb4cf404ebc26d8486262235863da",
+      "source": "src/powerArt.ts#drawPower",
+      "framesSampled": 1,
+      "uniqueFrames": 1,
+      "sourceSignature": {
+        "icon": "crest",
+        "detail": "bow",
+        "name": "duet F crest",
+        "color": "#6a9ee9"
+      }
+    },
+    "godmod3d": {
+      "id": "godmod3d",
+      "sourceFighter": "godmod3d",
+      "name": "GodMod3D.eth",
+      "bodies": [
+        "godmod3d",
+        "godmod3d-companion"
+      ],
+      "shape": "signature:97:1",
+      "color": "#60aaff",
+      "revision": "8c3b136179ddb4cf404ebc26d8486262235863da",
+      "source": "src/powerArt.ts#drawPower",
+      "framesSampled": 1,
+      "uniqueFrames": 1,
+      "sourceSignature": {
+        "icon": "heart",
+        "detail": "eye",
+        "name": "cyclops heart sigil",
+        "color": "#6a9ee9"
+      }
+    },
+    "nosmileclown": {
+      "id": "nosmileclown",
+      "sourceFighter": "nosmileclown",
+      "name": "𝕹𝖔𝖘𝖒𝖎𝖑𝖊𝖈𝖑𝖔𝖜𝖓",
+      "bodies": [
+        "nosmileclown",
+        "nosmileclown-companion"
+      ],
+      "shape": "signature:99:3",
+      "color": "#60aaff",
+      "revision": "8c3b136179ddb4cf404ebc26d8486262235863da",
+      "source": "src/powerArt.ts#drawPower",
+      "framesSampled": 1,
+      "uniqueFrames": 1,
+      "sourceSignature": {
+        "icon": "jester",
+        "detail": "horn",
+        "name": "clown horn cap",
+        "color": "#6a9ee9"
+      }
+    },
+    "zepump": {
+      "id": "zepump",
+      "sourceFighter": "zepump",
+      "name": "H.E. ZEPUMP",
+      "bodies": [
+        "zepump",
+        "zepump-companion"
+      ],
+      "shape": "twin",
+      "color": "#ffe34b",
+      "revision": "8c3b136179ddb4cf404ebc26d8486262235863da",
+      "source": "src/powerArt.ts#drawPower",
+      "framesSampled": 110,
+      "uniqueFrames": 13
+    },
+    "peterpan": {
+      "id": "peterpan",
+      "sourceFighter": "peterpan",
+      "name": "0xPeterPan",
+      "bodies": [
+        "peterpan",
+        "peterpan-companion"
+      ],
+      "shape": "twin",
+      "color": "#ffe844",
+      "revision": "8c3b136179ddb4cf404ebc26d8486262235863da",
+      "source": "src/powerArt.ts#drawPower",
+      "framesSampled": 110,
+      "uniqueFrames": 13
+    },
+    "solanadelray-duo": {
+      "id": "solanadelray-duo",
+      "sourceFighter": "solanadelray",
+      "name": "Solana Del Ray",
+      "bodies": [
+        "solanadelray",
+        "solanadelray-companion"
+      ],
+      "shape": "twin",
+      "color": "#ffe353",
+      "revision": "8c3b136179ddb4cf404ebc26d8486262235863da",
+      "source": "src/powerArt.ts#drawPower",
+      "framesSampled": 110,
+      "uniqueFrames": 13
+    },
+    "twinnyneutron": {
+      "id": "twinnyneutron",
+      "sourceFighter": "twinnyneutron",
+      "name": "twinny neutron",
+      "bodies": [
+        "twinnyneutron",
+        "twinnyneutron-companion"
+      ],
+      "shape": "needle",
+      "color": "#f0a6df",
+      "revision": "8c3b136179ddb4cf404ebc26d8486262235863da",
+      "source": "src/powerArt.ts#drawPower",
+      "framesSampled": 1,
+      "uniqueFrames": 1
     }
   },
   "mainCrossCheck": {
@@ -3051,5 +3447,10 @@
     "projections": "Pixels drawn directly by powerArt.ts at native simulation frame ages. Rotating, wobbling and mirror-only shapes follow the source transforms. Preserve existing Coop shot movement and damage. The mind beam is rendered at projectile length with the upstream mindBeamArt.ts renderer, and the disconnected stream uses its native airborne cel.",
     "retainedSheetCells": 137
   },
-  "legacyRevision": "d1a1d9c6f9ff91635e6dd32a6ad1a020aef29f02"
+  "legacyRevision": "d1a1d9c6f9ff91635e6dd32a6ad1a020aef29f02",
+  "pairedRoster": {
+    "revision": "8c3b136179ddb4cf404ebc26d8486262235863da",
+    "bodies": "src/sim/roster.ts#bodyAtlasIds",
+    "sourceSelection": "Each pair uses its own native COMBAT_STYLES projectile. The three twin shapes share their original 110-tick red/blue pulse sequence. The original Solana Del Ray team uses the new solanadelray-duo slot."
+  }
 }

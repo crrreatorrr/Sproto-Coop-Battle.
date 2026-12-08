@@ -219,6 +219,7 @@ def main():
     args = parser.parse_args()
     raw = json.loads(args.group.read_text())
     group = [(dict(id=row) if isinstance(row,str) else row) for row in raw]
+    group = [row for row in group if not row.get('paired')]
     manifest = (args.source / 'public/fighters/pose-atlas.json').read_bytes()
     if args.revision == SOURCE_REVISION and hashlib.sha256(manifest).hexdigest() != POSE_ATLAS_SHA256:
         raise ValueError('Source pose manifest does not match the pinned Sproto Fighter revision')

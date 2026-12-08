@@ -173,6 +173,21 @@ function drawNative(g, sheet, frame, facing, variant) {
 function drawNativeHead(g, f, variant, sx, sy, sw, sh, dx, dy, dw, dh) {
   if (!f.native) return false;
   const meta = loader().nativeMeta(f);
+  if (f.paired) {
+    const fid = M.fighters.indexOf(f);
+    // At HUD and cockpit scale the 64px fallback retains the faces. Reserve the
+    // ten full-size texture pages for the actual body animation of all four seats.
+    const halves = [0,1].map(i => frameCanvas(fid,40*i,variant));
+    if (halves.some(cell => !cell)) return drawPortrait(g,fid,dx+dw/2,dy+dh/2,Math.min(dw,dh));
+    halves.forEach((cell,i) => {
+      const box = meta?.pair?.[i].box || f.box;
+      const side = Math.min(32,box[2]-box[0]);
+      const x = (box[0]+box[2]-side)/2, y = box[1];
+      const w = Math.min(dw*.56,dh);
+      g.drawImage(cell,x,y,side,side,dx+i*(dw-w),dy+(dh-w)/2,w,w);
+    });
+    return true;
+  }
   const frame = meta?.frames[0];
   loader().fighterAtlas(f);
   const sheet = frame && loader().nativePage(f, frame[0]);
@@ -215,7 +230,7 @@ function makeWeapon(id) {
 const weapon = id => weaponArt[id] || (root.RenderFx && root.RenderFx.makeStageWeapon(id)) || makeWeapon(id);
 
 let projectileArtQueued = false;
-function drawFighter(g, o, sx, sy, variant, wpnId, wpnStats, alpha) {
+function drawFighter(g, o, sx, sy, variant, wpnId, wpnStats, alpha, groundShadow) {
   const f = M.fighters[o.f];
   if (!f) return;
   if (o.cl) {
@@ -229,15 +244,37 @@ function drawFighter(g, o, sx, sy, variant, wpnId, wpnStats, alpha) {
   }
   const art = root.RenderFx;
   const native = f.native && variant !== 'shadow' ? loader().nativeMeta(f) : null;
+  if (f.paired && variant !== 'shadow') {
+    const members = art?.pairLayout ? art.pairLayout(o, wpnStats, native) : [1,0].map(i => ({
+      i, x:i ? -19 : 19, floor:i ? -2 : 2, lift:0, compact:40*i, hand:f.hands[i] || f.hands[0],
+      P:{pose:0,ang:-38}, facing:1,
+    }));
+    if (groundShadow) {
+      g.save(); g.fillStyle = 'rgba(0,0,0,.32)';
+      for (const body of members) {
+        g.beginPath(); g.ellipse(sx+body.x*(o.fc||1),sy+(o.z||0)+body.floor,12,3.6,0,0,2*Math.PI); g.fill();
+      }
+      g.restore();
+    }
+    for (const body of members) {
+      drawBody(g, o, sx + body.x * (o.fc || 1), sy + body.floor + body.lift, variant,
+        wpnId, wpnStats, alpha, native, body.P, body);
+    }
+    return;
+  }
   const P = art ? art.pose(o, wpnId, wpnStats, native) : { pose: Math.floor(o.t / 30) % 2, ang: -52 + Math.sin(o.t / 12) * 3 };
+  drawBody(g, o, sx, sy, variant, wpnId, wpnStats, alpha, native, P);
+}
+
+function drawBody(g, o, sx, sy, variant, wpnId, wpnStats, alpha, native, P, member) {
+  const f = M.fighters[o.f], art = root.RenderFx;
   let pose = P.pose;
-  // Display the compatible compact image immediately while the selected source page loads.
   const frame = native?.frames[root.AssetLoader.poseIndex(pose)];
   if (f.native) loader().fighterAtlas(f);
   const sheet = frame && loader().nativePage(f, frame[0]);
   const original = ready(sheet);
-  let fr = !original && playableFrame(o.f, pose, variant, o.st === 'idle' ? o.t : undefined);
-  if (!original && !fr && P.fallback !== undefined) {
+  let fr = !original && playableFrame(o.f, member ? member.compact : pose, variant, o.st === 'idle' ? o.t : undefined);
+  if (!member && !original && !fr && P.fallback !== undefined) {
     pose = P.fallback;
     fr = playableFrame(o.f, pose, variant);
   }
@@ -246,12 +283,13 @@ function drawFighter(g, o, sx, sy, variant, wpnId, wpnStats, alpha) {
   g.save();
   g.globalAlpha = alpha == null ? 1 : alpha;
   g.translate(Math.round(sx), Math.round(sy));
-  if (P.lying) { g.rotate(-face * Math.PI / 2); g.translate(face * 10, 22); }
+  if (P.bodyAngle) g.rotate(P.bodyAngle);
+  else if (P.lying) { g.rotate(-face * Math.PI / 2); g.translate(face * 10, 22); }
   else if (P.tilt) g.rotate(-face * 0.6);
   g.scale(face * FS, FS);
   g.translate(-f.foot[0], -f.foot[1]);
   // weapon behind body when raised back, in front otherwise
-  const hand = native?.hands[poseIdx] || (poseIdx >= 40 ? f.motionHands?.[poseIdx - 40] : f.hands[poseIdx]) || f.hands[0];
+  const hand = member?.hand || native?.hands[poseIdx] || (poseIdx >= 40 ? f.motionHands?.[poseIdx - 40] : f.hands[poseIdx]) || f.hands[0];
   const drawW = () => {
     if (art && art.gear(g, o, wpnId, P, hand, FS, wpnStats)) return;
     if (!wpnId) return;
@@ -263,9 +301,18 @@ function drawFighter(g, o, sx, sy, variant, wpnId, wpnStats, alpha) {
   const behind = P.ang < -100 || P.ang > 200;
   const show = original || fr && (ready(fr) || fr.getContext);
   if (show && behind) drawW();
-  if (original) drawNative(g, sheet, frame, native.facing, variant);
-  else if (show) g.drawImage(fr, 0, 0, 128, 128);
-  if (show && !behind) drawW();
+  const drawSprite = () => {
+    if (original) drawNative(g, sheet, frame, member?.facing || native.facing, variant);
+    else if (show) g.drawImage(fr, 0, 0, 128, 128);
+  };
+  drawSprite();
+  if (show && !behind) {
+    drawW();
+    if (member && wpnId) {
+      g.save(); g.beginPath(); g.ellipse(hand[0],hand[1],2.5,3,0,0,2*Math.PI); g.clip();
+      drawSprite(); g.restore();
+    }
+  }
   if (show && P.swoosh && wpnId && !(art && art.trail(g, wpnId, P, hand, FS))) {
     const len = weapon(wpnId).c.width - weapon(wpnId).gx;
     g.strokeStyle = 'rgba(255,255,255,0.55)'; g.lineWidth = 3 / FS;
@@ -355,6 +402,6 @@ function drawWorld(g, snap, opts) {
   for (const e of snap.enemies) drawFighter(g, e, e.x - snap.camX, FLOOR_TOP + e.y - e.z, 'shadow');
 }
 
-root.Render = { W, H, img, ready, preload, enterStage, bossImages, loadStatus, drawWorld, drawSummary, drawFighter, drawNativeHead, drawPortrait, drawBackground, text, weapon, frameCanvas, playableFrame, canFilter, FONT,
+root.Render = { W, H, fighterScale:FS, img, ready, preload, enterStage, bossImages, loadStatus, drawWorld, drawSummary, drawFighter, drawNativeHead, drawPortrait, drawBackground, text, weapon, frameCanvas, playableFrame, canFilter, FONT,
   interpolateSnapshot: (a, b, k) => root.RenderFx ? root.RenderFx.interpolateSnapshot(a, b, k) : b || a };
 })(window);
