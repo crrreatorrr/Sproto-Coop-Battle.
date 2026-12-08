@@ -203,7 +203,10 @@ export function inventory() {
       const gzipBytes = zlib.gzipSync(buf, { level: 9, mtime: 0 }).length;
       const dim = imageSize(file, buf);
       record.gzipBytes = gzipBytes;
-      if (!dim) unreadable.push(rel);
+      if (/^assets\/fighters\/[^/]+\/native\.json$/.test(rel)) {
+        try { Object.defineProperty(record, 'nativeMeta', { value: JSON.parse(buf) }); }
+        catch { unreadable.push(rel); }
+      } else if (!dim) unreadable.push(rel);
       else {
         record.width = dim.width;
         record.height = dim.height;

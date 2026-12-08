@@ -9,6 +9,9 @@ const W = 640, H = 360, DEPTH = 120, FLOOR_TOP = 218; // belt is drawn from scre
 // Up to four Sprotos, one per seated human. A seat nobody has taken stays empty (ctrl 'none'):
 // its Sproto is out of the run, and no CPU Sproto fills it.
 const SLOTS = 4;
+// Native imports extend the player roster. Keep the original shadow fallback pool for seeded runs.
+const legacyFighterCount = root.MANIFEST?.fighters.findIndex(f => f.native);
+const enemyFighterCount = legacyFighterCount > 0 ? legacyFighterCount : (root.MANIFEST?.fighters.length || 3);
 const EMPTY = 'none';
 const seated = p => p.ctrl !== EMPTY;
 const SLOT_COLORS = ['#ff4d4d', '#3da5ff', '#4dff7a', '#ffd23d'];
@@ -994,7 +997,7 @@ function spawnEnemy(state, side, plain) {
   const hp = Math.round((26 + ramp(state.stageIdx) * 4 + (kind === 0 ? 14 : 0)) * ENEMY_HP(state.stageIdx) * GRUNT_HP_SCALE(humansOf(state)) * (elite ? 1.6 : 1));
   const x = side > 0 ? state.camX + W + 30 + rng(state) * 40 : state.camX - 30 - rng(state) * 40;
   state.enemies.push({
-    id: state.nextId++, fid: Math.floor(rng(state) * (root.MANIFEST ? root.MANIFEST.fighters.length : 3)), sh, weapon: kind, x, y: rng(state) * DEPTH, z: 0, vx: 0, vy: 0, vz: 0,
+    id: state.nextId++, fid: Math.floor(rng(state) * enemyFighterCount), sh, weapon: kind, x, y: rng(state) * DEPTH, z: 0, vx: 0, vy: 0, vz: 0,
     face: -side, hp, maxHp: hp, st: 'walk', t: 0, cd: 25 + Math.floor(rng(state) * 40), target: null, inv: 0, hitDone: null,
     // Each Shadow Sproto keeps its own lane offset and stand-off distance, so a crowd fans out.
     offY: (rng(state) - 0.5) * 16, offX: (rng(state) - 0.5) * 56,

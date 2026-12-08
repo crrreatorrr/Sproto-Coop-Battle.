@@ -5,7 +5,10 @@
   'use strict';
   var PROTOCOL = 1;
   var GAME_ID = 'sproto-coop-battle';
-  var FINGERPRINT = '3699a75333ca158af854c9b68ab2ed8817823958833a24642ff3440a05fe08b5';
+  var FINGERPRINT = '658a844079162287e6343e114becf24bf00df9f02b3243327d15bd971e952e17';
+  // The 25-fighter hub and this client share the same player wire format and the first 26 slots.
+  var PREVIOUS_ROSTER_PIN = '3699a75333ca158af854c9b68ab2ed8817823958833a24642ff3440a05fe08b5';
+  var PREVIOUS_ROSTER_SLOTS = 26;
   var OP = {
     HELLO: 1, WELCOME: 2, READY: 3, START: 4, INPUT: 10, SNAPSHOT: 11, SEATS: 12,
     REJECT: 13, RESUME: 14, END: 15, RELEASE: 16, PING: 17, PONG: 18, COMMAND: 19, RECEIPT: 20,
@@ -48,9 +51,13 @@
     return list && list.length ? list.length : 6;
   }
   // A retired selection keeps its slot in the wire manifest, saved runs and portrait sheet.
-  function playableFids() {
+  function playableFids(limit) {
     var ids = [];
-    for (var i = 0; i < fighterCount(); i++) if (fighterId(i) !== 'aktree') ids.push(i);
+    var count = limit === undefined ? fighterCount() : Math.min(fighterCount(), limit);
+    for (var i = 0; i < count; i++) {
+      var id = fighterId(i);
+      if (id !== 'aktree' && id !== 'solanadelray') ids.push(i);
+    }
     return ids;
   }
   function normalizeCode(input) {
@@ -102,6 +109,8 @@
       seats: [],
       yours: [],
       wanted: [],
+      fingerprint: FINGERPRINT,
+      playableFids: playableFids(),
       picks: {},
       cpuPicks: {},
       snapshot: null,
@@ -474,6 +483,7 @@
       seats: state.seats,
       yours: state.yours.slice(),
       slots: slotsOf(state),
+      playableFids: state.playableFids,
       canEditCpu: canEditCpu(state),
       snapshot: state.snapshot,
       prevSnapshot: state.prevSnapshot,
@@ -542,7 +552,7 @@
       return transport.rpc(id, body || {});
     }
     function helloBody() {
-      var body = { t: 'hello', protocol: PROTOCOL, fingerprint: FINGERPRINT, devices: state.wanted.slice() };
+      var body = { t: 'hello', protocol: PROTOCOL, fingerprint: state.fingerprint, devices: state.wanted.slice() };
       // These are lobby selections, never live state. Each device keeps its own pick.
       if (state.serverPhase === 'lobby' && state.wanted.length) {
         var picks = {};
@@ -777,13 +787,21 @@
         emit();
         return false;
       }
-      if (version.protocol !== PROTOCOL || version.fingerprint !== FINGERPRINT) {
+      if (version.protocol !== PROTOCOL || (version.fingerprint !== FINGERPRINT && version.fingerprint !== PREVIOUS_ROSTER_PIN)) {
         state.phase = 'dark';
         state.banked = false;
         state.message = 'Sim version does not match this client';
         emit();
         return false;
       }
+      state.fingerprint = version.fingerprint;
+      state.playableFids = playableFids(version.fingerprint === PREVIOUS_ROSTER_PIN ? PREVIOUS_ROSTER_SLOTS : undefined);
+      // A controller can visit different hub versions during the same client session.
+      [state.picks, state.cpuPicks].forEach(function (picks) {
+        Object.keys(picks).forEach(function (key) {
+          if (state.playableFids.indexOf(picks[key].fid) < 0) delete picks[key];
+        });
+      });
       if (version.rewards) state.rewards = 0;
       // Opt-in wire savings: only a hub that says it understands them gets them.
       var features = version.features && typeof version.features === 'object' ? version.features : {};
@@ -792,7 +810,7 @@
       return true;
     }
     function meta() {
-      var out = { protocol: String(PROTOCOL), fingerprint: FINGERPRINT, v: String(PROTOCOL), sim: FINGERPRINT };
+      var out = { protocol: String(PROTOCOL), fingerprint: state.fingerprint, v: String(PROTOCOL), sim: state.fingerprint };
       if (state.snapshotDelta) out.snapDelta = '1'; // this client can apply snapshot deltas
       return out;
     }
@@ -841,7 +859,7 @@
     }
     function setPick(pick, key, value, tier) {
       var sim = root.Sim;
-      if (key === 'fid' && playableFids().indexOf(value) >= 0) pick.fid = value;
+      if (key === 'fid' && state.playableFids.indexOf(value) >= 0) pick.fid = value;
       else if (key === 'classId' && sim.CLASSES.some(function (row) { return row.id === value; })) {
         pick.classId = value;
         pick.weapon = sim.weaponFor(value, pick.weapon, tier);
@@ -878,7 +896,7 @@
       var pick = draft(seat, state.picks, dev);
       var value;
       if (key === 'fid') {
-        var fighters = playableFids();
+        var fighters = state.playableFids;
         value = fighters[(Math.max(0, fighters.indexOf(pick.fid)) + dir + fighters.length) % fighters.length];
       }
       else if (key === 'classId') {
@@ -997,7 +1015,7 @@
           query: '*',
           minCount: 1,
           maxCount: SEATS, // one account per seat at most; the 6-seat build used 6
-          stringProperties: { game: GAME_ID, v: '1', sim: FINGERPRINT },
+          stringProperties: { game: GAME_ID, v: '1', sim: state.fingerprint },
         });
         ticket = queued && queued.ticket || '';
         opened.onMatched(function (found) {
@@ -1022,7 +1040,7 @@
         emit();
         await openTransport();
         if (!await checkVersion()) return state;
-        var created = await rpc('coop.room_create', { v: PROTOCOL, sim: FINGERPRINT });
+        var created = await rpc('coop.room_create', { v: PROTOCOL, sim: state.fingerprint });
         state.code = created.code || '';
         state.rewards = 0;
         state.hostTakeover = 0;
@@ -1044,7 +1062,7 @@
         emit();
         await openTransport();
         if (!await checkVersion()) throw new Error(state.message || 'dark');
-        var found = await rpc('coop.room_join', { code: normalized, v: PROTOCOL, sim: FINGERPRINT });
+        var found = await rpc('coop.room_join', { code: normalized, v: PROTOCOL, sim: state.fingerprint });
         state.code = normalized;
         await join(found.matchId);
         state.message = 'Joined ' + normalized + ' — the code is not a login';

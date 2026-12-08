@@ -83,13 +83,15 @@ function cellCanvas(fid, pose) {
   const separateMotion = !f.cell && typeof pose === 'number' && pose >= 40;
   const path = separateMotion ? root.AssetLoader.motionPath(f) : root.AssetLoader.atlasPath(f);
   if (!path) return null;
-  const rect = root.AssetLoader.frameRect(pose, f.cell || (separateMotion ? 64 : 128), separateMotion);
-  if (!rect) return null;
-  const key = fid + '|' + rect.i;
+  const index = root.AssetLoader.poseIndex(pose);
+  if (index < 0) return null;
+  const key = fid + '|' + index;
   const hit = Cells.get(key);
   if (hit) return hit;
   const sheet = f.cell === 64 ? loader().fighterAtlas(f) : img(path);
   if (!ready(sheet)) return null;
+  const cell = f.cell || (separateMotion ? 64 : 128);
+  const rect = root.AssetLoader.frameRect(pose, cell, separateMotion, sheet.naturalWidth / cell);
   if (rect.x + rect.w > sheet.naturalWidth || rect.y + rect.h > sheet.naturalHeight) return null;
   const c = document.createElement('canvas'); c.width = c.height = 128;
   const g = c.getContext('2d');
@@ -125,7 +127,7 @@ function copyCell(src, x, y, size, variant) {
 
 function playableFrame(fid, pose, variant, idleAge) {
   const f = M.fighters[fid];
-  if (!f || f.id === 'aktree' || variant === 'shadow') return frameCanvas(fid, pose, variant);
+  if (!f || f.native || f.id === 'aktree' || variant === 'shadow') return frameCanvas(fid, pose, variant);
   let index = root.AssetLoader.poseIndex(pose);
   if (index < 0) return null;
   const beat = Math.floor(idleAge) % 180;
@@ -143,6 +145,44 @@ function playableFrame(fid, pose, variant, idleAge) {
   const cell = copyCell(sheet, x, 0, 256, variant);
   DetailCells.set(key, cell);
   return cell;
+}
+
+// Keep original sheet texels until the final viewport transform, including for
+// left-facing source art. Only browsers without Canvas filters need a tint scratch.
+let nativeTint;
+function drawNative(g, sheet, frame, facing, variant) {
+  const [, x, y, w, h, dx, dy, dw, dh] = frame;
+  g.save();
+  g.imageSmoothingEnabled = false;
+  if (facing === -1) { g.translate(128, 0); g.scale(-1, 1); }
+  if (variant && canFilter()) g.filter = 'hue-rotate(' + HUES[variant] + 'deg) saturate(1.2)';
+  if (variant && !canFilter()) {
+    nativeTint ||= document.createElement('canvas');
+    nativeTint.width = w;
+    nativeTint.height = h;
+    const tint = nativeTint.getContext('2d');
+    tint.drawImage(sheet, x, y, w, h, 0, 0, w, h);
+    tint.globalCompositeOperation = 'source-atop';
+    tint.fillStyle = S.SLOT_COLORS[variant] + '66';
+    tint.fillRect(0, 0, w, h);
+    g.drawImage(nativeTint, 0, 0, w, h, dx, dy, dw, dh);
+  } else g.drawImage(sheet, x, y, w, h, dx, dy, dw, dh);
+  g.restore();
+}
+
+function drawNativeHead(g, f, variant, sx, sy, sw, sh, dx, dy, dw, dh) {
+  if (!f.native) return false;
+  const meta = loader().nativeMeta(f);
+  const frame = meta?.frames[0];
+  loader().fighterAtlas(f);
+  const sheet = frame && loader().nativePage(f, frame[0]);
+  if (!ready(sheet)) return false;
+  g.save();
+  g.beginPath(); g.rect(dx, dy, dw, dh); g.clip();
+  g.translate(dx, dy); g.scale(dw / sw, dh / sh); g.translate(-sx, -sy);
+  drawNative(g, sheet, frame, meta.facing, variant);
+  g.restore();
+  return true;
 }
 
 // ---------- pixel weapons (procedural; every Sproto is armed) ----------
@@ -188,10 +228,16 @@ function drawFighter(g, o, sx, sy, variant, wpnId, wpnStats, alpha) {
     if (motion) img(motion); // start the class-motion sheet early
   }
   const art = root.RenderFx;
-  const P = art ? art.pose(o, wpnId, wpnStats) : { pose: Math.floor(o.t / 30) % 2, ang: -52 + Math.sin(o.t / 12) * 3 };
+  const native = f.native && variant !== 'shadow' ? loader().nativeMeta(f) : null;
+  const P = art ? art.pose(o, wpnId, wpnStats, native) : { pose: Math.floor(o.t / 30) % 2, ang: -52 + Math.sin(o.t / 12) * 3 };
   let pose = P.pose;
-  let fr = playableFrame(o.f, pose, variant, o.st === 'idle' ? o.t : undefined);
-  if (!fr && P.fallback !== undefined) {
+  // Display the compatible compact image immediately while the selected source page loads.
+  const frame = native?.frames[root.AssetLoader.poseIndex(pose)];
+  if (f.native) loader().fighterAtlas(f);
+  const sheet = frame && loader().nativePage(f, frame[0]);
+  const original = ready(sheet);
+  let fr = !original && playableFrame(o.f, pose, variant, o.st === 'idle' ? o.t : undefined);
+  if (!original && !fr && P.fallback !== undefined) {
     pose = P.fallback;
     fr = playableFrame(o.f, pose, variant);
   }
@@ -205,7 +251,7 @@ function drawFighter(g, o, sx, sy, variant, wpnId, wpnStats, alpha) {
   g.scale(face * FS, FS);
   g.translate(-f.foot[0], -f.foot[1]);
   // weapon behind body when raised back, in front otherwise
-  const hand = (poseIdx >= 40 ? f.motionHands?.[poseIdx - 40] : f.hands[poseIdx]) || f.hands[0];
+  const hand = native?.hands[poseIdx] || (poseIdx >= 40 ? f.motionHands?.[poseIdx - 40] : f.hands[poseIdx]) || f.hands[0];
   const drawW = () => {
     if (art && art.gear(g, o, wpnId, P, hand, FS, wpnStats)) return;
     if (!wpnId) return;
@@ -215,9 +261,10 @@ function drawFighter(g, o, sx, sy, variant, wpnId, wpnStats, alpha) {
     g.restore();
   };
   const behind = P.ang < -100 || P.ang > 200;
-  const show = fr && (ready(fr) || fr.getContext);
+  const show = original || fr && (ready(fr) || fr.getContext);
   if (show && behind) drawW();
-  if (show) g.drawImage(fr, 0, 0, 128, 128);
+  if (original) drawNative(g, sheet, frame, native.facing, variant);
+  else if (show) g.drawImage(fr, 0, 0, 128, 128);
   if (show && !behind) drawW();
   if (show && P.swoosh && wpnId && !(art && art.trail(g, wpnId, P, hand, FS))) {
     const len = weapon(wpnId).c.width - weapon(wpnId).gx;
@@ -228,13 +275,17 @@ function drawFighter(g, o, sx, sy, variant, wpnId, wpnStats, alpha) {
   g.restore();
 }
 
+const firstNativeFid = M.fighters.findIndex(f => f.native);
 function drawPortrait(g, fid, cx, cy, size) {
   if (!M.fighters[fid]) return false;
-  const portraits = img(root.AssetLoader.portraits);
+  const offset = M.fighters[fid].native ? fid - firstNativeFid : -1;
+  const perPage = root.AssetLoader.NATIVE_PORTRAIT_SLOTS;
+  const portraits = offset < 0 ? img(root.AssetLoader.portraits) : loader().nativePortrait(Math.floor(offset / perPage));
+  const cellIndex = offset < 0 ? fid : offset % perPage;
   if (!ready(portraits)) return false;
   const cell = 28;
-  if (Math.floor(fid / 8) * cell + cell > portraits.naturalHeight) return false;
-  g.drawImage(portraits, fid % 8 * cell, Math.floor(fid / 8) * cell, cell, cell,
+  if (Math.floor(cellIndex / 8) * cell + cell > portraits.naturalHeight) return false;
+  g.drawImage(portraits, cellIndex % 8 * cell, Math.floor(cellIndex / 8) * cell, cell, cell,
     Math.round(cx - size / 2), Math.round(cy - size / 2), size, size);
   return true;
 }
@@ -304,6 +355,6 @@ function drawWorld(g, snap, opts) {
   for (const e of snap.enemies) drawFighter(g, e, e.x - snap.camX, FLOOR_TOP + e.y - e.z, 'shadow');
 }
 
-root.Render = { W, H, img, ready, preload, enterStage, bossImages, loadStatus, drawWorld, drawSummary, drawFighter, drawPortrait, drawBackground, text, weapon, frameCanvas, playableFrame, canFilter, FONT,
+root.Render = { W, H, img, ready, preload, enterStage, bossImages, loadStatus, drawWorld, drawSummary, drawFighter, drawNativeHead, drawPortrait, drawBackground, text, weapon, frameCanvas, playableFrame, canFilter, FONT,
   interpolateSnapshot: (a, b, k) => root.RenderFx ? root.RenderFx.interpolateSnapshot(a, b, k) : b || a };
 })(window);

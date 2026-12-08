@@ -14,7 +14,7 @@ async function main() {
   assert.strictEqual(report.categories.shadow.count, 12, 'each stage has a Shadow atlas');
   assert.strictEqual(report.preloadCount, 2);
   const prefetchedBossBanks = 11 * 4;
-  const streamedFighters = report.streamedMedia.fighterDetailPageCount + report.streamedMedia.fighterCompactAtlasCount;
+  const streamedFighters = report.streamedMedia.nativeFileCount + report.streamedMedia.fighterDetailPageCount + report.streamedMedia.fighterCompactAtlasCount;
   assert.strictEqual(report.categories.boss.count, prefetchedBossBanks + report.optionalMediaCount - streamedFighters,
     'prefetched legacy banks, on-entry banks, and registered effect pages remain inventoried');
   assert.ok(report.basePublicBytes <= 10 * 1024 * 1024);

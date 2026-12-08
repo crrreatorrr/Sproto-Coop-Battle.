@@ -178,9 +178,13 @@ for (const [weapon, left] of [[3, true], [4, false]]) {
 {
   const roster = MANIFEST.shadows;
   const ids = roster.stages.flat().map(row => row.id);
-  assert.equal(ids.length, 254, 'the complete playable Sproto Fighter roster was imported');
+  assert.equal(ids.length, 254, 'the original shadow import keeps its 254 stage rows');
   assert.equal(new Set(ids).size, ids.length, 'each fighter belongs to exactly one stage');
-  for (const row of MANIFEST.fighters) assert.ok(ids.includes(row.id), 'existing identities are included');
+  const newerThanShadowImport = new Set(['stonedalabamahuman']);
+  for (const row of MANIFEST.fighters) {
+    const sourceId = row.id === 'aktree-reborn' ? 'aktree' : row.id;
+    assert.equal(ids.includes(sourceId), !newerThanShadowImport.has(sourceId), 'original shadow source for ' + sourceId);
+  }
   assert.equal(roster.stages[0][0].id, 'buddhashadow');
   assert.equal(roster.stages[2][0].id, 'sproto2075');
 
@@ -226,13 +230,14 @@ for (const [weapon, left] of [[3, true], [4, false]]) {
   const atlas = { tag: 'enemy', naturalWidth: 256, naturalHeight: 256 };
   const requests = [], calls = [], stack = [];
   const g = new Proxy({
-    x: 0, y: 0, angle: 0, imageSmoothingEnabled: true,
-    save() { stack.push({ x: this.x, y: this.y, angle: this.angle, imageSmoothingEnabled: this.imageSmoothingEnabled }); },
+    x: 0, y: 0, angle: 0, flip: 1, imageSmoothingEnabled: true,
+    save() { stack.push({ x: this.x, y: this.y, angle: this.angle, flip: this.flip, imageSmoothingEnabled: this.imageSmoothingEnabled }); },
     restore() { Object.assign(this, stack.pop()); },
     translate(x, y) { this.x += x; this.y += y; },
     rotate(angle) { this.angle += angle; },
+    scale(x) { this.flip *= Math.sign(x); },
     drawImage(image, ...rect) {
-      calls.push({ tag: image.tag, rect, x: this.x, y: this.y, angle: this.angle, smooth: this.imageSmoothingEnabled });
+      calls.push({ tag: image.tag, rect, x: this.x, y: this.y, angle: this.angle, flip: this.flip, smooth: this.imageSmoothingEnabled });
     },
   }, { get: (target, key) => target[key] ?? (() => {}) });
   const scope = { Sim, MANIFEST, CoopBossTransformations: {}, Render: {
@@ -308,18 +313,27 @@ for (const [weapon, left] of [[3, true], [4, false]]) {
   const playerSource = scope.AssetLoader.fighterProjectiles;
   const srcShot = { k: 'arrow', x: 80, y: 20, z: 24, vx: -6, vy: 2, t: 0, f: 0 };
   assert.equal(draw(snapshot, srcShot).tag, 'combat', 'cold art uses the existing shot');
-  images.set(playerSource, { tag: 'fighterProjectile', naturalWidth: 768, naturalHeight: 1728 });
+  images.set(playerSource, { tag: 'fighterProjectile', naturalWidth: 768, naturalHeight: 3264 });
+  const retired = new Set(['aktree', 'solanadelray']);
+  const playable = MANIFEST.fighters.filter(fighter => !retired.has(fighter.id)).map(fighter => fighter.id);
+  assert.deepEqual(Object.keys(scope.CoopFighterProjectiles).sort(), playable.sort());
+  assert.equal(playable.length, 235);
   for (const [fid, fighter] of MANIFEST.fighters.entries()) {
-    if (fighter.id === 'aktree') continue;
+    if (retired.has(fighter.id)) {
+      assert.equal(draw(snapshot, { ...srcShot, f: fid }).tag, 'combat', 'retired slot keeps its fallback');
+      continue;
+    }
     const art = scope.CoopFighterProjectiles[fighter.id];
     assert.ok(art, 'missing projectile for ' + fighter.name);
-    for (const [tick, cell] of art.frames.entries()) {
+    for (const [index, cell] of art.frames.entries()) {
+      const tick = index * Math.round(art.frameMs / (1000 / 60));
       const p = { ...srcShot, f: fid, t: tick };
       const shot = draw(snapshot, p);
       const half = art.size / 2;
       assert.equal(shot.tag, 'fighterProjectile');
+      assert.equal(shot.flip, art.mirrorX ? -1 : 1);
       assert.deepEqual(shot.rect, [cell % 8 * 96, Math.floor(cell / 8) * 96, 96, 96, -half, -half, art.size, art.size]);
-      assert.equal(shot.angle, (art.aim ? Math.atan2(p.vy, p.vx) : 0) + tick / 60 * art.spin);
+      assert.equal(shot.angle, (art.aim ? Math.atan2(p.vy, p.vx) : 0) + tick / 60 * art.spin + (art.wobble ? Math.sin(tick / 60 * art.wobble[1]) * art.wobble[0] : 0));
       assert.equal(shot.smooth, false);
     }
   }

@@ -152,11 +152,11 @@ async function compareCells(page) {
 async function verifyImportedFrames(page) {
   await page.evaluate(async () => {
     const plan = AssetLoader.groups(MANIFEST);
-    await AssetLoader.shared().preload(plan.atlas.slice(6).concat(plan.motion, AssetLoader.portraits));
+    await AssetLoader.shared().preload(plan.motion.concat(AssetLoader.portraits));
     Render.enterStage(0);
   });
   await page.waitForFunction(() => window.RenderFx);
-  return page.evaluate(() => {
+  return page.evaluate(async () => {
     const canvas = document.createElement('canvas');
     canvas.width = 640; canvas.height = Math.ceil(MANIFEST.fighters.filter(f => f.cell).length / 5) * 120;
     const ctx = canvas.getContext('2d');
@@ -165,10 +165,19 @@ async function verifyImportedFrames(page) {
     let count = 0;
     for (const [fid, f] of MANIFEST.fighters.entries()) {
       if (f.cell) {
+        const sheet = AssetLoader.shared().fighterAtlas(f);
+        await AssetLoader.shared().request(AssetLoader.atlasPath(f)).promise;
+        if (!sheet.naturalWidth) throw Error(f.id + ' compact sheet');
+        if (f.native) {
+          const index = fid - MANIFEST.fighters.findIndex(f => f.native);
+          const page = Math.floor(index / AssetLoader.NATIVE_PORTRAIT_SLOTS);
+          AssetLoader.shared().nativePortrait(page);
+          await AssetLoader.shared().request(AssetLoader.nativePortraitPath(page)).promise;
+        }
         const idle = Render.frameCanvas(fid, 0, 0);
         const a = Render.frameCanvas(fid, 'w00', 0);
         const b = Render.frameCanvas(fid, 'w04', 0);
-        if (!idle || !a || !b || a.toDataURL() === b.toDataURL()) throw new Error(f.id + ' has no distinct walk frames');
+        if (!idle || !a || !b || (a.toDataURL() === b.toDataURL() && !f.native)) throw new Error(f.id + ' has no compatible walk frames');
         if (!Render.drawPortrait(ctx, fid, 48 + count % 5 * 128, 21 + Math.floor(count / 5) * 120, 36)) {
           throw new Error(f.id + ' has no roster thumbnail');
         }
@@ -242,6 +251,44 @@ async function paintBoss(page) {
   });
 }
 
+async function verifyNativeDrawing(page) {
+  return page.evaluate(async () => {
+    const loader = AssetLoader.shared(), g = document.createElement('canvas').getContext('2d');
+    const fids = MANIFEST.fighters.flatMap((f,i) => f.native ? [i] : []);
+    if (!fids.length) throw Error('missing native roster');
+    const observed = [];
+    const draw = g.drawImage.bind(g);
+    g.drawImage = function(image, ...args) {
+      if (/\/native-\d+\.webp/.test(image.src || '')) {
+        observed.push({url: new URL(image.src).pathname, args, transform: g.getTransform().a});
+      }
+      draw(image, ...args);
+    };
+    const sampled = [...new Set([fids[0], fids[Math.floor(fids.length / 2)], fids.at(-1)])];
+    for (const fid of sampled) {
+      const f = MANIFEST.fighters[fid];
+      const meta = await fetch(AssetLoader.resolve(AssetLoader.nativePaths(f)[0], document.baseURI)).then(r=>r.json());
+      const w = Sim.weaponChoices('ranged',1)[0], weapon = Sim.WEAPONS[w];
+      const timing = Sim.classMoveTiming('ranged',w,false);
+      for (const fc of [-1,1]) {
+        const actor = { f:fid, fc, cl:'ranged', w, st:'shoot', t:timing.windup, z:0 };
+        const pose = RenderFx.pose(actor,weapon.id,weapon,meta).pose;
+        const [page,...rectangle] = meta.frames[AssetLoader.poseIndex(pose)];
+        const url = '/assets/fighters/' + f.id + '/' + meta.pages[page];
+        let found;
+        for (let retry=0; retry<200 && !found; retry++) {
+          observed.length=0;
+          Render.drawFighter(g,actor,80,110,0,weapon.id,weapon);
+          found=observed.find(call => call.url.endsWith(url) && JSON.stringify(call.args)===JSON.stringify(rectangle));
+          if (!found) await new Promise(resolve=>setTimeout(resolve,15));
+        }
+        if (!found || Math.sign(found.transform)!==fc*meta.facing) throw Error(f.id+' did not draw its original shoot frame/facing');
+      }
+    }
+    return sampled.length * 2;
+  });
+}
+
 async function verifyFighterProjectiles(page) {
   return page.evaluate(async () => {
     const src = AssetLoader.fighterProjectiles, loader = AssetLoader.shared();
@@ -257,30 +304,42 @@ async function verifyFighterProjectiles(page) {
     const compare = document.createElement('canvas').getContext('2d');
     compare.canvas.width = Sim.W; compare.canvas.height = Sim.H;
     compare.imageSmoothingEnabled = false;
-    let checked = 0;
+    let checked = 0, fighters = 0;
     for (const [fid, fighter] of MANIFEST.fighters.entries()) {
-      if (fighter.id === 'aktree') continue;
+      if (['aktree', 'solanadelray'].includes(fighter.id)) continue;
       const clip = CoopFighterProjectiles[fighter.id];
-      const size = clip.size, half = size / 2;
-      for (const [tick, cell] of clip.frames.entries()) {
-        snap.projs = [{ ...p, t: tick, f: fid }];
-        Render.drawWorld(ctx, snap);
-        compare.putImageData(floor, region[0], region[1]);
-        compare.save();
-        compare.translate(p.x, Sim.FLOOR_TOP + p.y - p.z);
-        compare.rotate(tick / 60 * clip.spin);
-        compare.drawImage(sheet, cell % 8 * 96, Math.floor(cell / 8) * 96, 96, 96, -half, -half, size, size);
-        compare.restore();
-        const want = compare.getImageData(...region).data;
-        const got = ctx.getImageData(...region).data;
-        if (!want.some((n, i) => n !== floor.data[i]) || !got.every((n, i) => n === want[i])) {
-          const maxDelta = got.reduce((n, value, i) => Math.max(n, Math.abs(value - want[i])), 0);
-          throw new Error('wrong onscreen projectile: ' + fighter.id + ' frame ' + tick + ' max channel delta ' + maxDelta);
+      const size = clip.size, half = size / 2, frameTicks = Math.round(clip.frameMs * 60 / 1000);
+      const ticks = new Set(clip.frames.map((_, i) => i * frameTicks));
+      ticks.add(clip.frames.length * frameTicks); // Loop back to the first cel.
+      if (frameTicks > 1) ticks.add(frameTicks - 1); // Last tick of the held cat cel.
+      if (clip.wobble || clip.spin) ticks.add(7); // Single-cel sources rotate between updates.
+      for (const tick of ticks) {
+        const cell = clip.frames[Math.floor(tick / frameTicks) % clip.frames.length];
+        for (const facing of [-1, 1]) {
+          const shot = { ...p, t: tick, f: fid, vx: facing * 8, vy: 2 };
+          snap.projs = [shot];
+          Render.drawWorld(ctx, snap);
+          compare.putImageData(floor, region[0], region[1]);
+          compare.save();
+          compare.translate(p.x, Sim.FLOOR_TOP + p.y - p.z);
+          if (clip.mirrorX) compare.scale(facing, 1);
+          const angle = clip.aim ? Math.atan2(shot.vy, shot.vx) : 0;
+          const wobble = clip.wobble ? Math.sin(tick / 60 * clip.wobble[1]) * clip.wobble[0] : 0;
+          compare.rotate(angle + tick / 60 * clip.spin + wobble);
+          compare.drawImage(sheet, cell % 8 * 96, Math.floor(cell / 8) * 96, 96, 96, -half, -half, size, size);
+          compare.restore();
+          const want = compare.getImageData(...region).data;
+          const got = ctx.getImageData(...region).data;
+          if (!want.some((n, i) => n !== floor.data[i]) || !got.every((n, i) => n === want[i])) {
+            const maxDelta = got.reduce((n, value, i) => Math.max(n, Math.abs(value - want[i])), 0);
+            throw new Error(`wrong onscreen projectile: ${fighter.id}, tick ${tick}, facing ${facing}, max channel delta ${maxDelta}`);
+          }
+          checked++;
         }
-        checked++;
       }
+      fighters++;
     }
-    return checked;
+    return { fighters, pixelComparisons: checked };
   });
 }
 
@@ -1038,6 +1097,7 @@ async function main() {
         const cells = await compareCells(opened.page);
         if (cells.bad || cells.checked !== 240) throw new Error('atlas cells differ from poses: ' + JSON.stringify(cells));
         const roster = await verifyImportedFrames(opened.page);
+        console.log('verified native draws in both directions', await verifyNativeDrawing(opened.page));
         console.log('verified projectile frames', await verifyFighterProjectiles(opened.page));
         const expected = await opened.page.evaluate(() => MANIFEST.fighters.filter(f => f.cell).length);
         if (roster.count !== expected) throw new Error('missing imported fighter portraits');

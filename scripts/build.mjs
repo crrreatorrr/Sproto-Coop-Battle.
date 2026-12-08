@@ -162,6 +162,7 @@ export function buildDist() {
     runtimeBasePublicBytes: report.basePublicBytes + bundleBytes + index.bytes - report.files.find(file => file.path === 'index.html').bytes,
     optionalMediaCount: report.optionalMediaCount,
     optionalMediaBytes: report.optionalMediaBytes,
+    nativeLibraryBytes: report.streamedMedia.nativeLibraryBytes,
     optionalMediaTreeSha256: report.optionalMediaTreeSha256,
     optionalMediaPaths: report.streamedMedia.optionalPaths,
     presentationDecodedBytesMax: report.streamedMedia.maxPresentationDecodedBytes,

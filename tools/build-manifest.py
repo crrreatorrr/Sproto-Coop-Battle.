@@ -64,6 +64,9 @@ with open(os.path.join(os.path.dirname(__file__), 'portrait-roster.json'), encod
 for fighter in fighters:
     fighter.update(expansion['originalGeometry'].get(fighter['id'], {}))
 fighters.extend(expansion['fighters'])
+with open(os.path.join(os.path.dirname(__file__), 'native-roster.json'), encoding='utf-8') as f:
+    for row in json.load(f):
+        fighters.append({key: value for key, value in row.items() if key != 'sourceId'})
 with open(os.path.join(os.path.dirname(__file__), 'shadow-roster.json'), encoding='utf-8') as f:
     shadows = json.load(f)
 roles = ['melee', 'ranged', 'twin']

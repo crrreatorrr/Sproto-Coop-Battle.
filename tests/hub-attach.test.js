@@ -137,5 +137,31 @@ function welcome(handle) {
     assert.strictEqual(reads, 4, 'a controller main.js let go of still read the balance');
     console.log('a banked clear and the match end read the Ticket balance again');
   }
+  // A banked lobby backed by the previous server only offers fighters it can simulate.
+  require('../public/js/manifest.js');
+  const previousPin = '3699a75333ca158af854c9b68ab2ed8817823958833a24642ff3440a05fe08b5';
+  for (const fingerprint of [previousPin, NetHub.FINGERPRINT]) {
+    const { rt, handle } = fakeHub({ version: { enabled: true, protocol: NetHub.PROTOCOL, fingerprint } });
+    const call = rt.rpc.bind(rt);
+    rt.rpc = async (id, args) => {
+      if (id === 'coop.room_create') assert.strictEqual(args.sim, fingerprint);
+      return call(id, args);
+    };
+    rt.joinMatch = async (_id, meta) => {
+      assert.strictEqual(meta.fingerprint, fingerprint);
+      return handle;
+    };
+    const sent = [];
+    handle.send = (_op, msg) => sent.push(msg);
+    const ctl = NetHub.create({});
+    ctl.claim('k1');
+    await ctl.createRoom();
+    const offered = ctl.view().playableFids.map(i => MANIFEST.fighters[i].id);
+    assert.strictEqual(offered.length, fingerprint === previousPin ? 24 : 235);
+    assert.ok(!offered.includes('aktree') && !offered.includes('solanadelray'));
+    assert.strictEqual(offered.includes('aktree-reborn'), fingerprint === NetHub.FINGERPRINT);
+    assert.ok(sent.some(msg => msg.t === 'hello' && msg.fingerprint === fingerprint));
+    await ctl.leave();
+  }
   console.log('hub attach ok');
 })().catch(err => { console.error(err); process.exit(1); });

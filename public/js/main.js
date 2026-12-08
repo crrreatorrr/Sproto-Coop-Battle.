@@ -5,7 +5,10 @@ const S = Sim, R = Render, I = Input, A = Audio2, M = MANIFEST, P = Progress;
 const cv = document.getElementById('game'), g = cv.getContext('2d');
 g.imageSmoothingEnabled = false;
 const STEP = 1000 / 60;
-const playableFids = NetHub.playableFids();
+const localFids = NetHub.playableFids();
+function playableFids() {
+  return app.role === 'banked' ? (app.authority?.view().playableFids || localFids) : localFids;
+}
 // crash.js (loaded first) counts uncaught errors and opens the "Something broke" panel.
 const C = window.CrashGuard, crash = C.guard;
 // feedback-link.js: the hub's feedback window (N twice). Absent or not installed, these do nothing.
@@ -301,7 +304,7 @@ function canEditSeat(s) {
 }
 function applyLobbyPick(i, key, value, tier) {
   const s = app.slots[i];
-  if (key === 'fid' && playableFids.includes(value)) s.fid = value;
+  if (key === 'fid' && playableFids().includes(value)) s.fid = value;
   else if (key === 'classId' && S.CLASSES.some(role => role.id === value)) {
     s.classId = value;
     s.weapon = S.weaponFor(value, s.weapon, tier);
@@ -312,7 +315,7 @@ function applyLobbyPick(i, key, value, tier) {
 function nextLobbyPick(s, key, d, tier) {
   const role = S.classOf(s);
   const next = (list, value) => list[(Math.max(0, list.indexOf(value)) + d + list.length) % list.length];
-  if (key === 'fid') return next(playableFids, s.fid);
+  if (key === 'fid') return next(playableFids(), s.fid);
   if (key === 'classId') return next(S.CLASSES, role).id;
   if (key === 'weapon') return next(S.weaponChoices(role.id, tier), s.weapon);
 }
@@ -322,7 +325,7 @@ function cycle(i, key, d, tier) {
 }
 function selectFighter(i, fid) {
   const s = app.slots[i];
-  if (!canEditSeat(s) || !playableFids.includes(fid)) return;
+  if (!canEditSeat(s) || !playableFids().includes(fid)) return;
   if (app.role === 'banked') {
     if (cpuSeat(s)) app.authority.pickCpu(i, 'fid', fid);
     else app.authority.pick(s.dev, 'fid', fid);
@@ -528,7 +531,7 @@ function abandonBanked() {
 function openRoster(slot, dev) {
   const seat = app.slots[slot];
   if (!canEditSeat(seat) || app.hostChoosing != null && app.role === 'guest') return;
-  app.roster = { slot, fid: playableFids.includes(seat.fid) ? seat.fid : playableFids[0], dev: dev || seat.dev || 'k1', gear: null };
+  app.roster = { slot, fid: playableFids().includes(seat.fid) ? seat.fid : playableFids()[0], dev: dev || seat.dev || 'k1', gear: null };
   A.play('menu');
 }
 function closeRoster() { app.roster = null; A.play('menu'); }
@@ -1149,7 +1152,7 @@ function drawTitle() {
   );
 }
 const lobbyUI = {
-  playableFids,
+  get playableFids() { return playableFids(); },
   T,
   hit,
   modal,
