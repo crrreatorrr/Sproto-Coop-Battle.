@@ -101,5 +101,36 @@ assert.strictEqual(liveTimers(), 0, 'an unknown track is silence');
   win.AudioContext = FakeContext;
 }
 
+// ---- the facade API: before a gesture nothing makes a context; without the engine it is synth ----
+{
+  const vm = require('vm'), fs = require('fs');
+  let made2 = 0, timer = 0;
+  const store = { 'sproto-coop-audio-v1': '{"master":"loud","music":0.4}' };
+  class Count extends FakeContext { constructor() { super(); made2++; } }
+  const win = { AudioContext: Count, localStorage: { getItem: k => (k in store ? store[k] : null), setItem: (k, v) => { store[k] = String(v); } } };
+  const ctx = { window: win, performance, setTimeout, setInterval: () => ++timer, clearInterval() {} };
+  vm.createContext(ctx);
+  vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'public', 'js', 'audio.js'), 'utf8'), ctx);
+  const C = win.Audio2;
+  ['play', 'ensure', 'music', 'toggle', 'isMuted', 'padNeedsGesture', 'event', 'snapshot', 'ui', 'scene', 'volume']
+    .forEach(k => assert.strictEqual(typeof C[k], 'function', 'Audio2.' + k));
+  C.scene({ screen: 'loading' }); C.scene({ screen: 'title', paused: false }); C.scene({ screen: 'game', snap: { si: 2, mode: 'play', boss: null } });
+  C.event('hit:40', { camX: 0 }); C.snapshot({ t: 1 }, { events: false }); C.ui('move'); C.ui('nonsense'); C.scene(null);
+  assert.strictEqual(made2, 0, 'scene/event/ui/snapshot never create an AudioContext before a gesture');
+  assert.ok(timer > 0, 'scene() picks the synth loop without the engine (it starts after a gesture)');
+  assert.deepStrictEqual([C.volume('master'), C.volume('music'), C.volume('sfx')], [1, 0.4, 1], 'saved sliders; a bad value keeps its default');
+  assert.strictEqual(C.volume('music', 0.25), 0.25);
+  assert.strictEqual(JSON.parse(store['sproto-coop-audio-v1']).music, 0.25, 'sliders are kept between visits');
+  assert.strictEqual(C.volume('voice'), undefined);
+  C.ensure();
+  assert.strictEqual(made2, 1);
+  made = [];
+  C.ui('nonsense'); C.ui('tick');
+  assert.strictEqual(made.length, 0, 'unknown UI names (and ticks) are silent');
+  C.ui('confirm'); C.event('warn');
+  assert.ok(made.filter(n => n.kind === 'osc').length >= 2, 'UI and events play the synth until the engine is up');
+  assert.doesNotThrow(() => { C.event(null); C.ui(undefined); C.snapshot(undefined); C.scene({ screen: 'game' }); C.volume('sfx', 'x'); });
+}
+
 globalThis.setInterval = realSet; globalThis.clearInterval = realClear;
 console.log('audio ok');

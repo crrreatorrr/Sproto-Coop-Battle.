@@ -13,7 +13,8 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const fixturePath = path.join(root, 'tests', 'fixtures', 'asset-baseline.json');
 const provenancePath = path.join(root, 'tests', 'fixtures', 'atlas-provenance.json');
 const MiB = 1024 * 1024;
-const STATIC_BUDGET_BYTES = 10 * MiB;
+// 10.25 MiB: the lazy audio-engine.js / audio-events.js scripts and the audio.js facade count here.
+const STATIC_BUDGET_BYTES = 10.25 * MiB;
 const TITLE_BUDGET_BYTES = 1.5 * MiB;
 const FIRST_STAGE_BUDGET_BYTES = 3 * MiB;
 const CRITICAL_REQUESTS = 30;
@@ -24,6 +25,8 @@ const SYNTAX = [
   'public/js/ai.js',
   'public/js/combat.js',
   'public/js/audio.js',
+  'public/js/audio-engine.js',
+  'public/js/audio-events.js',
   'public/js/progress.js',
   'public/js/gamepad.js',
   'public/js/input.js',
@@ -71,6 +74,12 @@ const SYNTAX = [
   'tests/browser-menus.cjs',
   'tests/progress.test.js',
   'tests/audio.test.js',
+  'tests/audio-engine.test.js',
+  'tests/audio-director.test.js',
+  'tests/audio-events.test.js',
+  'tests/audio-coverage.test.js',
+  'tests/audio-robustness.test.js',
+  'tests/audio-callers.test.js',
   'tests/atlas-visual.cjs',
   'tests/browser-dist.cjs',
   'scripts/build.mjs',
@@ -126,6 +135,8 @@ export function runtimeBudget(report) {
     bundleBytes,
     optionalMediaBytes: report.optionalMediaBytes,
     nativeLibraryBytes: report.streamedMedia.nativeLibraryBytes,
+    audioBytes: report.streamedMedia.audioBytes,
+    audioCount: report.streamedMedia.audioCount,
     optionalMediaCount: report.optionalMediaCount,
     maxPresentationDecodedBytes: report.streamedMedia.maxPresentationDecodedBytes,
     fxScratchDecodedBytes: report.fxScratchDecodedBytes,
@@ -148,6 +159,8 @@ export function assertBudgets(report, built) {
   eq('optionalMediaCount', report.optionalMediaCount, expected.optionalMediaCount);
   eq('nativeLibraryBytes', report.streamedMedia.nativeLibraryBytes, expected.nativeLibraryBytes);
   eq('optionalMediaBytes', report.optionalMediaBytes, expected.optionalMediaBytes);
+  eq('audioBytes', report.streamedMedia.audioBytes, expected.audioBytes);
+  eq('audioCount', report.streamedMedia.audioCount, expected.audioCount);
   eq('optionalMediaTreeSha256', report.optionalMediaTreeSha256, expected.optionalMediaTreeSha256);
   eq('presentationDecodedBytesMax', report.streamedMedia.maxPresentationDecodedBytes, expected.presentationDecodedBytesMax);
   eq('fxScratchDecodedBytes', report.fxScratchDecodedBytes, expected.fxScratchDecodedBytes);
@@ -242,6 +255,8 @@ export function updateBaseline(report) {
     optionalMediaCount: report.optionalMediaCount,
     optionalMediaBytes: report.optionalMediaBytes,
     nativeLibraryBytes: report.streamedMedia.nativeLibraryBytes,
+    audioBytes: report.streamedMedia.audioBytes,
+    audioCount: report.streamedMedia.audioCount,
     optionalMediaTreeSha256: report.optionalMediaTreeSha256,
     presentationDecodedBytesMax: report.streamedMedia.maxPresentationDecodedBytes,
     fxScratchDecodedBytes: report.fxScratchDecodedBytes,
@@ -263,5 +278,5 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     process.exit(1);
   }
   const live = runtimeBudget(report);
-  console.log(`budgets ok: assets ${report.assetCount} (${report.assetBytes} bytes), startup images ${report.preloadCount}, title ${live.titleBytes}, first stage ${live.firstStageBytes}, critical requests ${live.criticalRequests}, total public ${live.staticBytes}, base ${live.baseStaticBytes} <= ${STATIC_BUDGET_BYTES}, core optional ${live.optionalMediaBytes - live.nativeLibraryBytes} <= ${MEDIA_LIMITS.optionalBytes}, native library ${live.nativeLibraryBytes} <= ${MEDIA_LIMITS.nativeLibraryBytes}, presentation decoded ${live.maxPresentationDecodedBytes} <= ${MEDIA_LIMITS.presentationBytes}, FX scratch ${live.fxScratchDecodedBytes}`);
+  console.log(`budgets ok: assets ${report.assetCount} (${report.assetBytes} bytes), startup images ${report.preloadCount}, title ${live.titleBytes}, first stage ${live.firstStageBytes}, critical requests ${live.criticalRequests}, total public ${live.staticBytes}, base ${live.baseStaticBytes} <= ${STATIC_BUDGET_BYTES}, core optional ${live.optionalMediaBytes - live.nativeLibraryBytes - live.audioBytes} <= ${MEDIA_LIMITS.optionalBytes}, audio ${live.audioCount} files ${live.audioBytes} <= ${MEDIA_LIMITS.audioBytes}, native library ${live.nativeLibraryBytes} <= ${MEDIA_LIMITS.nativeLibraryBytes}, presentation decoded ${live.maxPresentationDecodedBytes} <= ${MEDIA_LIMITS.presentationBytes}, FX scratch ${live.fxScratchDecodedBytes}`);
 }

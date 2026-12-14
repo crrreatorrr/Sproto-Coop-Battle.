@@ -29,6 +29,8 @@ async function main() {
   assert.equal(warmCache.has(L.resolve(actor,base)),false,'new art cannot resolve to cached old atlas bytes');
   assert.equal(new URL(L.resolve('js/render-fx.js',base)).searchParams.get('v'),next.version);
   assert.equal(new URL(L.resolve('vendor/hub-sdk/dist/hub-sdk.iife.js',base)).searchParams.get('v'),next.version);
+  assert.equal(new URL(L.resolve('audio/sfx/x.ogg',base)).searchParams.get('v'),next.version,'streamed audio belongs to the release');
+  assert.equal(L.resolve('audio/sfx/x.ogg',undefined,'test'),'audio/sfx/x.ogg?v=test');
   assert.equal(L.resolve('assets/a.webp?quality=1#frame',undefined,'test'),'assets/a.webp?quality=1&v=test#frame');
   assert.equal(L.resolve('/other/path',undefined,'test'),'/other/path');
   assert.equal(L.resolve('https://cdn.example/a.png',undefined,'test'),'https://cdn.example/a.png');

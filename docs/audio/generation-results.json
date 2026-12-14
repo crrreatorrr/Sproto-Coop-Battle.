@@ -1,0 +1,502 @@
+{
+ "ui_move": {
+  "generation_id": "HP0jZhEQxqpilBg94W5D",
+  "credits": 1,
+  "seconds": 0.5
+ },
+ "ui_back": {
+  "generation_id": "Ej2tGXoJHwxTur3eSVVB",
+  "credits": 1,
+  "seconds": 0.5
+ },
+ "ui_error": {
+  "generation_id": "JDCFLXbVXADiW2TTvm0o",
+  "credits": 1,
+  "seconds": 0.5
+ },
+ "ui_toggle": {
+  "generation_id": "v7jyMMgewLnS0usL2JyU",
+  "credits": 1,
+  "seconds": 0.5
+ },
+ "ui_page": {
+  "generation_id": "hxIntzl17CTveKIzTVKS",
+  "credits": 1,
+  "seconds": 0.5
+ },
+ "ui_pause": {
+  "generation_id": "Qw8f1EqQhMnjehoumn3q",
+  "credits": 1,
+  "seconds": 0.6
+ },
+ "ui_join": {
+  "generation_id": "dLF1cl8NB7Jxr3FeYCgI",
+  "credits": 1,
+  "seconds": 0.8
+ },
+ "ui_leave": {
+  "generation_id": "LiRyL4gZJE3uAfAoax2I",
+  "credits": 1,
+  "seconds": 0.6
+ },
+ "ui_connect": {
+  "generation_id": "bshbhofGLKuzRMJ2EhYq",
+  "credits": 2,
+  "seconds": 1
+ },
+ "ui_disconnect": {
+  "generation_id": "nkYqGMyFBjzo3xNjk1cK",
+  "credits": 2,
+  "seconds": 1
+ },
+ "ui_type": {
+  "generation_id": "Ocwom0BpNBPEfB0tsZsw",
+  "credits": 1,
+  "seconds": 0.5
+ },
+ "ui_dialogue_blip": {
+  "generation_id": "ZFP3KRmqYAZ9ccsvfM86",
+  "credits": 1,
+  "seconds": 0.5
+ },
+ "ui_unlock": {
+  "generation_id": "uL41KSQvOs8Nhs9ORgFb",
+  "credits": 2,
+  "seconds": 1.5
+ },
+ "ui_new_best": {
+  "generation_id": "P0w85jP8mYOwseyI436k",
+  "credits": 2,
+  "seconds": 1.5
+ },
+ "ui_payout_coin": {
+  "generation_id": "9iyztsdVzRQ1yuw4KTZR",
+  "credits": 2,
+  "seconds": 1
+ },
+ "ui_boot": {
+  "generation_id": "d1DClqNQu9yRly4K1LQW",
+  "credits": 2,
+  "seconds": 1.2
+ },
+ "sfx_player_step_01": {
+  "generation_id": "HtAa55723uoH7f8dMfEy",
+  "credits": 1,
+  "seconds": 0.5
+ },
+ "sfx_player_step_02": {
+  "generation_id": "YdqMKNDFSPKzlvzT7QpL",
+  "credits": 1,
+  "seconds": 0.5
+ },
+ "sfx_player_step_03": {
+  "generation_id": "FLBxVbpzyTpMcX6UMdmP",
+  "credits": 1,
+  "seconds": 0.5
+ },
+ "sfx_player_jump": {
+  "generation_id": "dpKNYt9LTuV1xUfLnwoP",
+  "credits": 1,
+  "seconds": 0.5
+ },
+ "sfx_player_land_01": {
+  "generation_id": "sZSydp4yPZPmjPGkGyv5",
+  "credits": 1,
+  "seconds": 0.5
+ },
+ "sfx_player_land_02": {
+  "generation_id": "vmQ9aY0wmmn7sj8m5Kqp",
+  "credits": 1,
+  "seconds": 0.5
+ },
+ "sfx_player_dash": {
+  "generation_id": "yaE98Wo6lWpP2vfPDQfp",
+  "credits": 1,
+  "seconds": 0.5
+ },
+ "sfx_swing_cut_01": {
+  "generation_id": "RjCeEgxeDZ6CDBmBjG9j",
+  "credits": 1,
+  "seconds": 0.5
+ },
+ "sfx_swing_cut_02": {
+  "generation_id": "1u8bdCNVlnQLdFWL6VPq",
+  "credits": 1,
+  "seconds": 0.5
+ },
+ "sfx_swing_weight_01": {
+  "generation_id": "WpvUzUCHsLLMRLH5DAXb",
+  "credits": 1,
+  "seconds": 0.6
+ },
+ "sfx_swing_weight_02": {
+  "generation_id": "6xox1TDj5AUdTftEotQp",
+  "credits": 1,
+  "seconds": 0.6
+ },
+ "sfx_swing_turn_01": {
+  "generation_id": "2D3D7BLNRXLIyrjzaEw0",
+  "credits": 1,
+  "seconds": 0.5
+ },
+ "sfx_swing_turn_02": {
+  "generation_id": "hRTfvkt7f7krGmDjjiMC",
+  "credits": 1,
+  "seconds": 0.5
+ },
+ "sfx_swing_thrust": {
+  "generation_id": "s7Lrs2VXFpGKqe16MZ7A",
+  "credits": 1,
+  "seconds": 0.5
+ },
+ "sfx_hit_cut_01": {
+  "generation_id": "7I2w7PDn2pOPSzftVDJx",
+  "credits": 1,
+  "seconds": 0.5
+ },
+ "sfx_hit_cut_02": {
+  "generation_id": "XGLGyRQx3pfZA377AWBQ",
+  "credits": 1,
+  "seconds": 0.5
+ },
+ "sfx_hit_blunt_01": {
+  "generation_id": "BDMQATMZ0EpE2KPHANcf",
+  "credits": 1,
+  "seconds": 0.6
+ },
+ "sfx_hit_blunt_02": {
+  "generation_id": "X6tbcvGZESze7SzREFVI",
+  "credits": 1,
+  "seconds": 0.6
+ },
+ "sfx_hit_finisher": {
+  "generation_id": "pe1Ukj9d5xmcoqEtE0Th",
+  "credits": 1,
+  "seconds": 0.8
+ },
+ "sfx_crate_hit": {
+  "generation_id": "5qFsSi8Zju8yw9eAEFTt",
+  "credits": 1,
+  "seconds": 0.5
+ },
+ "sfx_crate_break": {
+  "generation_id": "xLMu8mx7fgdKMlkqQlaw",
+  "credits": 1,
+  "seconds": 0.8
+ },
+ "sfx_bow_fire": {
+  "generation_id": "nRhIGnyQZp5pv7kGDPWt",
+  "credits": 1,
+  "seconds": 0.5
+ },
+ "sfx_bow_power": {
+  "generation_id": "NYCRn6SPHMsD5VIOtze7",
+  "credits": 1,
+  "seconds": 0.8
+ },
+ "sfx_arrow_hit": {
+  "generation_id": "U0uWiq9Xjx56zsJPS7V4",
+  "credits": 1,
+  "seconds": 0.5
+ },
+ "sfx_mage_bolt": {
+  "generation_id": "0FSVjvUpDDXYO1eTYnU8",
+  "credits": 1,
+  "seconds": 0.5
+ },
+ "sfx_healer_bolt": {
+  "generation_id": "dhbByQmRByoGdweaYqeO",
+  "credits": 1,
+  "seconds": 0.5
+ },
+ "sfx_mage_orb": {
+  "generation_id": "0jrXYSqGE3HaUO0kmoS1",
+  "credits": 2,
+  "seconds": 1
+ },
+ "sfx_magic_hit": {
+  "generation_id": "PY8DREhjI9q8TUOiO0aN",
+  "credits": 1,
+  "seconds": 0.5
+ },
+ "sfx_heal": {
+  "generation_id": "Kq7D6PbT2AbL7r9qQbKQ",
+  "credits": 1,
+  "seconds": 0.8
+ },
+ "sfx_block_raise": {
+  "generation_id": "izxo9keo6RtpzYUkwCGH",
+  "credits": 1,
+  "seconds": 0.5
+ },
+ "sfx_block_chip": {
+  "generation_id": "yOP2jBsAm7w9BGb1sq42",
+  "credits": 1,
+  "seconds": 0.5
+ },
+ "sfx_parry": {
+  "generation_id": "3b0cRxX12A7g234xFe1T",
+  "credits": 1,
+  "seconds": 0.6
+ },
+ "sfx_guard_hit": {
+  "generation_id": "E0JZN07C7hXQXUes6vly",
+  "credits": 1,
+  "seconds": 0.5
+ },
+ "sfx_guard_break": {
+  "generation_id": "ffDgdbCHZRQNepEmvGoZ",
+  "credits": 1,
+  "seconds": 0.8
+ },
+ "sfx_deflect": {
+  "generation_id": "pbJZTeJdeZ2iRQGLL6aw",
+  "credits": 1,
+  "seconds": 0.5
+ },
+ "sfx_grab": {
+  "generation_id": "tzfl3EcrCwpzeaJIDaOx",
+  "credits": 1,
+  "seconds": 0.5
+ },
+ "sfx_body_throw": {
+  "generation_id": "iftOHErEHsgdCWWLlYs0",
+  "credits": 1,
+  "seconds": 0.8
+ },
+ "sfx_spin_special": {
+  "generation_id": "Vf5hfMU2Webf0KhO8yw3",
+  "credits": 2,
+  "seconds": 1
+ },
+ "sfx_slam_land": {
+  "generation_id": "X5J0ABdy4x39gUAjRyRw",
+  "credits": 2,
+  "seconds": 1
+ },
+ "sfx_power_activate": {
+  "generation_id": "ohzb9QypVZS4UCzwg53K",
+  "credits": 2,
+  "seconds": 1.2
+ },
+ "sfx_power_storm": {
+  "generation_id": "w4EAQbwWMshPP5jKryL1",
+  "credits": 2,
+  "seconds": 1.5
+ },
+ "sfx_power_meteor_fall": {
+  "generation_id": "y4sjd3oz57krhQF7zpz1",
+  "credits": 2,
+  "seconds": 1
+ },
+ "sfx_power_meteor_hit": {
+  "generation_id": "ErMM5qVgSqJt2lcsEc35",
+  "credits": 1,
+  "seconds": 0.8
+ },
+ "sfx_power_lightning": {
+  "generation_id": "KP0V45Mtnx5WW6ttPDi7",
+  "credits": 1,
+  "seconds": 0.8
+ },
+ "sfx_player_step_04": {
+  "generation_id": "do9oEzJNo8X9cQMBD3Ks",
+  "credits": 1,
+  "seconds": 0.5
+ },
+ "sfx_player_land_03": {
+  "generation_id": "GeMJc0tBzrkpVu3pV9j0",
+  "credits": 1,
+  "seconds": 0.5
+ },
+ "sfx_player_swing_02": {
+  "generation_id": "ccbQe9JvfSASth1BRqpn",
+  "credits": 1,
+  "seconds": 0.5
+ },
+ "sfx_player_swing_03": {
+  "generation_id": "Svqs3gWwXdLKWliqh0HW",
+  "credits": 1,
+  "seconds": 0.5
+ },
+ "sfx_player_swing_04": {
+  "generation_id": "WRDnpKn6IJzi8TeKvHEn",
+  "credits": 1,
+  "seconds": 0.5
+ },
+ "sfx_swing_cut_03": {
+  "generation_id": "8jhAngTqs69AvecFb2FW",
+  "credits": 1,
+  "seconds": 0.5
+ },
+ "sfx_swing_cut_04": {
+  "generation_id": "iWJKrIqP3oZLSpUDWcj9",
+  "credits": 1,
+  "seconds": 0.5
+ },
+ "sfx_swing_weight_03": {
+  "generation_id": "Z1rg1dJYopadnzhVQv4L",
+  "credits": 1,
+  "seconds": 0.6
+ },
+ "sfx_swing_weight_04": {
+  "generation_id": "1m4AxvjnEHG05n473Rz1",
+  "credits": 1,
+  "seconds": 0.6
+ },
+ "sfx_swing_turn_03": {
+  "generation_id": "gM0rY29lLdE2VeZoT8hz",
+  "credits": 1,
+  "seconds": 0.5
+ },
+ "sfx_swing_turn_04": {
+  "generation_id": "evKDI0dGSM6SwU8zhZrl",
+  "credits": 1,
+  "seconds": 0.5
+ },
+ "sfx_swing_thrust_02": {
+  "generation_id": "mD2VuVKm5EtCy5aK6q47",
+  "credits": 1,
+  "seconds": 0.5
+ },
+ "sfx_swing_thrust_03": {
+  "generation_id": "XQgY3KMIJu60O0z7LZ7N",
+  "credits": 1,
+  "seconds": 0.5
+ },
+ "sfx_player_punch_hit_02": {
+  "generation_id": "jWqrjTl33Ld8k59AolTb",
+  "credits": 1,
+  "seconds": 0.6
+ },
+ "sfx_player_punch_hit_03": {
+  "generation_id": "xeUYR1Jgll9eOOM58ZT6",
+  "credits": 1,
+  "seconds": 0.6
+ },
+ "sfx_player_punch_hit_04": {
+  "generation_id": "Jv3GQ3w4dCMpjvXML81u",
+  "credits": 1,
+  "seconds": 0.6
+ },
+ "sfx_hit_cut_03": {
+  "generation_id": "JagwC3wMWAHkvHrv49Tj",
+  "credits": 1,
+  "seconds": 0.5
+ },
+ "sfx_hit_cut_04": {
+  "generation_id": "jInVBZbASfeom94a7gdH",
+  "credits": 1,
+  "seconds": 0.5
+ },
+ "sfx_hit_blunt_03": {
+  "generation_id": "3ZxUExkmp81CtKtXgna3",
+  "credits": 1,
+  "seconds": 0.6
+ },
+ "sfx_hit_blunt_04": {
+  "generation_id": "L6vMF7U07wuIG1aVuADE",
+  "credits": 1,
+  "seconds": 0.6
+ },
+ "sfx_hit_finisher_02": {
+  "generation_id": "dtvOJ2mLuRKJq54apfoF",
+  "credits": 1,
+  "seconds": 0.8
+ },
+ "sfx_power_activate_02": {
+  "generation_id": "GQMMoO1wLbfU93htYEDA",
+  "credits": 2,
+  "seconds": 1.2
+ },
+ "sfx_power_storm_02": {
+  "generation_id": "JTj1DOGMaGaW08ULmQcV",
+  "credits": 2,
+  "seconds": 1.5
+ },
+ "sfx_power_meteor_fall_02": {
+  "generation_id": "jxKYtuB0hcKUsAIUlFwr",
+  "credits": 2,
+  "seconds": 1
+ },
+ "sfx_power_meteor_hit_02": {
+  "generation_id": "GDxQkqsLHaksRzbCJONX",
+  "credits": 1,
+  "seconds": 0.8
+ },
+ "sfx_power_lightning_02": {
+  "generation_id": "HFVqrH0gbPydUPeYlmGz",
+  "credits": 1,
+  "seconds": 0.8
+ },
+ "sfx_coin_pickup_02": {
+  "generation_id": "OT0zQfeVPIgWDDcc4Oou",
+  "credits": 1,
+  "seconds": 0.5
+ },
+ "sfx_coin_pickup_03": {
+  "generation_id": "SQ2AAzgrPZAeI13EMvr7",
+  "credits": 1,
+  "seconds": 0.5
+ },
+ "sfx_snack_pickup": {
+  "generation_id": "yowvThO4lc1Ek3n6JA49",
+  "credits": 1,
+  "seconds": 0.5
+ },
+ "sfx_power_saved": {
+  "generation_id": "ub225NKkJV7xvuhWzacO",
+  "credits": 1,
+  "seconds": 0.8
+ },
+ "sfx_ufo_pickup": {
+  "generation_id": "eOxWRnY0uhIRW7QGwbLs",
+  "credits": 2,
+  "seconds": 1
+ },
+ "sfx_ufo_laser": {
+  "generation_id": "HGc8k0kGubtChM3FXzZf",
+  "credits": 1,
+  "seconds": 0.5
+ },
+ "sfx_ufo_ball": {
+  "generation_id": "tk9HBI1MUKKc8KU33UBQ",
+  "credits": 1,
+  "seconds": 0.5
+ },
+ "sfx_ufo_ball_boom": {
+  "generation_id": "BKtyoaTx6BJ1RBsIRIuR",
+  "credits": 1,
+  "seconds": 0.8
+ },
+ "sfx_ufo_shield": {
+  "generation_id": "7JQ8pnQujxuNcEMeT5FB",
+  "credits": 1,
+  "seconds": 0.5
+ },
+ "sfx_ufo_eject": {
+  "generation_id": "xKh6ar3rVwmRCr3zvXTm",
+  "credits": 2,
+  "seconds": 1
+ },
+ "sfx_player_hurt_01": {
+  "generation_id": "eOwlK6bu0AmaOfb5SLZq",
+  "credits": 1,
+  "seconds": 0.5
+ },
+ "sfx_player_hurt_02": {
+  "generation_id": "WxBBnFyFd9ee61TFHRIu",
+  "credits": 1,
+  "seconds": 0.5
+ },
+ "sfx_player_hurt_03": {
+  "generation_id": "6lka3orTxCt0E2RSwHs2",
+  "credits": 1,
+  "seconds": 0.5
+ },
+ "sfx_player_down": {
+  "generation_id": "b7e7XhcEipy3hJ0eLZej",
+  "credits": 2,
+  "seconds": 1
+ }
+}

@@ -360,13 +360,21 @@
             : row === 'RESUME'
               ? 'RESUME RUN'
               : row;
-      button(g, ui, 168, 153 + j * rh, 311, rh - 1, text, () => pick(i), {
+      const y = 153 + j * rh;
+      button(g, ui, 168, y, 311, rh - 1, text, () => pick(i), {
         on: sel === i,
         hover: () => hover(i),
         label: row,
         fill: ink,
-        size: 9
+        size: rh < 24 ? 7 : 9
       });
+      // A percentage row (volume, dead zone) also steps down / up from arrows at its ends.
+      if (ui.nudge && /\d+%$/.test(row))
+        [[-1, 172, '‹'], [1, 451, '›']].forEach(([dir, x, mark]) => {
+          R.text(g, mark, x + 12, y + rh / 2 - 1, 9, sel === i ? ink : cream, 'center');
+          const act = () => (hover(i), ui.nudge(i, dir, false));
+          ui.hit(x, y, 24, rh - 1, act, null, (dir < 0 ? 'Lower ' : 'Raise ') + row.replace(/: .*/, '').toLowerCase());
+        });
     });
     const backIndex = rows.indexOf('BACK');
     button(g, ui, 89, 299, 88, 25, 'BACK', back, {

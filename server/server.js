@@ -31,12 +31,14 @@ const TYPES = {
   '.jpeg': 'image/jpeg',
   '.webp': 'image/webp',
   '.json': 'application/json; charset=utf-8',
+  '.ogg': 'audio/ogg',
+  '.m4a': 'audio/mp4',
   '.ico': 'image/x-icon',
   '.svg': 'image/svg+xml',
   '.woff2': 'font/woff2',
   '.txt': 'text/plain; charset=utf-8',
 };
-// Images and fonts are already compressed; text files are gzipped when the client accepts it.
+// Images, fonts and audio are already compressed; text files are gzipped when the client accepts it.
 const GZIP_TYPES = new Set(['.html', '.js', '.css', '.json', '.svg', '.txt']);
 const GZIP_MIN = 1024;
 const gzipCache = new Map(); // path + etag -> gzipped bytes; bounded below

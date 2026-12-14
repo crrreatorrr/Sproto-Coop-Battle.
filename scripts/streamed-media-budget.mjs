@@ -1,5 +1,5 @@
-// Build-time validation of registered, optional boss presentation media.
-// Every public file stays in the inventory; only valid stream pages are split out.
+// Build-time validation of registered, optional boss presentation media and streamed audio.
+// Every public file stays in the inventory; only valid stream pages and audio files are split out.
 import fs from 'node:fs';
 import path from 'node:path';
 import vm from 'node:vm';
@@ -22,6 +22,8 @@ export const MEDIA_LIMITS = Object.freeze({
   textureSide: 2048,
   retainedPagesPerStream: 2,
   presentationBytes: 32 * 1024 * 1024,
+  // public/audio/** is fetched per loading scope after the first gesture, never at startup.
+  audioBytes: 64 * 1024 * 1024,
 });
 
 // These are exactly the action names reachable through boss-action-selection.js.
@@ -35,6 +37,14 @@ export function canonicalStreamPath(src, kind) {
   const suffix = kind === 'actions' ? 'webp' : '(?:png|webp)';
   return typeof src === 'string' &&
     new RegExp('^assets/bosses/' + kind + '/[a-z0-9][a-z0-9/._-]*\\.' + suffix + '$').test(src) &&
+    src.split('/').every(part => part && part !== '.' && part !== '..') &&
+    path.posix.normalize(src) === src;
+}
+
+// Streamed audio: the sound manifest and the encoded clips under public/audio/, nothing else.
+export function canonicalAudioPath(src) {
+  return typeof src === 'string' &&
+    /^audio\/(?:sound_manifest\.json|[a-z0-9][a-z0-9/._-]*\.(?:ogg|m4a))$/.test(src) &&
     src.split('/').every(part => part && part !== '.' && part !== '..') &&
     path.posix.normalize(src) === src;
 }
@@ -363,6 +373,19 @@ export function analyzeStreamedMedia(manifest, registry, files) {
     .slice(0, scope.AssetLoader.DETAIL_OWNERS).reduce((a, b) => a + b, 0);
   const maxNativePageBytes = nativeSizes.sort((a,b) => b-a).slice(0, scope.AssetLoader.NATIVE_PAGE_LIMIT).reduce((a,b) => a+b, 0);
   const maxFighterSheetBytes = residentLimit(detailSizes) + residentLimit(compactSizes) + maxNativePageBytes + largestNativeTint + maxPortraitBytes;
+  // Audio is its own optional class: decoded by Web Audio per scope, outside every image limit.
+  const audioPaths = new Set();
+  let audioBytes = 0;
+  for (const file of files) {
+    if (!/^audio\//.test(file.path)) continue;
+    if (!canonicalAudioPath(file.path) || !safe(file.bytes) || !file.bytes) {
+      fail(file.path, 'noncanonical or empty streamed audio file remains base media');
+      continue;
+    }
+    audioPaths.add(file.path);
+    audioBytes += file.bytes;
+    optional.set(file.path, file);
+  }
   const paths = [...optional.keys()].sort();
   for (const file of files) {
     if (/^assets\/bosses\/(actions|transformations|effects)\//.test(file.path) && !optional.has(file.path))
@@ -422,7 +445,8 @@ export function analyzeStreamedMedia(manifest, registry, files) {
   }
   const limitErrors = [];
   if (nativeLibraryBytes > MEDIA_LIMITS.nativeLibraryBytes) limitErrors.push('native fighter library exceeds 384 MiB');
-  if (optionalBytes - nativeLibraryBytes > MEDIA_LIMITS.optionalBytes) limitErrors.push('optional encoded media exceeds 64 MiB');
+  if (optionalBytes - nativeLibraryBytes - audioBytes > MEDIA_LIMITS.optionalBytes) limitErrors.push('optional encoded media exceeds 64 MiB');
+  if (audioBytes > MEDIA_LIMITS.audioBytes) limitErrors.push('streamed audio exceeds 64 MiB');
   for (const row of scenes) {
     if (row.retainedTransformPages > 2 || row.retainedActionPages > 2)
       limitErrors.push(row.boss + '/' + row.state + ': more than two retained pages per stream');
@@ -432,8 +456,10 @@ export function analyzeStreamedMedia(manifest, registry, files) {
   return {
     policyVersion: 1, limits: MEDIA_LIMITS, optionalPaths: paths, optionalCount: paths.length,
     optionalBytes, optionalTreeSha256: tree.digest('hex'), basePublicBytes: publicBytes - optionalBytes,
-    maxEncodedPageBytes: paths.reduce((n, src) => Math.max(n, optional.get(src).bytes), 0),
+    // Page maxima describe image pages only; audio clips are not texture pages.
+    maxEncodedPageBytes: paths.reduce((n, src) => audioPaths.has(src) ? n : Math.max(n, optional.get(src).bytes), 0),
     maxDecodedPageBytes: paths.reduce((n, src) => Math.max(n, (optional.get(src).decodedBytes || 0)), 0),
+    audioBytes, audioCount: audioPaths.size,
     maxPresentationDecodedBytes: scenes.reduce((n, row) => Math.max(n, row.decodedBytes), 0),
     nativeFileCount, nativeLibraryBytes, maxPortraitBytes, largestNativePage, maxNativePageBytes, largestNativeTint,
     fighterDetailPageCount: detailPages, fighterCompactAtlasCount: compactAtlases, maxFighterSheetBytes,

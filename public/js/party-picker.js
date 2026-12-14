@@ -92,6 +92,7 @@ function drawRoster(g, app, ui) {
   if (pages > 1) {
     const turn = dir => {
       const next = page + dir;
+      ui.sfx('page');
       focus.fid = roster[Math.min(roster.length - 1, next * PAGE_SIZE + position % PAGE_SIZE)];
       focus.gear = null;
     };
@@ -135,7 +136,14 @@ function draw(g, app, ui) {
   } else root.PierMenus.crew(g, app, ui);
 }
 
+// One cursor sound per press: 'page' when the grid page turns, else 'move'.
 function input(app, ui, keys) {
+  const focus = app.roster, was = focus.fid, gear = focus.gear, ids = ui.playableFids;
+  inputNow(app, ui, keys);
+  const page = fid => Math.floor(Math.max(0, ids.indexOf(fid)) / PAGE_SIZE);
+  if (app.roster === focus && (focus.fid !== was || focus.gear !== gear)) ui.sfx(page(focus.fid) !== page(was) ? 'page' : 'move');
+}
+function inputNow(app, ui, keys) {
   const focus = app.roster;
   if (keys.s) {
     for (let offset = 1; offset < app.slots.length; offset++) {
