@@ -678,5 +678,278 @@
   "generation_id": "JEWFaAtSycT40cM1kv16",
   "credits": 2,
   "seconds": 1
+ },
+ "sfx_boss04_special": {
+  "generation_id": "Z9uv91b7hM78mAQo58ck",
+  "credits": 2,
+  "seconds": 1.5,
+  "flow_id": "3jOmPvrjWMphsQEldbTm",
+  "flow_node_id": "qpSyGivLQwi9GSiMZWsU",
+  "model_id": "eleven_text_to_sound_v3",
+  "prompt": "Cursed pumpkin explosion, fiery burst with an eerie ghostly whoosh, retro arcade style, punchy, slightly crunchy",
+  "model_parameters": {
+   "duration_seconds": 1.5,
+   "prompt_influence": 0.5,
+   "loop": false
+  },
+  "generated": "2026-12-14",
+  "turn": 3
+ },
+ "sfx_boss05_signature": {
+  "generation_id": "MgNQOlxHiDwR6qCjZIzr",
+  "credits": 2,
+  "seconds": 1,
+  "flow_id": "3jOmPvrjWMphsQEldbTm",
+  "flow_node_id": "eNysuReKaYpOqpelfDwg",
+  "model_id": "eleven_text_to_sound_v3",
+  "prompt": "Twin rail cannons firing in alternation, two sharp electric cracks, retro arcade style, punchy, slightly crunchy",
+  "model_parameters": {
+   "duration_seconds": 1,
+   "prompt_influence": 0.5,
+   "loop": false
+  },
+  "generated": "2026-12-14",
+  "turn": 3
+ },
+ "sfx_boss05_special": {
+  "generation_id": "984feeCR0CztzjJ9MYCY",
+  "credits": 2,
+  "seconds": 1.5,
+  "flow_id": "3jOmPvrjWMphsQEldbTm",
+  "flow_node_id": "30G1DVpDNHvGhF0h07Q1",
+  "model_id": "eleven_text_to_sound_v3",
+  "prompt": "Rail cannon barrage, rapid electric cracks with roaring plasma, retro arcade style, punchy, slightly crunchy",
+  "model_parameters": {
+   "duration_seconds": 1.5,
+   "prompt_influence": 0.5,
+   "loop": false
+  },
+  "generated": "2026-12-14",
+  "turn": 3
+ },
+ "sfx_boss06_special": {
+  "generation_id": "dPieo7PAx8SjIINxdouc",
+  "credits": 2,
+  "seconds": 1.5,
+  "flow_id": "3jOmPvrjWMphsQEldbTm",
+  "flow_node_id": "Avr4inBfdPmWyXa22qEA",
+  "model_id": "eleven_text_to_sound_v3",
+  "prompt": "Sword plunging into the ground, ringing slash into a deep earthquake rumble, retro arcade style, punchy, slightly crunchy",
+  "model_parameters": {
+   "duration_seconds": 1.5,
+   "prompt_influence": 0.5,
+   "loop": false
+  },
+  "generated": "2026-12-14",
+  "turn": 3
+ },
+ "sfx_boss07_signature": {
+  "generation_id": "9KYAAi1skNUMadkjBiYM",
+  "credits": 2,
+  "seconds": 1,
+  "flow_id": "3jOmPvrjWMphsQEldbTm",
+  "flow_node_id": "sYevBuOnRoszJVSkkf71",
+  "model_id": "eleven_text_to_sound_v3",
+  "prompt": "Two huge mauls slamming stone, massive double crunching thud, retro arcade style, punchy, slightly crunchy",
+  "model_parameters": {
+   "duration_seconds": 1,
+   "prompt_influence": 0.5,
+   "loop": false
+  },
+  "generated": "2026-12-14",
+  "turn": 3
+ },
+ "sfx_boss07_special": {
+  "generation_id": "oprS5MB3IgWUabJbOahx",
+  "credits": 2,
+  "seconds": 1.5,
+  "flow_id": "3jOmPvrjWMphsQEldbTm",
+  "flow_node_id": "MYcktwYYafuOSK6kwIzN",
+  "model_id": "eleven_text_to_sound_v3",
+  "prompt": "Stone fortress shockwave, marching rumbling impacts with crumbling rubble, retro arcade style, punchy, slightly crunchy",
+  "model_parameters": {
+   "duration_seconds": 1.5,
+   "prompt_influence": 0.5,
+   "loop": false
+  },
+  "generated": "2026-12-14",
+  "turn": 3
+ },
+ "sfx_boss08_signature": {
+  "generation_id": "3FEJ8lyZ1s9R4z8IQ2Et",
+  "credits": 2,
+  "seconds": 1,
+  "flow_id": "3jOmPvrjWMphsQEldbTm",
+  "flow_node_id": "DCLhRyozf1FrX7RvBEvG",
+  "model_id": "eleven_text_to_sound_v3",
+  "prompt": "Giant lance thrusting forward, rushing metal whoosh into a hard clang, retro arcade style, punchy, slightly crunchy",
+  "model_parameters": {
+   "duration_seconds": 1,
+   "prompt_influence": 0.5,
+   "loop": false
+  },
+  "generated": "2026-12-14",
+  "turn": 3
+ },
+ "sfx_boss08_special": {
+  "generation_id": "l7CF9KqAL6oeeQPcSnrC",
+  "credits": 2,
+  "seconds": 1.5,
+  "flow_id": "3jOmPvrjWMphsQEldbTm",
+  "flow_node_id": "ui5x2QN8Rb8aWvxZ8EoS",
+  "model_id": "eleven_text_to_sound_v3",
+  "prompt": "Falling bomb barrage, rapid whistling drops and fizzing acid explosions, retro arcade style, punchy, slightly crunchy",
+  "model_parameters": {
+   "duration_seconds": 1.5,
+   "prompt_influence": 0.5,
+   "loop": false
+  },
+  "generated": "2026-12-14",
+  "turn": 3
+ },
+ "sfx_boss09_signature": {
+  "generation_id": "5OJKacXt85zYmmmTA5vx",
+  "credits": 2,
+  "seconds": 1,
+  "flow_id": "3jOmPvrjWMphsQEldbTm",
+  "flow_node_id": "OmmBJBRwVVHLxQu5OAta",
+  "model_id": "eleven_text_to_sound_v3",
+  "prompt": "Giant pincers snapping shut, double heavy metallic clamp, retro arcade style, punchy, slightly crunchy",
+  "model_parameters": {
+   "duration_seconds": 1,
+   "prompt_influence": 0.5,
+   "loop": false
+  },
+  "generated": "2026-12-14",
+  "turn": 3
+ },
+ "sfx_boss09_special": {
+  "generation_id": "1XslbRp2dtGZ0rTZgqjb",
+  "credits": 2,
+  "seconds": 1.5,
+  "flow_id": "3jOmPvrjWMphsQEldbTm",
+  "flow_node_id": "m9cRyDA9Rqm0rmddyPRX",
+  "model_id": "eleven_text_to_sound_v3",
+  "prompt": "Huge claws crushing together, wet organic crunch with grinding metal, retro arcade style, punchy, slightly crunchy",
+  "model_parameters": {
+   "duration_seconds": 1.5,
+   "prompt_influence": 0.5,
+   "loop": false
+  },
+  "generated": "2026-12-14",
+  "turn": 3
+ },
+ "sfx_boss10_signature": {
+  "generation_id": "vu7eD9yXCh7T3gDQgofa",
+  "credits": 2,
+  "seconds": 1,
+  "flow_id": "3jOmPvrjWMphsQEldbTm",
+  "flow_node_id": "4Npv6HDJJgMFKfVm7Mu3",
+  "model_id": "eleven_text_to_sound_v3",
+  "prompt": "Twin scythes slicing in an X, two sharp crossing metal swishes, retro arcade style, punchy, slightly crunchy",
+  "model_parameters": {
+   "duration_seconds": 1,
+   "prompt_influence": 0.5,
+   "loop": false
+  },
+  "generated": "2026-12-14",
+  "turn": 3
+ },
+ "sfx_boss10_special": {
+  "generation_id": "MkOX14VQj15CL6qx11wj",
+  "credits": 2,
+  "seconds": 1.5,
+  "flow_id": "3jOmPvrjWMphsQEldbTm",
+  "flow_node_id": "Obra6LjmPEURhqcqFsog",
+  "model_id": "eleven_text_to_sound_v3",
+  "prompt": "Whirling crescent energy storm, swirling whooshes with a shimmering portal hum, retro arcade style, punchy, slightly crunchy",
+  "model_parameters": {
+   "duration_seconds": 1.5,
+   "prompt_influence": 0.5,
+   "loop": false
+  },
+  "generated": "2026-12-14",
+  "turn": 3
+ },
+ "sfx_boss11_signature": {
+  "generation_id": "GbrUxjGRcnd19Ip0rTvd",
+  "credits": 2,
+  "seconds": 1,
+  "flow_id": "3jOmPvrjWMphsQEldbTm",
+  "flow_node_id": "7sd7icTgNbIRwHVBPSKc",
+  "model_id": "eleven_text_to_sound_v3",
+  "prompt": "Chain claw lunging out, rattling chain whip and a claw snap, retro arcade style, punchy, slightly crunchy",
+  "model_parameters": {
+   "duration_seconds": 1,
+   "prompt_influence": 0.5,
+   "loop": false
+  },
+  "generated": "2026-12-14",
+  "turn": 3
+ },
+ "sfx_boss11_special": {
+  "generation_id": "lwEXPaXP9MAnsanbL5gc",
+  "credits": 2,
+  "seconds": 1.5,
+  "flow_id": "3jOmPvrjWMphsQEldbTm",
+  "flow_node_id": "jaZIGXC8P1c8LBEpbQ2W",
+  "model_id": "eleven_text_to_sound_v3",
+  "prompt": "Heavy chains crashing down, rattling links slamming the floor, retro arcade style, punchy, slightly crunchy",
+  "model_parameters": {
+   "duration_seconds": 1.5,
+   "prompt_influence": 0.5,
+   "loop": false
+  },
+  "generated": "2026-12-14",
+  "turn": 3
+ },
+ "sfx_boss12_signature": {
+  "generation_id": "KNW0n4yEIz5WVmTS7Fl0",
+  "credits": 2,
+  "seconds": 1,
+  "flow_id": "3jOmPvrjWMphsQEldbTm",
+  "flow_node_id": "dkrp2wQx9bLMKT497gMq",
+  "model_id": "eleven_text_to_sound_v3",
+  "prompt": "Giant mechanical fist punching the floor, massive boxing impact boom, retro arcade style, punchy, slightly crunchy",
+  "model_parameters": {
+   "duration_seconds": 1,
+   "prompt_influence": 0.5,
+   "loop": false
+  },
+  "generated": "2026-12-14",
+  "turn": 3
+ },
+ "sfx_boss12_special": {
+  "generation_id": "EyuKHdZnt95MyWWmJfsa",
+  "credits": 2,
+  "seconds": 1.5,
+  "flow_id": "3jOmPvrjWMphsQEldbTm",
+  "flow_node_id": "XRBF17q0hvgnRTSu9z5G",
+  "model_id": "eleven_text_to_sound_v3",
+  "prompt": "Electric shockwave blast, crackling high-voltage boom spreading outward, retro arcade style, punchy, slightly crunchy",
+  "model_parameters": {
+   "duration_seconds": 1.5,
+   "prompt_influence": 0.5,
+   "loop": false
+  },
+  "generated": "2026-12-14",
+  "turn": 3
+ },
+ "sfx_bar_snack_burst": {
+  "generation_id": "e9z76Ngw1lmUTqxOaOt6",
+  "credits": 1,
+  "seconds": 0.6,
+  "flow_id": "3jOmPvrjWMphsQEldbTm",
+  "flow_node_id": "cdoRt6SDIgluvwN05L6S",
+  "model_id": "eleven_text_to_sound_v3",
+  "prompt": "Snacks flung in a burst, quick popping throws with crinkly wrappers, retro arcade style, punchy, slightly crunchy",
+  "model_parameters": {
+   "duration_seconds": 0.6,
+   "prompt_influence": 0.5,
+   "loop": false
+  },
+  "generated": "2026-12-14",
+  "turn": 3,
+  "rejected": "near-silent take (raw peak -43 dBFS, 0.59 s of 0.6 s below -45 dB); output files not kept. Regenerate with a changed prompt, not this one."
  }
 }
