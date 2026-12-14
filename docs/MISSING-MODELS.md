@@ -7,6 +7,7 @@
   holds no 3D library or model file: it has 1,579 WebP, 88 PNG and 12 JPG images, and a search for
   `three`, `webgl`, `.glb`, `.gltf`, `.obj` and `.fbx` finds nothing. Every "model" below is a sprite
   sheet cell, an animation clip of cells, or shapes that the code draws.
+- **Art prompts:** ChatGPT image prompts for every row are in [2D-ART-PROMPTS.md](2D-ART-PROMPTS.md).
 
 ## How I searched
 
