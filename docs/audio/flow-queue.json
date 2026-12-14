@@ -1,5 +1,5 @@
 {
- "note": "SFX nodes added to flow 3jOmPvrjWMphsQEldbTm but not generated: the run was refused with 429 daily_generation_limit_reached (2026-12-14), so no credits were charged. Run these node ids as they are once generation resumes. Keys are the sound/take ids (node labels); values are flow node ids.",
+ "note": "SFX nodes added to flow 3jOmPvrjWMphsQEldbTm but not generated. The enemy and player nodes were refused with 429 daily_generation_limit_reached in an earlier turn (2026-12-14); the four boss04/05/06 nodes were refused with the same 429 on the second generation turn (2026-12-14), after 36 takes had gone through. No credits were charged for any of them. Run these node ids as they are once generation resumes. Keys are the sound/take ids (node labels); values are flow node ids.",
  "flow_id": "3jOmPvrjWMphsQEldbTm",
  "nodes": {
   "sfx_revive_tick": "PoDtBGahzLZueHT0XKR7",
@@ -20,6 +20,10 @@
   "sfx_enemy_swing_pike_01": "KfEuuGgCadWCGWkesXzZ",
   "sfx_enemy_swing_pike_02": "XAhy02yRdBnuV9vuQoK4",
   "sfx_enemy_swing_pike_03": "GAvoWqqUixdN86fuecLK",
-  "sfx_enemy_warn_alert": "RjOJZVqV0chGvAPhM7uj"
+  "sfx_enemy_warn_alert": "RjOJZVqV0chGvAPhM7uj",
+  "sfx_boss04_special": "qpSyGivLQwi9GSiMZWsU",
+  "sfx_boss05_signature": "eNysuReKaYpOqpelfDwg",
+  "sfx_boss05_special": "30G1DVpDNHvGhF0h07Q1",
+  "sfx_boss06_special": "Avr4inBfdPmWyXa22qEA"
  }
 }

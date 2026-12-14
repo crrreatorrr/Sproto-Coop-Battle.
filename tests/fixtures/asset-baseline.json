@@ -4,10 +4,10 @@
   "assetBytes": 429055561,
   "assetMegabytesDecimal": 429.055561,
   "assetMebibytes": 409.179,
-  "publicFileCount": 2244,
-  "publicBytes": 480984821,
+  "publicFileCount": 2316,
+  "publicBytes": 481543908,
   "assetTreeSha256": "b699553c8000e6b1377be6e176aa92d868c10ad8af69f8df190e4307a318e74b",
-  "publicTreeSha256": "904540b0ecd5b4b931d1d08fc7af90259bab44147e147fefb5f09d255e2f7026",
+  "publicTreeSha256": "5146f4bdc2e94a161659c6bff0ea756d99437f80c2557ff3f2844bc724512e40",
   "preloadCount": 2,
   "preloadBytes": 89488,
   "preloadGzipBytes": 89549,
@@ -66,9 +66,9 @@
     }
   },
   "basePublicBytes": 10083489,
-  "optionalMediaCount": 2095,
-  "optionalMediaBytes": 470901332,
-  "optionalMediaTreeSha256": "b8a0bc0eb785a699dd5b581d6a2a666f4ecdef4da618eec89a5f9ad5ed14530b",
+  "optionalMediaCount": 2167,
+  "optionalMediaBytes": 471460419,
+  "optionalMediaTreeSha256": "8dcd33283b1cc266c2edd8d18b1f6bff94283cd83bcb30c8236483668653367b",
   "presentationDecodedBytesMax": 32422208,
   "optionalMediaBudgetBytes": 67108864,
   "optionalMediaPageBudgetBytes": 1048576,
@@ -78,6 +78,6 @@
   "nativeStreamBurstBytes": 2225756,
   "pickerPortraitBytes": 114110,
   "nativeLibraryBytes": 379146905,
-  "audioBytes": 51058682,
-  "audioCount": 297
+  "audioBytes": 51617769,
+  "audioCount": 369
 }
