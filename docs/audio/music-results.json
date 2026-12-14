@@ -620,7 +620,7 @@
       "files": [
         {
           "file": "public/audio/music/mus_stage_03_mudline.m4a",
-          "bytes": 1117583
+          "bytes": 1122997
         },
         {
           "file": "public/audio/music/mus_stage_03_mudline.ogg",
@@ -628,7 +628,7 @@
         }
       ],
       "status": "ok",
-      "notes": "loop seam level jump 9.97 dB (downbeat transient; sample-step click check passes)",
+      "notes": "loop seam level jump 9.97 dB (downbeat transient; sample-step click check passes) The m4a was re-encoded from the ogg through a -2.6 dB peak limiter because the AAC encode overshot to -0.5 dBTP; now -1.9 dBTP, -16 LUFS, no seam click.",
       "prompt": "Murky sewer-trench beat-'em-up stage theme, retro 16-bit dark industrial chiptune, droning sludgy bass, clanking metal-pipe percussion, dripping echo blips and a sleepy, lurking minor melody, 110 BPM in E minor, tense and grimy, steady energy throughout, seamless loop, no intro fade, no ending."
     },
     "mus_stage_04_ranch": {
