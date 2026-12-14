@@ -10,26 +10,23 @@
       "generation_id": "1taCFapuuDMeh7Na8toT",
       "credits": 360,
       "note": "second take of the bar boss p1, processed to scratch only"
-    }
-  },
-  "pending_quality_nodes": {
-    "note": "Created on the flow but NOT run (run was blocked by the session permission classifier); no credits spent",
-    "mus_stage_12_codebreak_long": {
-      "node_id": "JFatbD14Ab0a1J2i0aqc",
-      "reference_generation": "QntFlEedHf7G1EGVRTDU",
-      "duration_seconds": 90,
-      "estimate_credits": 1237.5
     },
-    "mus_stage_11_rooftop_long": {
-      "node_id": "qfQMmMPiT2NAkyBEWajk",
-      "reference_generation": "xcukNNa7ByuM9YhnPIAn",
-      "duration_seconds": 90,
-      "estimate_credits": 1237.5
+    "mus_stage_11_rooftop_short": {
+      "generation_id": "xcukNNa7ByuM9YhnPIAn",
+      "credits": 412,
+      "note": "first take (31 bars, 51.673208 s), replaced on 2026-12-14 by the longer take dxB1Kgwm1d0dA5yS5R1E"
+    },
+    "mus_stage_12_codebreak_short": {
+      "generation_id": "QntFlEedHf7G1EGVRTDU",
+      "credits": 424,
+      "note": "first take (32 bars, 54.863708 s), replaced on 2026-12-14 by the longer take Lj50a2DLGG27ANrWSmb5"
     },
     "mus_finale_b": {
+      "generation_id": "4ukq5GDNMskCW0niMrPW",
       "node_id": "P3X6cqYGr1PppVKSKO84",
-      "duration_seconds": 66.7,
-      "estimate_credits": 917.125
+      "credits": 500,
+      "note": "second take of the finale (24 bars, 64.0 s, passes loop and seam checks), processed to scratch only; the shipped take has more harmonic variety (19 vs 15 distinct bar chroma types)",
+      "prompt": "Gentle bittersweet credits theme for a retro 16-bit beat-'em-up, dawn breaking over the harbour after the final battle, warm analog-style synth pads, soft Rhodes-like electric piano chords, a tender singing square-wave lead with a memorable melody, slow round bass line and a light brushed drum machine, 90 BPM in F major, hopeful, grateful and reflective, steady energy throughout, seamless loop, no intro fade, no ending."
     }
   },
   "tracks": {
@@ -814,56 +811,58 @@
       "prompt": "Cosmic gateway beat-'em-up stage theme, retro 16-bit space synth, shimmering wide pads, sparkling crystal arpeggios, driving drum machine and a soaring lead melody, 120 BPM in E minor, vast and climactic, steady energy throughout, seamless loop, no intro fade, no ending."
     },
     "mus_stage_11_rooftop": {
-      "generation_id": "xcukNNa7ByuM9YhnPIAn",
-      "credits": 412,
-      "seconds_generated": 55,
+      "generation_id": "dxB1Kgwm1d0dA5yS5R1E",
+      "credits": 675,
+      "seconds_generated": 66.6,
       "bpm": 144,
       "beats_per_bar": 4,
-      "bars": 31,
-      "loop_seconds": 51.673208,
+      "bars": 38,
+      "loop_seconds": 63.339833,
       "lufs": -16,
-      "truePeak": -4,
-      "seamJumpDb": 9.01,
-      "seamRatio": 4.4,
+      "truePeak": -4.1,
+      "seamJumpDb": 5.77,
       "files": [
         {
           "file": "public/audio/music/mus_stage_11_rooftop.m4a",
-          "bytes": 874866
+          "bytes": 1040512
         },
         {
           "file": "public/audio/music/mus_stage_11_rooftop.ogg",
-          "bytes": 666617
+          "bytes": 790504
         }
       ],
       "status": "ok",
-      "notes": "loop seam level jump 9.01 dB (downbeat transient; sample-step click check passes)",
-      "prompt": "Rooftop chase beat-'em-up stage theme, retro 16-bit breakbeat chiptune, fast drum-and-bass style breaks, urgent pulsing bass, heroic racing lead melody, 144 BPM in A minor, breathless and exciting, steady energy throughout, seamless loop, no intro fade, no ending."
+      "notes": "longer take: asked for 90 s, rendered 66.6 s; trimmed to 39 bars, one-bar seam crossfade, 38-bar loop",
+      "prompt": "Extended full-length arrangement of the reference stage theme: same retro 16-bit breakbeat chiptune palette, key and tempo, 144 BPM in A minor, fast drum-and-bass style breaks and urgent pulsing bass, now built from several contrasting 8-bar sections: the heroic racing lead melody, an answering counter-melody on a bright arpeggio, a chord progression that climbs through F and G major, a short half-time breakdown with wind-swept pads, then a snare-roll build back to full speed, breathless and exciting, steady energy, seamless loop, no intro fade, no ending.",
+      "node_id": "qfQMmMPiT2NAkyBEWajk",
+      "reference_generation": "xcukNNa7ByuM9YhnPIAn"
     },
     "mus_stage_12_codebreak": {
-      "generation_id": "QntFlEedHf7G1EGVRTDU",
-      "credits": 424,
-      "seconds_generated": 56.6,
+      "generation_id": "Lj50a2DLGG27ANrWSmb5",
+      "credits": 675,
+      "seconds_generated": 68.6,
       "bpm": 140,
       "beats_per_bar": 4,
-      "bars": 32,
-      "loop_seconds": 54.863708,
+      "bars": 39,
+      "loop_seconds": 66.863708,
       "lufs": -16,
-      "truePeak": -4.9,
-      "seamJumpDb": 2.12,
-      "seamRatio": 2.4,
+      "truePeak": -5.5,
+      "seamJumpDb": 2.44,
       "files": [
         {
           "file": "public/audio/music/mus_stage_12_codebreak.m4a",
-          "bytes": 917034
+          "bytes": 1111829
         },
         {
           "file": "public/audio/music/mus_stage_12_codebreak.ogg",
-          "bytes": 705578
+          "bytes": 820462
         }
       ],
       "status": "ok",
-      "notes": null,
-      "prompt": "Digital shaft ascent beat-'em-up stage theme, retro 16-bit tense techno, climbing arpeggios that keep rising, glitchy bit-crushed stutters, an alarm-like two-note motif and a pounding kick, 140 BPM in C sharp minor, urgent and final, steady energy throughout, seamless loop, no intro fade, no ending."
+      "notes": "longer take: asked for 90 s, rendered 68.6 s; trimmed to 40 bars, one-bar seam crossfade, 39-bar loop",
+      "prompt": "Extended full-length arrangement of the reference stage theme: same retro 16-bit tense techno palette, key and tempo, 140 BPM in C sharp minor, climbing arpeggios, glitchy bit-crushed stutters, alarm-like two-note motif and pounding kick, now built from several contrasting 8-bar sections: a new soaring square-wave lead melody, a chord change to the relative major, a short breakdown with filtered arpeggios over the kick, then a rising build back to full drive, urgent and final, steady energy, seamless loop, no intro fade, no ending.",
+      "node_id": "JFatbD14Ab0a1J2i0aqc",
+      "reference_generation": "QntFlEedHf7G1EGVRTDU"
     },
     "stg_gameover": {
       "generation_id": "rRPmiqw7scZj8MChw5bx",

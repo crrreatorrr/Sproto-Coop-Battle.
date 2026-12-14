@@ -46,7 +46,7 @@ item, and §18 checks every AUDIO_SPEC §9 shared value.
     voices, keyed ducks, variation, panning and the music director.
   - `public/js/audio-events.js` (`window.CoopAudioEvents`): a pure router. It turns sim events,
     snapshot diffs, UI names and the scene into manifest sound ids and director states.
-- All sound comes from `public/audio/sound_manifest.json`: 205 ids, 138 with files and 67 still
+- All sound comes from `public/audio/sound_manifest.json`: 205 ids, 154 with files and 51 still
   `present: false`. A sound with no decoded buffer plays its `fallback` synth key, or nothing.
 - Banked (hub) play has no sim events. The deriver rebuilds them from snapshot diffs, so banked
   play has the same sounds as local and relay play.
@@ -329,11 +329,11 @@ the index once per session (§9.5). `files` are relative to `public/`.
 | sfx / player | 48 | 42 | 6 |
 | sfx / world | 8 | 6 | 2 |
 | sfx / enemy | 18 | 3 | 15 |
-| sfx / boss (incl. bar) | 66 | 34 | 32 |
+| sfx / boss (incl. bar) | 66 | 50 | 16 |
 | ambience | 12 | 0 | 12 |
 | music / music | 32 | 32 | 0 |
 | music / stinger | 4 | 4 | 0 |
-| **Total** | **205** | **138** | **67** |
+| **Total** | **205** | **154** | **51** |
 
 Two SFX ids loop: `sfx_heartbeat_loop` (present) and `sfx_fire_lane_loop` (missing).
 
@@ -992,12 +992,11 @@ page exposes `Audio2`). No browser test plays audio.
 
 ### 15.1 Status
 
-- 138 of 205 ids have files; 67 are `present: false` and play their synth fallback, or nothing.
-- Missing: all 12 ambience beds; 32 of 66 boss SFX (step, 3 transform ticks, fire lane, the
-  signature/special impacts for boss 4 special, boss 5, boss 6 special and bosses 7–12, all 11 bar
-  boss sounds); 15 of 18 enemy SFX; 6 player SFX (revive, KO, respawn, down tick, ability ready,
+- 154 of 205 ids have files; 51 are `present: false` and play their synth fallback, or nothing.
+- Missing: all 12 ambience beds; 16 of 66 boss SFX (step, 3 transform ticks, fire lane, and all 11
+  bar boss sounds); 15 of 18 enemy SFX; 6 player SFX (revive, KO, respawn, down tick, ability ready,
   revive tick); 2 world SFX. The shared boss SFX (hits, telegraphs, projectiles, the four family
-  shots, enrage, mark, summon) and the boss 1–3, 4 and 6 signature impacts are in.
+  shots, enrage, mark, summon) and the signature and special impacts of all 12 bosses are in.
 - 21 missing ids are silent until generated (`fallback: null`): the 12 beds, `sfx_fire_lane_loop`,
   `sfx_revive_tick`, `sfx_enemy_spawn`, `sfx_boss_step`, the 3 transform ticks,
   `sfx_bar_jukebox_glitch`, `sfx_bar_marlin_sonar`. The boss telegraphs now have synth fallbacks
@@ -1012,12 +1011,17 @@ page exposes `Audio2`). No browser test plays audio.
 - All 32 music loops and 4 stingers are delivered at −16 LUFS (−15.9 for two), true peak −2.0 to
   −5.8 dBTP; the stage 3 `.m4a` was re-encoded under the true-peak limit. Stale loop lengths in
   the manifest were corrected (menu 31 bars / 74.41 s; uncanny p1 26 / 44.58 s; bar p1 24 /
-  45.01 s). `stg_gameover` is flagged `warn` (it reads loud next to the loops).
-- Generation: 136 SFX/UI takes generated (173 credits; the second turn added 36 boss takes for
-  55 credits), 23 nodes queued in `flow-queue.json`, the rest not yet added (`prompts.json`); music
-  13,805 credits; ledger 14,572 of the 24,827 cap. Generation runs in the orchestrator's rotation,
-  one game at a time; the second turn stopped at the first `429 daily_generation_limit_reached`.
-  Next turn: the 4 queued boss nodes, bosses 7–12, bar, enemy, world, player, ambience beds last.
+  45.01 s). `stg_gameover` is flagged `warn` (it reads loud next to the loops). Stages 11 and 12
+  use longer takes from the third turn (38 bars / 63.34 s and 39 bars / 66.86 s, up from 31 and 32);
+  the first takes and a second finale take (not shipped) are recorded in `music-results.json`.
+- Generation: 153 SFX/UI takes generated (206 credits; the second turn added 36 boss takes for
+  55 credits, the third 17 boss takes for 33, one of them rejected as near-silent), 21 nodes queued
+  in `flow-queue.json`, the rest not yet added (`prompts.json`); music 15,655 credits (the third
+  turn added the two longer stage loops and the second finale take, 1,850); ledger 16,455 of the
+  24,827 cap. Generation runs in the orchestrator's rotation, one game at a time; the second and
+  third turns stopped at the first `429 daily_generation_limit_reached`. Next turn: the queued bar
+  mug nodes, the rest of the bar group (`sfx_bar_snack_burst` needs a new prompt), the boss step,
+  transform and fire lane, enemy, world, player, ambience beds last.
 
 ### 15.2 Resuming
 
@@ -1051,7 +1055,7 @@ in §18.
 
 | Item | Status | Gap → where |
 |---|---|---|
-| Every meaningful action has a sound | Partial | 67 ids synth or silent, 21 of them silent (§15.1). → generation. |
+| Every meaningful action has a sound | Partial | 51 ids synth or silent, 21 of them silent (§15.1). → generation. |
 | Music and mix react (explore → combat → boss → low health → end) | Partial | No `combat` music layer (§5 below). |
 | Each level has its own ambience bed and music theme | Partial | 12/12 themes (stage 13 reuses 2 by design); 0/12 beds. → generation. |
 | Never silent, never broken | Built | Synth fallback, `safe()`, `snd()` / `aud()`. |
