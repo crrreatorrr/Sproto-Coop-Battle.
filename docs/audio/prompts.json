@@ -5,12 +5,12 @@
  "total_nodes": 218,
  "total_estimated_credits": 743,
  "states": {
-  "generated": 100,
+  "generated": 136,
   "generated_unprocessed": 0,
-  "queued": 19,
-  "pending": 99
+  "queued": 23,
+  "pending": 59
  },
- "credits_spent": 118,
+ "credits_spent": 173,
  "music_estimated_credits": 13682,
  "groups": {
   "ui": {
@@ -2621,7 +2621,9 @@
      },
      "takes": 1,
      "estimated_credits": 1,
-     "state": "pending"
+     "state": "generated",
+     "generation_id": "dXKmpdMjzMsE5MAjrD1V",
+     "credits": 1
     },
     {
      "id": "sfx_boss_hit_02",
@@ -2638,7 +2640,9 @@
      },
      "takes": 1,
      "estimated_credits": 1,
-     "state": "pending"
+     "state": "generated",
+     "generation_id": "KuQDJzBU3IbQ2D86URKR",
+     "credits": 1
     },
     {
      "id": "sfx_boss_hit_03",
@@ -2655,7 +2659,9 @@
      },
      "takes": 1,
      "estimated_credits": 1,
-     "state": "pending"
+     "state": "generated",
+     "generation_id": "fbP3qMI7YRrFcl7T06h8",
+     "credits": 1
     },
     {
      "id": "sfx_boss_hit_04",
@@ -2672,7 +2678,9 @@
      },
      "takes": 1,
      "estimated_credits": 1,
-     "state": "pending"
+     "state": "generated",
+     "generation_id": "YTLwRrJD6wtZcQ4Lu9dG",
+     "credits": 1
     },
     {
      "id": "sfx_boss_fire_windup",
@@ -2689,7 +2697,9 @@
      },
      "takes": 1,
      "estimated_credits": 1.7,
-     "state": "pending"
+     "state": "generated",
+     "generation_id": "Aoy88xaN8M0t6U3U5q1D",
+     "credits": 2
     },
     {
      "id": "sfx_boss_homing_missile",
@@ -2706,7 +2716,9 @@
      },
      "takes": 1,
      "estimated_credits": 1.7,
-     "state": "pending"
+     "state": "generated",
+     "generation_id": "Zo6H9ZeBRcuuadbxpBs4",
+     "credits": 2
     },
     {
      "id": "sfx_boss_missile_boom_01",
@@ -2723,7 +2735,9 @@
      },
      "takes": 1,
      "estimated_credits": 1.4,
-     "state": "pending"
+     "state": "generated",
+     "generation_id": "1X3feHCaHK1eOHYNNH0c",
+     "credits": 1
     },
     {
      "id": "sfx_boss_missile_boom_02",
@@ -2740,7 +2754,9 @@
      },
      "takes": 1,
      "estimated_credits": 1.4,
-     "state": "pending"
+     "state": "generated",
+     "generation_id": "pPxjOqKjsXupqcRKByUQ",
+     "credits": 1
     },
     {
      "id": "sfx_boss_missile_boom_03",
@@ -2757,7 +2773,9 @@
      },
      "takes": 1,
      "estimated_credits": 1.4,
-     "state": "pending"
+     "state": "generated",
+     "generation_id": "u5MjlNk09jsHDkPjFBZS",
+     "credits": 1
     },
     {
      "id": "sfx_boss_bomb_lob",
@@ -2774,7 +2792,9 @@
      },
      "takes": 1,
      "estimated_credits": 1,
-     "state": "pending"
+     "state": "generated",
+     "generation_id": "S5TSlulliD3pQkrXkjlo",
+     "credits": 1
     },
     {
      "id": "sfx_boss_bomb_land_01",
@@ -2791,7 +2811,9 @@
      },
      "takes": 1,
      "estimated_credits": 1.7,
-     "state": "pending"
+     "state": "generated",
+     "generation_id": "2MdYpvgjfvSHmK11p63E",
+     "credits": 2
     },
     {
      "id": "sfx_boss_bomb_land_02",
@@ -2808,7 +2830,9 @@
      },
      "takes": 1,
      "estimated_credits": 1.7,
-     "state": "pending"
+     "state": "generated",
+     "generation_id": "n7eJvf1GqBkfBhCAO2Bk",
+     "credits": 2
     },
     {
      "id": "sfx_boss_charge_windup",
@@ -2825,7 +2849,9 @@
      },
      "takes": 1,
      "estimated_credits": 1.7,
-     "state": "pending"
+     "state": "generated",
+     "generation_id": "NhZfZUIHmQ0aSVMLHNJX",
+     "credits": 2
     },
     {
      "id": "sfx_boss_charge_rush",
@@ -2842,7 +2868,9 @@
      },
      "takes": 1,
      "estimated_credits": 1.7,
-     "state": "pending"
+     "state": "generated",
+     "generation_id": "r8Q5mOhf0EqBE7axqDLX",
+     "credits": 2
     },
     {
      "id": "sfx_boss_wall_hit",
@@ -2859,7 +2887,9 @@
      },
      "takes": 1,
      "estimated_credits": 1.7,
-     "state": "pending"
+     "state": "generated",
+     "generation_id": "p1D4tln06u0GXbQSjMbc",
+     "credits": 2
     },
     {
      "id": "sfx_boss_sweep_warn",
@@ -2876,7 +2906,9 @@
      },
      "takes": 1,
      "estimated_credits": 1.4,
-     "state": "pending"
+     "state": "generated",
+     "generation_id": "c6o6P1mw5SMQKp9MgQWK",
+     "credits": 1
     },
     {
      "id": "sfx_boss_sweep_hit",
@@ -2893,7 +2925,9 @@
      },
      "takes": 1,
      "estimated_credits": 1.7,
-     "state": "pending"
+     "state": "generated",
+     "generation_id": "d4P82ilqsE3zhcb0G5yZ",
+     "credits": 2
     },
     {
      "id": "sfx_boss_enrage",
@@ -2910,7 +2944,9 @@
      },
      "takes": 1,
      "estimated_credits": 2.6,
-     "state": "pending"
+     "state": "generated",
+     "generation_id": "bIhM9JtD6UuOdbz2dw4f",
+     "credits": 2
     },
     {
      "id": "sfx_boss_mark",
@@ -2927,7 +2963,9 @@
      },
      "takes": 1,
      "estimated_credits": 1,
-     "state": "pending"
+     "state": "generated",
+     "generation_id": "4QSrbYbm8EydNO1hnrI5",
+     "credits": 1
     },
     {
      "id": "sfx_boss_summon",
@@ -2944,7 +2982,9 @@
      },
      "takes": 1,
      "estimated_credits": 2,
-     "state": "pending"
+     "state": "generated",
+     "generation_id": "mX6FVf9IBb1UL4LlNV0I",
+     "credits": 2
     },
     {
      "id": "sfx_boss_extra_warn",
@@ -2961,7 +3001,9 @@
      },
      "takes": 1,
      "estimated_credits": 2,
-     "state": "pending"
+     "state": "generated",
+     "generation_id": "ig7zFAMpgV8OE89kGuQU",
+     "credits": 2
     },
     {
      "id": "sfx_boss_transform_servo_01",
@@ -3046,7 +3088,9 @@
      },
      "takes": 1,
      "estimated_credits": 1.4,
-     "state": "pending"
+     "state": "generated",
+     "generation_id": "h2DUxUxiz3ea9n2YG79i",
+     "credits": 1
     },
     {
      "id": "sfx_boss_explode_small_02",
@@ -3063,7 +3107,9 @@
      },
      "takes": 1,
      "estimated_credits": 1.4,
-     "state": "pending"
+     "state": "generated",
+     "generation_id": "F3T9fIM71zjy70GTuxCD",
+     "credits": 1
     },
     {
      "id": "sfx_boss_explode_small_03",
@@ -3080,7 +3126,9 @@
      },
      "takes": 1,
      "estimated_credits": 1.4,
-     "state": "pending"
+     "state": "generated",
+     "generation_id": "jUU5VdDRVPo7bbkuxsqd",
+     "credits": 1
     },
     {
      "id": "sfx_fire_lane_loop",
@@ -3114,7 +3162,9 @@
      },
      "takes": 1,
      "estimated_credits": 1,
-     "state": "pending"
+     "state": "generated",
+     "generation_id": "XTnFW7xqz02xaUfgHhl9",
+     "credits": 1
     },
     {
      "id": "sfx_boss_shot_blade",
@@ -3131,7 +3181,9 @@
      },
      "takes": 1,
      "estimated_credits": 1,
-     "state": "pending"
+     "state": "generated",
+     "generation_id": "hpQPds161K6rBIbaL4E9",
+     "credits": 1
     },
     {
      "id": "sfx_boss_shot_artillery",
@@ -3148,7 +3200,9 @@
      },
      "takes": 1,
      "estimated_credits": 1,
-     "state": "pending"
+     "state": "generated",
+     "generation_id": "nQhSgPtwLtiQGzKA4iPc",
+     "credits": 1
     },
     {
      "id": "sfx_boss_shot_uncanny",
@@ -3165,7 +3219,9 @@
      },
      "takes": 1,
      "estimated_credits": 1,
-     "state": "pending"
+     "state": "generated",
+     "generation_id": "j0egBilngAzpqrrlDIbe",
+     "credits": 1
     },
     {
      "id": "sfx_boss01_signature",
@@ -3182,7 +3238,9 @@
      },
      "takes": 1,
      "estimated_credits": 1.7,
-     "state": "pending"
+     "state": "generated",
+     "generation_id": "W2Vy0sbyHgKqaiXN5l2H",
+     "credits": 2
     },
     {
      "id": "sfx_boss01_special",
@@ -3199,7 +3257,9 @@
      },
      "takes": 1,
      "estimated_credits": 2.6,
-     "state": "pending"
+     "state": "generated",
+     "generation_id": "P7bdZFpDf1XnylnjTMNx",
+     "credits": 2
     },
     {
      "id": "sfx_boss02_signature",
@@ -3216,7 +3276,9 @@
      },
      "takes": 1,
      "estimated_credits": 1.7,
-     "state": "pending"
+     "state": "generated",
+     "generation_id": "GK6TtAC6sQPfbBD4PXfH",
+     "credits": 2
     },
     {
      "id": "sfx_boss02_special",
@@ -3233,7 +3295,9 @@
      },
      "takes": 1,
      "estimated_credits": 2.6,
-     "state": "pending"
+     "state": "generated",
+     "generation_id": "tiahgP6tg9iqbcJ1gZSr",
+     "credits": 2
     },
     {
      "id": "sfx_boss03_signature",
@@ -3250,7 +3314,9 @@
      },
      "takes": 1,
      "estimated_credits": 1.7,
-     "state": "pending"
+     "state": "generated",
+     "generation_id": "ZicmbPoDEWvH6S1ja1KZ",
+     "credits": 2
     },
     {
      "id": "sfx_boss03_special",
@@ -3267,7 +3333,9 @@
      },
      "takes": 1,
      "estimated_credits": 2.6,
-     "state": "pending"
+     "state": "generated",
+     "generation_id": "jacHgthm7j9bzRQFzAby",
+     "credits": 2
     },
     {
      "id": "sfx_boss04_signature",
@@ -3284,7 +3352,9 @@
      },
      "takes": 1,
      "estimated_credits": 1.7,
-     "state": "pending"
+     "state": "generated",
+     "generation_id": "AZaro5JWVCjtrQ6wYvoU",
+     "credits": 2
     },
     {
      "id": "sfx_boss04_special",
@@ -3301,7 +3371,8 @@
      },
      "takes": 1,
      "estimated_credits": 2.6,
-     "state": "pending"
+     "state": "queued",
+     "flow_node_id": "qpSyGivLQwi9GSiMZWsU"
     },
     {
      "id": "sfx_boss05_signature",
@@ -3318,7 +3389,8 @@
      },
      "takes": 1,
      "estimated_credits": 1.7,
-     "state": "pending"
+     "state": "queued",
+     "flow_node_id": "eNysuReKaYpOqpelfDwg"
     },
     {
      "id": "sfx_boss05_special",
@@ -3335,7 +3407,8 @@
      },
      "takes": 1,
      "estimated_credits": 2.6,
-     "state": "pending"
+     "state": "queued",
+     "flow_node_id": "30G1DVpDNHvGhF0h07Q1"
     },
     {
      "id": "sfx_boss06_signature",
@@ -3352,7 +3425,9 @@
      },
      "takes": 1,
      "estimated_credits": 1.7,
-     "state": "pending"
+     "state": "generated",
+     "generation_id": "JEWFaAtSycT40cM1kv16",
+     "credits": 2
     },
     {
      "id": "sfx_boss06_special",
@@ -3369,7 +3444,8 @@
      },
      "takes": 1,
      "estimated_credits": 2.6,
-     "state": "pending"
+     "state": "queued",
+     "flow_node_id": "Avr4inBfdPmWyXa22qEA"
     },
     {
      "id": "sfx_boss07_signature",
