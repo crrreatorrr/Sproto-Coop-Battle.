@@ -46,7 +46,7 @@ item, and §18 checks every AUDIO_SPEC §9 shared value.
     voices, keyed ducks, variation, panning and the music director.
   - `public/js/audio-events.js` (`window.CoopAudioEvents`): a pure router. It turns sim events,
     snapshot diffs, UI names and the scene into manifest sound ids and director states.
-- All sound comes from `public/audio/sound_manifest.json`: 205 ids, 110 with files and 95 still
+- All sound comes from `public/audio/sound_manifest.json`: 205 ids, 138 with files and 67 still
   `present: false`. A sound with no decoded buffer plays its `fallback` synth key, or nothing.
 - Banked (hub) play has no sim events. The deriver rebuilds them from snapshot diffs, so banked
   play has the same sounds as local and relay play.
@@ -329,11 +329,11 @@ the index once per session (§9.5). `files` are relative to `public/`.
 | sfx / player | 48 | 42 | 6 |
 | sfx / world | 8 | 6 | 2 |
 | sfx / enemy | 18 | 3 | 15 |
-| sfx / boss (incl. bar) | 66 | 6 | 60 |
+| sfx / boss (incl. bar) | 66 | 34 | 32 |
 | ambience | 12 | 0 | 12 |
 | music / music | 32 | 32 | 0 |
 | music / stinger | 4 | 4 | 0 |
-| **Total** | **205** | **110** | **95** |
+| **Total** | **205** | **138** | **67** |
 
 Two SFX ids loop: `sfx_heartbeat_loop` (present) and `sfx_fire_lane_loop` (missing).
 
@@ -992,10 +992,12 @@ page exposes `Audio2`). No browser test plays audio.
 
 ### 15.1 Status
 
-- 110 of 205 ids have files; 95 are `present: false` and play their synth fallback, or nothing.
-- Missing: all 12 ambience beds; 60 of 66 boss SFX (family shots, telegraphs, steps, hits,
-  transform ticks, fire lane, 24 signature/special impacts, all 11 bar boss sounds); 15 of 18 enemy
-  SFX; 6 player SFX (revive, KO, respawn, down tick, ability ready, revive tick); 2 world SFX.
+- 138 of 205 ids have files; 67 are `present: false` and play their synth fallback, or nothing.
+- Missing: all 12 ambience beds; 32 of 66 boss SFX (step, 3 transform ticks, fire lane, the
+  signature/special impacts for boss 4 special, boss 5, boss 6 special and bosses 7–12, all 11 bar
+  boss sounds); 15 of 18 enemy SFX; 6 player SFX (revive, KO, respawn, down tick, ability ready,
+  revive tick); 2 world SFX. The shared boss SFX (hits, telegraphs, projectiles, the four family
+  shots, enrage, mark, summon) and the boss 1–3, 4 and 6 signature impacts are in.
 - 21 missing ids are silent until generated (`fallback: null`): the 12 beds, `sfx_fire_lane_loop`,
   `sfx_revive_tick`, `sfx_enemy_spawn`, `sfx_boss_step`, the 3 transform ticks,
   `sfx_bar_jukebox_glitch`, `sfx_bar_marlin_sonar`. The boss telegraphs now have synth fallbacks
@@ -1011,17 +1013,18 @@ page exposes `Audio2`). No browser test plays audio.
   −5.8 dBTP; the stage 3 `.m4a` was re-encoded under the true-peak limit. Stale loop lengths in
   the manifest were corrected (menu 31 bars / 74.41 s; uncanny p1 26 / 44.58 s; bar p1 24 /
   45.01 s). `stg_gameover` is flagged `warn` (it reads loud next to the loops).
-- Generation: 100 SFX/UI nodes generated (118 credits), 19 queued, 99 not yet added
-  (`prompts.json`); music 13,805 credits; game cap 24,827. Generation is paused: two batches were
-  refused with ElevenLabs `429 daily_generation_limit_reached`, and Sproto-Coop-Battle is 7th in
-  the orchestrator's queue.
+- Generation: 136 SFX/UI takes generated (173 credits; the second turn added 36 boss takes for
+  55 credits), 23 nodes queued in `flow-queue.json`, the rest not yet added (`prompts.json`); music
+  13,805 credits; ledger 14,572 of the 24,827 cap. Generation runs in the orchestrator's rotation,
+  one game at a time; the second turn stopped at the first `429 daily_generation_limit_reached`.
+  Next turn: the 4 queued boss nodes, bosses 7–12, bar, enemy, world, player, ambience beds last.
 
 ### 15.2 Resuming
 
 1. Check the ledger: `node ~/games/audio-overhaul/scripts/ledger.mjs check --game <slug> --need <estimate>`.
 2. Run the queued nodes in `docs/audio/flow-queue.json` on flow `3jOmPvrjWMphsQEldbTm`
-   (`creative_run_flow_nodes`, `generations_count: 1`). Skip the `sfx_heartbeat_loop` node: the
-   shared pack replaced it.
+   (`creative_run_flow_nodes`, batches of at most 5, `generations_count: 1`). The heartbeat node is
+   gone from the queue: the shared pack replaced it.
 3. Add the remaining nodes: `node tools/audio/build-sound-manifest.mjs --prompts` prints every node
    with its state, prompt and parameters; add the `pending` ones to the same flow and record their
    node ids in `flow-queue.json`.
@@ -1048,7 +1051,7 @@ in §18.
 
 | Item | Status | Gap → where |
 |---|---|---|
-| Every meaningful action has a sound | Partial | 95 ids synth or silent, 21 of them silent (§15.1). → generation. |
+| Every meaningful action has a sound | Partial | 67 ids synth or silent, 21 of them silent (§15.1). → generation. |
 | Music and mix react (explore → combat → boss → low health → end) | Partial | No `combat` music layer (§5 below). |
 | Each level has its own ambience bed and music theme | Partial | 12/12 themes (stage 13 reuses 2 by design); 0/12 beds. → generation. |
 | Never silent, never broken | Built | Synth fallback, `safe()`, `snd()` / `aud()`. |
