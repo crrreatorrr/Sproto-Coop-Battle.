@@ -15,10 +15,12 @@ async function main() {
   assert.strictEqual(report.preloadCount, 2);
   const prefetchedBossBanks = 11 * 4;
   const streamedFighters = report.streamedMedia.nativeFileCount + report.streamedMedia.fighterDetailPageCount + report.streamedMedia.fighterCompactAtlasCount;
-  assert.strictEqual(report.categories.boss.count, prefetchedBossBanks + report.optionalMediaCount - streamedFighters,
+  assert.strictEqual(report.categories.boss.count, prefetchedBossBanks + report.optionalMediaCount - streamedFighters - report.streamedMedia.audioCount,
     'prefetched legacy banks, on-entry banks, and registered effect pages remain inventoried');
-  assert.ok(report.basePublicBytes <= 10 * 1024 * 1024);
+  assert.ok(report.basePublicBytes <= 10.25 * 1024 * 1024);
   assert.strictEqual(report.publicBytes, report.basePublicBytes + report.optionalMediaBytes);
+  assert.strictEqual(report.streamedMedia.audioCount, report.files.filter(file => file.path.startsWith('audio/')).length, 'public/audio is streamed audio');
+  assert.ok(report.streamedMedia.audioBytes <= 64 * 1024 * 1024, 'streamed audio ' + report.streamedMedia.audioBytes);
   assert.deepStrictEqual(report.streamedMedia.validationErrors, []);
   assert.deepStrictEqual(report.streamedMedia.limitErrors, []);
   assert.deepStrictEqual(report.missingDynamic, []);

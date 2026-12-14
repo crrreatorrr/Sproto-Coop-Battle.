@@ -1,0 +1,977 @@
+{
+  "flow_id": "3jOmPvrjWMphsQEldbTm",
+  "not_shipped": {
+    "mus_menu_pier_alt": {
+      "generation_id": "hDn5ZVDRIYjXOHAZZW4d",
+      "credits": 594,
+      "note": "second take of the menu theme, processed to scratch only"
+    },
+    "mus_boss_bar_p1_alt": {
+      "generation_id": "1taCFapuuDMeh7Na8toT",
+      "credits": 360,
+      "note": "second take of the bar boss p1, processed to scratch only"
+    }
+  },
+  "pending_quality_nodes": {
+    "note": "Created on the flow but NOT run (run was blocked by the session permission classifier); no credits spent",
+    "mus_stage_12_codebreak_long": {
+      "node_id": "JFatbD14Ab0a1J2i0aqc",
+      "reference_generation": "QntFlEedHf7G1EGVRTDU",
+      "duration_seconds": 90,
+      "estimate_credits": 1237.5
+    },
+    "mus_stage_11_rooftop_long": {
+      "node_id": "qfQMmMPiT2NAkyBEWajk",
+      "reference_generation": "xcukNNa7ByuM9YhnPIAn",
+      "duration_seconds": 90,
+      "estimate_credits": 1237.5
+    },
+    "mus_finale_b": {
+      "node_id": "P3X6cqYGr1PppVKSKO84",
+      "duration_seconds": 66.7,
+      "estimate_credits": 917.125
+    }
+  },
+  "tracks": {
+    "mus_boss_artillery_p1": {
+      "generation_id": "dfv9lBW4v16fbAblfM4e",
+      "credits": 360,
+      "seconds_generated": 48,
+      "bpm": 150,
+      "beats_per_bar": 4,
+      "bars": 28,
+      "loop_seconds": 44.8065,
+      "lufs": -16,
+      "truePeak": -4.5,
+      "seamJumpDb": 1.09,
+      "seamRatio": 0.8,
+      "files": [
+        {
+          "file": "public/audio/music/mus_boss_artillery_p1.m4a",
+          "bytes": 743286
+        },
+        {
+          "file": "public/audio/music/mus_boss_artillery_p1.ogg",
+          "bytes": 541239
+        }
+      ],
+      "status": "ok",
+      "notes": null,
+      "prompt": "Driving electro-industrial boss battle music in retro 16-bit synth style, pulsing arpeggiated synth bass, zapping laser-like lead stabs, punchy gated drum machine with metallic snares, 150 BPM in F sharp minor, cold, mechanical and menacing with steady high energy throughout, seamless loop, no intro fade, no ending."
+    },
+    "mus_boss_artillery_p1b": {
+      "generation_id": "ACNr9CcreUGegWXbgrPa",
+      "credits": 360,
+      "seconds_generated": 48,
+      "bpm": 150,
+      "beats_per_bar": 4,
+      "bars": 28,
+      "loop_seconds": 44.8065,
+      "lufs": -16,
+      "truePeak": -3.1,
+      "seamJumpDb": 6.19,
+      "seamRatio": 2.3,
+      "files": [
+        {
+          "file": "public/audio/music/mus_boss_artillery_p1b.m4a",
+          "bytes": 746810
+        },
+        {
+          "file": "public/audio/music/mus_boss_artillery_p1b.ogg",
+          "bytes": 544108
+        }
+      ],
+      "status": "ok",
+      "notes": "take B of the p1 prompt; loop seam level jump 6.19 dB (downbeat transient; sample-step click check passes)",
+      "prompt": "Driving electro-industrial boss battle music in retro 16-bit synth style, pulsing arpeggiated synth bass, zapping laser-like lead stabs, punchy gated drum machine with metallic snares, 150 BPM in F sharp minor, cold, mechanical and menacing with steady high energy throughout, seamless loop, no intro fade, no ending."
+    },
+    "mus_boss_artillery_p2": {
+      "generation_id": "6Y71eyF9z2odcBu5kAne",
+      "credits": 360,
+      "seconds_generated": 48,
+      "bpm": 150,
+      "beats_per_bar": 4,
+      "bars": 28,
+      "loop_seconds": 44.8065,
+      "lufs": -16,
+      "truePeak": -4,
+      "seamJumpDb": 5.56,
+      "seamRatio": 0.2,
+      "files": [
+        {
+          "file": "public/audio/music/mus_boss_artillery_p2.m4a",
+          "bytes": 756892
+        },
+        {
+          "file": "public/audio/music/mus_boss_artillery_p2.ogg",
+          "bytes": 589724
+        }
+      ],
+      "status": "ok",
+      "notes": null,
+      "prompt": "Driving electro-industrial boss battle music, phase two: same palette, riff and key as the reference, pulsing arpeggiated bass and zapping lead, 150 BPM in F sharp minor, faster and more frantic, added choir-like synth pads, alarm-like arpeggios and rapid-fire snare rolls, maximum intensity throughout, seamless loop, no intro fade, no ending."
+    },
+    "mus_boss_artillery_p2b": {
+      "generation_id": "KNEwtXcpr6x0QWmGbi2q",
+      "credits": 360,
+      "seconds_generated": 48,
+      "bpm": 150,
+      "beats_per_bar": 4,
+      "bars": 28,
+      "loop_seconds": 44.8065,
+      "lufs": -16,
+      "truePeak": -2.9,
+      "seamJumpDb": 4.19,
+      "seamRatio": 0.4,
+      "files": [
+        {
+          "file": "public/audio/music/mus_boss_artillery_p2b.m4a",
+          "bytes": 740782
+        },
+        {
+          "file": "public/audio/music/mus_boss_artillery_p2b.ogg",
+          "bytes": 515642
+        }
+      ],
+      "status": "ok",
+      "notes": null,
+      "prompt": "Driving electro-industrial boss battle music, phase two: same palette, riff and key as the reference, pulsing arpeggiated bass and zapping lead, 150 BPM in F sharp minor, faster and more frantic, added choir-like synth pads, alarm-like arpeggios and rapid-fire snare rolls, maximum intensity throughout, seamless loop, no intro fade, no ending."
+    },
+    "mus_boss_bar_p1": {
+      "generation_id": "6U1wgWyrx05vDHxgYpdx",
+      "credits": 360,
+      "seconds_generated": 48,
+      "bpm": 128,
+      "beats_per_bar": 4,
+      "bars": 22,
+      "loop_seconds": 41.2565,
+      "lufs": -16,
+      "truePeak": -2.7,
+      "seamJumpDb": 14.03,
+      "seamRatio": 2.4,
+      "files": [
+        {
+          "file": "public/audio/music/mus_boss_bar_p1.m4a",
+          "bytes": 743604
+        },
+        {
+          "file": "public/audio/music/mus_boss_bar_p1.ogg",
+          "bytes": 575845
+        }
+      ],
+      "status": "ok",
+      "notes": "loop seam level jump 14.03 dB (downbeat transient; sample-step click check passes)",
+      "prompt": "Sleazy funky jukebox boss battle music in retro 16-bit chiptune disco-funk style, slap bass groove, wah-wah synth guitar, brassy synth stabs, four-on-the-floor kick with handclaps, 128 BPM in G minor, cocky and dangerous with steady high energy throughout, seamless loop, no intro fade, no ending."
+    },
+    "mus_boss_bar_p2": {
+      "generation_id": "LhXDVh5HAetfM8Qs7iBP",
+      "credits": 360,
+      "seconds_generated": 48,
+      "bpm": 128,
+      "beats_per_bar": 4,
+      "bars": 24,
+      "loop_seconds": 45.0065,
+      "lufs": -16,
+      "truePeak": -3.6,
+      "seamJumpDb": 6.57,
+      "seamRatio": 2.5,
+      "files": [
+        {
+          "file": "public/audio/music/mus_boss_bar_p2.m4a",
+          "bytes": 751165
+        },
+        {
+          "file": "public/audio/music/mus_boss_bar_p2.ogg",
+          "bytes": 541197
+        }
+      ],
+      "status": "ok",
+      "notes": "loop seam level jump 6.57 dB (downbeat transient; sample-step click check passes)",
+      "prompt": "Funky jukebox boss battle music, phase two: same key and groove as the reference as the jukebox becomes a sea monster, deep sonar-ping synths, bubbly arpeggios, surf-rock tremolo guitar and heavier distorted bass, 128 BPM in G minor, maximum intensity throughout, seamless loop, no intro fade, no ending."
+    },
+    "mus_boss_blade_p1": {
+      "generation_id": "IXSMX4gs2LetC4SlLwLX",
+      "credits": 360,
+      "seconds_generated": 48,
+      "bpm": 170,
+      "beats_per_bar": 4,
+      "bars": 32,
+      "loop_seconds": 45.183,
+      "lufs": -16,
+      "truePeak": -4.3,
+      "seamJumpDb": 5.9,
+      "seamRatio": 0.7,
+      "files": [
+        {
+          "file": "public/audio/music/mus_boss_blade_p1.m4a",
+          "bytes": 752743
+        },
+        {
+          "file": "public/audio/music/mus_boss_blade_p1.ogg",
+          "bytes": 542147
+        }
+      ],
+      "status": "ok",
+      "notes": null,
+      "prompt": "Aggressive retro speed-metal boss battle music in 16-bit chiptune style, slashing staccato square-wave lead, galloping distorted bass, blast-beat snare rolls and steel-clang percussion hits, 170 BPM in D minor, fierce and relentless with steady high energy throughout, seamless loop, no intro fade, no ending."
+    },
+    "mus_boss_blade_p1b": {
+      "generation_id": "LZSVhZ5Cfm5G02XfDHSM",
+      "credits": 360,
+      "seconds_generated": 48,
+      "bpm": 170,
+      "beats_per_bar": 4,
+      "bars": 32,
+      "loop_seconds": 45.183,
+      "lufs": -16,
+      "truePeak": -3.2,
+      "seamJumpDb": 3.35,
+      "seamRatio": 1,
+      "files": [
+        {
+          "file": "public/audio/music/mus_boss_blade_p1b.m4a",
+          "bytes": 770570
+        },
+        {
+          "file": "public/audio/music/mus_boss_blade_p1b.ogg",
+          "bytes": 533143
+        }
+      ],
+      "status": "ok",
+      "notes": "take B of the p1 prompt",
+      "prompt": "Aggressive retro speed-metal boss battle music in 16-bit chiptune style, slashing staccato square-wave lead, galloping distorted bass, blast-beat snare rolls and steel-clang percussion hits, 170 BPM in D minor, fierce and relentless with steady high energy throughout, seamless loop, no intro fade, no ending."
+    },
+    "mus_boss_blade_p2": {
+      "generation_id": "xjMoEUjouIY52JErv8kO",
+      "credits": 360,
+      "seconds_generated": 48,
+      "bpm": 170,
+      "beats_per_bar": 4,
+      "bars": 32,
+      "loop_seconds": 45.183,
+      "lufs": -16,
+      "truePeak": -3.9,
+      "seamJumpDb": 3.46,
+      "seamRatio": 2.6,
+      "files": [
+        {
+          "file": "public/audio/music/mus_boss_blade_p2.m4a",
+          "bytes": 739769
+        },
+        {
+          "file": "public/audio/music/mus_boss_blade_p2.ogg",
+          "bytes": 538878
+        }
+      ],
+      "status": "ok",
+      "notes": null,
+      "prompt": "Aggressive retro speed-metal boss battle music, phase two: same palette, riff and key as the reference, slashing chiptune lead, galloping distorted bass, 170 BPM in D minor, faster sixteenth-note tremolo riffs, added choir-like synth pads and siren-like arpeggios, maximum intensity throughout, seamless loop, no intro fade, no ending."
+    },
+    "mus_boss_blade_p2b": {
+      "generation_id": "2JGCfACOESRmjfRsxyeZ",
+      "credits": 360,
+      "seconds_generated": 48,
+      "bpm": 170,
+      "beats_per_bar": 4,
+      "bars": 32,
+      "loop_seconds": 45.183,
+      "lufs": -16,
+      "truePeak": -5.4,
+      "seamJumpDb": 0.77,
+      "seamRatio": 0.8,
+      "files": [
+        {
+          "file": "public/audio/music/mus_boss_blade_p2b.m4a",
+          "bytes": 741442
+        },
+        {
+          "file": "public/audio/music/mus_boss_blade_p2b.ogg",
+          "bytes": 553629
+        }
+      ],
+      "status": "ok",
+      "notes": null,
+      "prompt": "Aggressive retro speed-metal boss battle music, phase two: same palette, riff and key as the reference, slashing chiptune lead, galloping distorted bass, 170 BPM in D minor, faster sixteenth-note tremolo riffs, added choir-like synth pads and siren-like arpeggios, maximum intensity throughout, seamless loop, no intro fade, no ending."
+    },
+    "mus_boss_mecha_p1": {
+      "generation_id": "SMNlPfx1m3wsHO5mZPag",
+      "credits": 359.92,
+      "seconds_generated": 48,
+      "bpm": 160,
+      "beats_per_bar": 4,
+      "bars": 30,
+      "loop_seconds": 45.0065,
+      "lufs": -16,
+      "truePeak": -3.5,
+      "seamJumpDb": 4.07,
+      "seamRatio": 3.8,
+      "files": [
+        {
+          "file": "public/audio/music/mus_boss_mecha_p1.m4a",
+          "bytes": 742539
+        },
+        {
+          "file": "public/audio/music/mus_boss_mecha_p1.ogg",
+          "bytes": 535860
+        }
+      ],
+      "status": "ok",
+      "notes": "pilot take (ledger game phase0)",
+      "prompt": "Dark retro synth-metal boss battle music, distorted chiptune lead, chugging palm-muted bass, driving double-kick drums, 160 BPM in E minor, tense and menacing with steady high energy throughout, seamless loop, no intro fade, no ending."
+    },
+    "mus_boss_mecha_p1b": {
+      "generation_id": "h02qun98H0pnWR2AqU3U",
+      "credits": 360,
+      "seconds_generated": 48,
+      "bpm": 160,
+      "beats_per_bar": 4,
+      "bars": 30,
+      "loop_seconds": 45.0065,
+      "lufs": -16,
+      "truePeak": -2.6,
+      "seamJumpDb": 8.34,
+      "seamRatio": 4,
+      "files": [
+        {
+          "file": "public/audio/music/mus_boss_mecha_p1b.m4a",
+          "bytes": 748648
+        },
+        {
+          "file": "public/audio/music/mus_boss_mecha_p1b.ogg",
+          "bytes": 546629
+        }
+      ],
+      "status": "ok",
+      "notes": "loop seam level jump 8.34 dB (downbeat transient; sample-step click check passes)",
+      "prompt": "Dark retro synth-metal boss battle music, same palette as the reference but a different riff and melody: distorted chiptune lead, chugging palm-muted bass, driving double-kick drums, heavy hydraulic industrial hits, 160 BPM in E minor, grinding and menacing with steady high energy throughout, seamless loop, no intro fade, no ending."
+    },
+    "mus_boss_mecha_p2": {
+      "generation_id": "Wf82QDY2adh5xZdVpuUd",
+      "credits": 720,
+      "seconds_generated": 48,
+      "bpm": 160,
+      "beats_per_bar": 4,
+      "bars": 30,
+      "loop_seconds": 45.0065,
+      "lufs": -16,
+      "truePeak": -4.6,
+      "seamJumpDb": 3.1,
+      "seamRatio": 0.9,
+      "files": [
+        {
+          "file": "public/audio/music/mus_boss_mecha_p2.m4a",
+          "bytes": 738365
+        },
+        {
+          "file": "public/audio/music/mus_boss_mecha_p2.ogg",
+          "bytes": 540649
+        }
+      ],
+      "status": "ok",
+      "notes": "Two takes requested with mus_boss_mecha_p1 as audio reference. Take eXBUZiLqDDGqheEVVo4G failed server-side (unexpected error) and was likely not charged, but the ledger logs 360 for it; the shipped take is Wf82QDY2adh5xZdVpuUd (360 credits).",
+      "prompt": "Dark retro synth-metal boss battle music, phase two: same palette as the reference, distorted chiptune lead, chugging palm-muted bass, driving double-kick drums, 160 BPM in E minor, faster and more frantic sixteenth-note riffs, added choir-like synth pads and alarm-like arpeggios, maximum intensity throughout, seamless loop, no intro fade, no ending."
+    },
+    "mus_boss_mecha_p2b": {
+      "generation_id": "qSBde5agCNuZ98sXMXmr",
+      "credits": 360,
+      "seconds_generated": 48,
+      "bpm": 160,
+      "beats_per_bar": 4,
+      "bars": 30,
+      "loop_seconds": 45.0065,
+      "lufs": -16,
+      "truePeak": -3.8,
+      "seamJumpDb": 5.78,
+      "seamRatio": 0.2,
+      "files": [
+        {
+          "file": "public/audio/music/mus_boss_mecha_p2b.m4a",
+          "bytes": 738598
+        },
+        {
+          "file": "public/audio/music/mus_boss_mecha_p2b.ogg",
+          "bytes": 532196
+        }
+      ],
+      "status": "ok",
+      "notes": null,
+      "prompt": "Dark retro synth-metal boss battle music, phase two: same palette, riff and key as the reference, distorted chiptune lead, chugging palm-muted bass, driving double-kick drums, 160 BPM in E minor, faster and more frantic sixteenth-note riffs, added choir-like synth pads and alarm-like arpeggios, maximum intensity throughout, seamless loop, no intro fade, no ending."
+    },
+    "mus_boss_uncanny_p1": {
+      "generation_id": "2UriIGG3tBX6OBp8H6CR",
+      "credits": 360,
+      "seconds_generated": 48,
+      "bpm": 140,
+      "beats_per_bar": 4,
+      "bars": 24,
+      "loop_seconds": 41.149396,
+      "lufs": -16,
+      "truePeak": -3.5,
+      "seamJumpDb": 7.24,
+      "seamRatio": 1.2,
+      "files": [
+        {
+          "file": "public/audio/music/mus_boss_uncanny_p1.m4a",
+          "bytes": 751658
+        },
+        {
+          "file": "public/audio/music/mus_boss_uncanny_p1.ogg",
+          "bytes": 553187
+        }
+      ],
+      "status": "ok",
+      "notes": "loop seam level jump 7.24 dB (downbeat transient; sample-step click check passes)",
+      "prompt": "Eerie horror synth boss battle music in retro 16-bit style, detuned wobbling theremin-like lead, creepy music-box counter-melody, heavy pulsing heartbeat kick and distorted bass, 140 BPM in C minor, unsettling and menacing with steady driving energy throughout, seamless loop, no intro fade, no ending."
+    },
+    "mus_boss_uncanny_p1b": {
+      "generation_id": "gyEe8XSqW69727Pk9to9",
+      "credits": 360,
+      "seconds_generated": 48,
+      "bpm": 140,
+      "beats_per_bar": 4,
+      "bars": 26,
+      "loop_seconds": 44.577917,
+      "lufs": -16,
+      "truePeak": -5.6,
+      "seamJumpDb": 5.43,
+      "seamRatio": 1.6,
+      "files": [
+        {
+          "file": "public/audio/music/mus_boss_uncanny_p1b.m4a",
+          "bytes": 758385
+        },
+        {
+          "file": "public/audio/music/mus_boss_uncanny_p1b.ogg",
+          "bytes": 639050
+        }
+      ],
+      "status": "ok",
+      "notes": "take B of the p1 prompt",
+      "prompt": "Eerie horror synth boss battle music in retro 16-bit style, detuned wobbling theremin-like lead, creepy music-box counter-melody, heavy pulsing heartbeat kick and distorted bass, 140 BPM in C minor, unsettling and menacing with steady driving energy throughout, seamless loop, no intro fade, no ending."
+    },
+    "mus_boss_uncanny_p2": {
+      "generation_id": "zpG9Gc75ZxL85u40FseY",
+      "credits": 360,
+      "seconds_generated": 48,
+      "bpm": 140,
+      "beats_per_bar": 4,
+      "bars": 26,
+      "loop_seconds": 44.577917,
+      "lufs": -16,
+      "truePeak": -4.9,
+      "seamJumpDb": 8.31,
+      "seamRatio": 0.3,
+      "files": [
+        {
+          "file": "public/audio/music/mus_boss_uncanny_p2.m4a",
+          "bytes": 735653
+        },
+        {
+          "file": "public/audio/music/mus_boss_uncanny_p2.ogg",
+          "bytes": 554285
+        }
+      ],
+      "status": "ok",
+      "notes": "loop seam level jump 8.31 dB (downbeat transient; sample-step click check passes)",
+      "prompt": "Eerie horror synth boss battle music, phase two: same palette, melody and key as the reference, detuned theremin-like lead and music-box counter-melody, 140 BPM in C minor, faster and more frantic, added dissonant choir-like pads, shrieking alarm arpeggios and pounding drums, maximum intensity throughout, seamless loop, no intro fade, no ending."
+    },
+    "mus_boss_uncanny_p2b": {
+      "generation_id": "AJV251AUOMX25Ju6A4Dg",
+      "credits": 360,
+      "seconds_generated": 48,
+      "bpm": 140,
+      "beats_per_bar": 4,
+      "bars": 26,
+      "loop_seconds": 44.577917,
+      "lufs": -16,
+      "truePeak": -5.8,
+      "seamJumpDb": 2.81,
+      "seamRatio": 0,
+      "files": [
+        {
+          "file": "public/audio/music/mus_boss_uncanny_p2b.m4a",
+          "bytes": 733323
+        },
+        {
+          "file": "public/audio/music/mus_boss_uncanny_p2b.ogg",
+          "bytes": 540798
+        }
+      ],
+      "status": "ok",
+      "notes": null,
+      "prompt": "Eerie horror synth boss battle music, phase two: same palette, melody and key as the reference, detuned theremin-like lead and music-box counter-melody, 140 BPM in C minor, faster and more frantic, added dissonant choir-like pads, shrieking alarm arpeggios and pounding drums, maximum intensity throughout, seamless loop, no intro fade, no ending."
+    },
+    "mus_finale": {
+      "generation_id": "34e0zDs1yps4AnRUJSh3",
+      "credits": 500,
+      "seconds_generated": 66.7,
+      "bpm": 90,
+      "beats_per_bar": 4,
+      "bars": 24,
+      "loop_seconds": 64.0065,
+      "lufs": -15.9,
+      "truePeak": -2,
+      "seamJumpDb": 1.44,
+      "seamRatio": 1,
+      "files": [
+        {
+          "file": "public/audio/music/mus_finale.m4a",
+          "bytes": 1049262
+        },
+        {
+          "file": "public/audio/music/mus_finale.ogg",
+          "bytes": 841603
+        }
+      ],
+      "status": "ok",
+      "notes": null,
+      "prompt": "Warm bittersweet ending theme for a retro 16-bit beat-'em-up, soft synth pads, gentle electric piano, slow chorus-y lead melody and a light drum machine, 90 BPM in F major, hopeful and reflective after a long night, seamless loop, no intro fade, no ending."
+    },
+    "mus_menu_pier": {
+      "generation_id": "5AgweViRp6YrJ806hlpl",
+      "credits": 594,
+      "seconds_generated": 79.2,
+      "bpm": 100,
+      "beats_per_bar": 4,
+      "bars": 29,
+      "loop_seconds": 69.6065,
+      "lufs": -16,
+      "truePeak": -2.8,
+      "seamJumpDb": 10.29,
+      "seamRatio": 0.7,
+      "files": [
+        {
+          "file": "public/audio/music/mus_menu_pier.m4a",
+          "bytes": 1237068
+        },
+        {
+          "file": "public/audio/music/mus_menu_pier.ogg",
+          "bytes": 979083
+        }
+      ],
+      "status": "ok",
+      "notes": "loop seam level jump 10.29 dB (downbeat transient; sample-step click check passes)",
+      "prompt": "Night-time harbour title theme for a retro 16-bit beat-'em-up, warm synthwave pads, gentle chorus-y lead melody, soft gated drums and a lapping-wave-like noise hi-hat, 100 BPM in A minor, calm but quietly heroic and mysterious, steady energy throughout, seamless loop, no intro fade, no ending."
+    },
+    "mus_stage_01_marina": {
+      "generation_id": "UvTnJUW2iXZc47Wmc8k8",
+      "credits": 495,
+      "seconds_generated": 66,
+      "bpm": 120,
+      "beats_per_bar": 4,
+      "bars": 31,
+      "loop_seconds": 62.0065,
+      "lufs": -16,
+      "truePeak": -3.2,
+      "seamJumpDb": 10.22,
+      "seamRatio": 1.9,
+      "files": [
+        {
+          "file": "public/audio/music/mus_stage_01_marina.m4a",
+          "bytes": 1027865
+        },
+        {
+          "file": "public/audio/music/mus_stage_01_marina.ogg",
+          "bytes": 778719
+        }
+      ],
+      "status": "ok",
+      "notes": "loop seam level jump 10.22 dB (downbeat transient; sample-step click check passes)",
+      "prompt": "Sunset harbour beat-'em-up stage theme, retro 16-bit synthwave, bright chorus-y synth lead, slap bass, gated snare, steel-drum-like chiptune accents over a slightly uneasy minor undertone, 120 BPM in A minor, upbeat and determined, steady energy throughout, seamless loop, no intro fade, no ending."
+    },
+    "mus_stage_02_bar": {
+      "generation_id": "Cpp7vKAREnEWx6w0Qzxy",
+      "credits": 479,
+      "seconds_generated": 63.9,
+      "bpm": 124,
+      "beats_per_bar": 4,
+      "bars": 31,
+      "loop_seconds": 60.0065,
+      "lufs": -16,
+      "truePeak": -2.5,
+      "seamJumpDb": 9.22,
+      "seamRatio": 0.4,
+      "files": [
+        {
+          "file": "public/audio/music/mus_stage_02_bar.m4a",
+          "bytes": 997784
+        },
+        {
+          "file": "public/audio/music/mus_stage_02_bar.ogg",
+          "bytes": 794295
+        }
+      ],
+      "status": "ok",
+      "notes": "loop seam level jump 9.22 dB (downbeat transient; sample-step click check passes)",
+      "prompt": "Neon nightclub beat-'em-up stage theme, retro 16-bit italo-disco funk, four-on-the-floor kick, groovy octave synth bass, glossy electric-piano chords and a catchy square-wave lead, 124 BPM in D minor, cool and swaggering, steady energy throughout, seamless loop, no intro fade, no ending."
+    },
+    "mus_stage_03_mudline": {
+      "generation_id": "J686FcwxHkeRdTuBPMzN",
+      "credits": 540,
+      "seconds_generated": 72,
+      "bpm": 110,
+      "beats_per_bar": 4,
+      "bars": 31,
+      "loop_seconds": 67.642896,
+      "lufs": -16,
+      "truePeak": -2.6,
+      "seamJumpDb": 9.97,
+      "seamRatio": 3.6,
+      "files": [
+        {
+          "file": "public/audio/music/mus_stage_03_mudline.m4a",
+          "bytes": 1117583
+        },
+        {
+          "file": "public/audio/music/mus_stage_03_mudline.ogg",
+          "bytes": 844101
+        }
+      ],
+      "status": "ok",
+      "notes": "loop seam level jump 9.97 dB (downbeat transient; sample-step click check passes)",
+      "prompt": "Murky sewer-trench beat-'em-up stage theme, retro 16-bit dark industrial chiptune, droning sludgy bass, clanking metal-pipe percussion, dripping echo blips and a sleepy, lurking minor melody, 110 BPM in E minor, tense and grimy, steady energy throughout, seamless loop, no intro fade, no ending."
+    },
+    "mus_stage_04_ranch": {
+      "generation_id": "EZUoVTs8XSWfpsNJcbd9",
+      "credits": 512,
+      "seconds_generated": 68.3,
+      "bpm": 116,
+      "beats_per_bar": 4,
+      "bars": 32,
+      "loop_seconds": 66.213396,
+      "lufs": -16,
+      "truePeak": -3.2,
+      "seamJumpDb": 1.58,
+      "seamRatio": 0,
+      "files": [
+        {
+          "file": "public/audio/music/mus_stage_04_ranch.m4a",
+          "bytes": 1094129
+        },
+        {
+          "file": "public/audio/music/mus_stage_04_ranch.ogg",
+          "bytes": 858538
+        }
+      ],
+      "status": "ok",
+      "notes": null,
+      "prompt": "Haunted farm beat-'em-up stage theme, retro 16-bit spooky western, twangy chiptune guitar riff, wobbly theremin-like lead, shuffle drum groove with woodblock clops, 116 BPM in D minor, eerie and playful harvest-night mood, steady energy throughout, seamless loop, no intro fade, no ending."
+    },
+    "mus_stage_05_neon": {
+      "generation_id": "30gtqC9qdLgmNb5bNfRB",
+      "credits": 450,
+      "seconds_generated": 60,
+      "bpm": 132,
+      "beats_per_bar": 4,
+      "bars": 31,
+      "loop_seconds": 56.370125,
+      "lufs": -16,
+      "truePeak": -3,
+      "seamJumpDb": 10.36,
+      "seamRatio": 0.3,
+      "files": [
+        {
+          "file": "public/audio/music/mus_stage_05_neon.m4a",
+          "bytes": 940578
+        },
+        {
+          "file": "public/audio/music/mus_stage_05_neon.ogg",
+          "bytes": 700269
+        }
+      ],
+      "status": "ok",
+      "notes": "loop seam level jump 10.36 dB (downbeat transient; sample-step click check passes)",
+      "prompt": "Neon cyber-city beat-'em-up stage theme, retro 16-bit synthwave, fast rolling arpeggios, punchy gated drums, bright saw lead melody over pulsing bass, 132 BPM in B minor, hopeful yet driving, steady energy throughout, seamless loop, no intro fade, no ending."
+    },
+    "mus_stage_06_circuit": {
+      "generation_id": "i2Wi6i0oxlNYmJAYWAQE",
+      "credits": 430,
+      "seconds_generated": 57.4,
+      "bpm": 138,
+      "beats_per_bar": 4,
+      "bars": 31,
+      "loop_seconds": 53.919542,
+      "lufs": -16,
+      "truePeak": -4.6,
+      "seamJumpDb": 6.53,
+      "seamRatio": 0.6,
+      "files": [
+        {
+          "file": "public/audio/music/mus_stage_06_circuit.m4a",
+          "bytes": 903294
+        },
+        {
+          "file": "public/audio/music/mus_stage_06_circuit.ogg",
+          "bytes": 699470
+        }
+      ],
+      "status": "ok",
+      "notes": "loop seam level jump 6.53 dB (downbeat transient; sample-step click check passes)",
+      "prompt": "Night circuit-yard beat-'em-up stage theme, retro 16-bit electro, mechanical train-like rhythm, robotic sequenced bass, sharp bleepy lead and electric zaps, 138 BPM in F minor, focused and propulsive, steady energy throughout, seamless loop, no intro fade, no ending."
+    },
+    "mus_stage_07_moonkeep": {
+      "generation_id": "W0o3kDTAqPvk0AB7bCqt",
+      "credits": 472,
+      "seconds_generated": 62.9,
+      "bpm": 126,
+      "beats_per_bar": 4,
+      "bars": 31,
+      "loop_seconds": 59.054104,
+      "lufs": -16,
+      "truePeak": -4.1,
+      "seamJumpDb": 9.75,
+      "seamRatio": 0.1,
+      "files": [
+        {
+          "file": "public/audio/music/mus_stage_07_moonkeep.m4a",
+          "bytes": 981003
+        },
+        {
+          "file": "public/audio/music/mus_stage_07_moonkeep.ogg",
+          "bytes": 750270
+        }
+      ],
+      "status": "ok",
+      "notes": "loop seam level jump 9.75 dB (downbeat transient; sample-step click check passes)",
+      "prompt": "Moonlit castle beat-'em-up stage theme, retro 16-bit gothic chiptune, harpsichord-like arpeggios, organ pads, marching toms and snare rolls, heroic square-wave lead, 126 BPM in C minor, grand and foreboding, steady energy throughout, seamless loop, no intro fade, no ending."
+    },
+    "mus_stage_08_crown": {
+      "generation_id": "WpGlRNvXXqdNCGm7HMtp",
+      "credits": 464,
+      "seconds_generated": 61.9,
+      "bpm": 128,
+      "beats_per_bar": 4,
+      "bars": 31,
+      "loop_seconds": 58.1315,
+      "lufs": -16,
+      "truePeak": -3.9,
+      "seamJumpDb": 11.25,
+      "seamRatio": 4.3,
+      "files": [
+        {
+          "file": "public/audio/music/mus_stage_08_crown.m4a",
+          "bytes": 978436
+        },
+        {
+          "file": "public/audio/music/mus_stage_08_crown.ogg",
+          "bytes": 806631
+        }
+      ],
+      "status": "ok",
+      "notes": "loop seam level jump 11.25 dB (downbeat transient; sample-step click check passes)",
+      "prompt": "Sinister casino throne-hall beat-'em-up stage theme, retro 16-bit swing funk, brassy synth stabs, walking chiptune bass, slot-machine-like bell arpeggios and swung hi-hats, 128 BPM in G minor, slick and ominous, steady energy throughout, seamless loop, no intro fade, no ending."
+    },
+    "mus_stage_09_hatchery": {
+      "generation_id": "2PPyeNz4CVK6qo2AFiJU",
+      "credits": 530,
+      "seconds_generated": 70.7,
+      "bpm": 112,
+      "beats_per_bar": 4,
+      "bars": 31,
+      "loop_seconds": 66.435104,
+      "lufs": -16,
+      "truePeak": -4.6,
+      "seamJumpDb": 7.9,
+      "seamRatio": 1.2,
+      "files": [
+        {
+          "file": "public/audio/music/mus_stage_09_hatchery.m4a",
+          "bytes": 1112164
+        },
+        {
+          "file": "public/audio/music/mus_stage_09_hatchery.ogg",
+          "bytes": 785093
+        }
+      ],
+      "status": "ok",
+      "notes": "loop seam level jump 7.9 dB (downbeat transient; sample-step click check passes)",
+      "prompt": "Eerie bio-lab hatchery beat-'em-up stage theme, retro 16-bit dark synth, wet pulsing bass, heartbeat-like kick, detuned glassy pads and unsettling bubbling arpeggios, 112 BPM in F sharp minor, creepy and alive, steady energy throughout, seamless loop, no intro fade, no ending."
+    },
+    "mus_stage_10_verse": {
+      "generation_id": "1GHAPu2GFhx7lSW0Ca0o",
+      "credits": 495,
+      "seconds_generated": 66,
+      "bpm": 120,
+      "beats_per_bar": 4,
+      "bars": 31,
+      "loop_seconds": 62.0065,
+      "lufs": -15.9,
+      "truePeak": -2.8,
+      "seamJumpDb": 11.15,
+      "seamRatio": 5.1,
+      "files": [
+        {
+          "file": "public/audio/music/mus_stage_10_verse.m4a",
+          "bytes": 1025356
+        },
+        {
+          "file": "public/audio/music/mus_stage_10_verse.ogg",
+          "bytes": 792369
+        }
+      ],
+      "status": "ok",
+      "notes": "loop seam level jump 11.15 dB (downbeat transient; sample-step click check passes)",
+      "prompt": "Cosmic gateway beat-'em-up stage theme, retro 16-bit space synth, shimmering wide pads, sparkling crystal arpeggios, driving drum machine and a soaring lead melody, 120 BPM in E minor, vast and climactic, steady energy throughout, seamless loop, no intro fade, no ending."
+    },
+    "mus_stage_11_rooftop": {
+      "generation_id": "xcukNNa7ByuM9YhnPIAn",
+      "credits": 412,
+      "seconds_generated": 55,
+      "bpm": 144,
+      "beats_per_bar": 4,
+      "bars": 31,
+      "loop_seconds": 51.673208,
+      "lufs": -16,
+      "truePeak": -4,
+      "seamJumpDb": 9.01,
+      "seamRatio": 4.4,
+      "files": [
+        {
+          "file": "public/audio/music/mus_stage_11_rooftop.m4a",
+          "bytes": 874866
+        },
+        {
+          "file": "public/audio/music/mus_stage_11_rooftop.ogg",
+          "bytes": 666617
+        }
+      ],
+      "status": "ok",
+      "notes": "loop seam level jump 9.01 dB (downbeat transient; sample-step click check passes)",
+      "prompt": "Rooftop chase beat-'em-up stage theme, retro 16-bit breakbeat chiptune, fast drum-and-bass style breaks, urgent pulsing bass, heroic racing lead melody, 144 BPM in A minor, breathless and exciting, steady energy throughout, seamless loop, no intro fade, no ending."
+    },
+    "mus_stage_12_codebreak": {
+      "generation_id": "QntFlEedHf7G1EGVRTDU",
+      "credits": 424,
+      "seconds_generated": 56.6,
+      "bpm": 140,
+      "beats_per_bar": 4,
+      "bars": 32,
+      "loop_seconds": 54.863708,
+      "lufs": -16,
+      "truePeak": -4.9,
+      "seamJumpDb": 2.12,
+      "seamRatio": 2.4,
+      "files": [
+        {
+          "file": "public/audio/music/mus_stage_12_codebreak.m4a",
+          "bytes": 917034
+        },
+        {
+          "file": "public/audio/music/mus_stage_12_codebreak.ogg",
+          "bytes": 705578
+        }
+      ],
+      "status": "ok",
+      "notes": null,
+      "prompt": "Digital shaft ascent beat-'em-up stage theme, retro 16-bit tense techno, climbing arpeggios that keep rising, glitchy bit-crushed stutters, an alarm-like two-note motif and a pounding kick, 140 BPM in C sharp minor, urgent and final, steady energy throughout, seamless loop, no intro fade, no ending."
+    },
+    "stg_gameover": {
+      "generation_id": "rRPmiqw7scZj8MChw5bx",
+      "credits": 45,
+      "seconds_generated": 6,
+      "bpm": null,
+      "beats_per_bar": 4,
+      "bars": null,
+      "loop_seconds": null,
+      "duration_seconds": 6.006521,
+      "lufs": -16.2,
+      "truePeak": -2.5,
+      "seamJumpDb": null,
+      "seamRatio": null,
+      "files": [
+        {
+          "file": "public/audio/music/stg_gameover.m4a",
+          "bytes": 98743
+        },
+        {
+          "file": "public/audio/music/stg_gameover.ogg",
+          "bytes": 71417
+        }
+      ],
+      "status": "warn",
+      "notes": "peak-normalised stinger reads -7.2 LUFS (about 9 LU over the music loops) because the prompt's low drone holds a near-constant level for the whole 6 s (crest factor 2.3); check by ear and trim gain in the mixer or regenerate Attenuated 9 dB after processing (peak-normalised drone came out at -7.2 LUFS); now -16.2 LUFS, peak -11.6 dBFS.",
+      "prompt": "Somber retro 16-bit game-over jingle, slow descending minor synth melody over a low drone, 6 seconds, clear ending."
+    },
+    "stg_stage_clear": {
+      "generation_id": "aCxS4nF8Op8p3D1QezeX",
+      "credits": 37,
+      "seconds_generated": 5,
+      "bpm": null,
+      "beats_per_bar": 4,
+      "bars": null,
+      "loop_seconds": null,
+      "duration_seconds": 4.324396,
+      "lufs": -14.5,
+      "truePeak": -2.2,
+      "seamJumpDb": null,
+      "seamRatio": null,
+      "files": [
+        {
+          "file": "public/audio/music/stg_stage_clear.m4a",
+          "bytes": 70955
+        },
+        {
+          "file": "public/audio/music/stg_stage_clear.ogg",
+          "bytes": 55205
+        }
+      ],
+      "status": "ok",
+      "notes": null,
+      "prompt": "Short triumphant retro 16-bit stage-clear jingle, bright square-wave fanfare with a drum fill, ascending and resolving in a major key, 5 seconds, clear ending."
+    },
+    "stg_stage_start": {
+      "generation_id": "tkv8ecXyHSCcuns2qi3g",
+      "credits": 26,
+      "seconds_generated": 3.5,
+      "bpm": null,
+      "beats_per_bar": 4,
+      "bars": null,
+      "loop_seconds": null,
+      "duration_seconds": 2.724708,
+      "lufs": -13.3,
+      "truePeak": -2,
+      "seamJumpDb": null,
+      "seamRatio": null,
+      "files": [
+        {
+          "file": "public/audio/music/stg_stage_start.m4a",
+          "bytes": 45056
+        },
+        {
+          "file": "public/audio/music/stg_stage_start.ogg",
+          "bytes": 31464
+        }
+      ],
+      "status": "ok",
+      "notes": null,
+      "prompt": "Short retro 16-bit arcade round-start jingle, punchy rising synth-brass hits and a quick drum fill, 3 seconds, clear ending."
+    },
+    "stg_victory": {
+      "generation_id": "z4GWZUwoPsZzANObJsJs",
+      "credits": 60,
+      "seconds_generated": 8,
+      "bpm": null,
+      "beats_per_bar": 4,
+      "bars": null,
+      "loop_seconds": null,
+      "duration_seconds": 7.245792,
+      "lufs": -13.7,
+      "truePeak": -2.2,
+      "seamJumpDb": null,
+      "seamRatio": null,
+      "files": [
+        {
+          "file": "public/audio/music/stg_victory.m4a",
+          "bytes": 117252
+        },
+        {
+          "file": "public/audio/music/stg_victory.ogg",
+          "bytes": 89944
+        }
+      ],
+      "status": "ok",
+      "notes": null,
+      "prompt": "Triumphant retro 16-bit victory fanfare, ascending brass-like synth melody, rolling drums, big major-key resolution, 8 seconds, clear ending."
+    }
+  }
+}

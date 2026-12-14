@@ -211,7 +211,7 @@ function resolve(rel, base, version = root.CoopAssetVersion) {
   try {
     if (!base && !version) return rel;
     const url = new URL(rel, base || 'https://sproto.invalid/');
-    if (version && /^(?:assets|js|vendor)\//.test(rel)) url.searchParams.set('v', version);
+    if (version && /^(?:assets|js|vendor|audio)\//.test(rel)) url.searchParams.set('v', version);
     if (base || /^[a-z][a-z0-9+.-]*:|^\/\//i.test(rel)) return url.href;
     return (rel.startsWith('/') ? url.pathname : url.pathname.slice(1)) + url.search + url.hash;
   }

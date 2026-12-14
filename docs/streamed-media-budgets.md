@@ -1,6 +1,21 @@
-# Base payload and optional boss media
+# Base payload, optional boss media and streamed audio
 
-The public inventory and build manifest continue to include **every** public file, byte and hash. `publicBytes` and runtime `staticBytes` remain the honest totals. The existing **10 MiB** gate applies to `basePublicBytes` / runtime `baseStaticBytes`: the total minus only valid registered transformation, action and dedicated FX page files. Title remains capped at **1.5 MiB**, first stage at **3 MiB** and critical requests at **30**. First-stage accounting still includes the first warmed transformation page and its request. Optional classification does not remove a file from loader groups or reduce request counts.
+The public inventory and build manifest continue to include **every** public file, byte and hash. `publicBytes` and runtime `staticBytes` remain the honest totals. The base gate, raised from **10 MiB (10,485,760 B)** to **10.25 MiB (10,747,904 B)** for the lazily injected `js/audio-engine.js` and `js/audio-events.js` and the `audio.js` facade, applies to `basePublicBytes` / runtime `baseStaticBytes`: the total minus only valid registered transformation, action and dedicated FX page files, streamed fighter media and streamed audio. Title remains capped at **1.5 MiB**, first stage at **3 MiB** and critical requests at **30**. First-stage accounting still includes the first warmed transformation page and its request. Optional classification does not remove a file from loader groups or reduce request counts.
+
+## Streamed audio
+
+Every file under `public/audio/` (the `sound_manifest.json` and the `.ogg` / `.m4a` clips in `music/`, `ambience/`, `sfx/` and `ui/`) is optional streamed media of kind `audio`. Before this class existed those bytes would have counted in `basePublicBytes`; now none of them do. The audio engine fetches them per loading scope after the first user gesture, never at startup, so they are outside the title and first-stage sets, and a player downloads only one of the two formats. The two lazy scripts are not in `index.html` and not in `runtimeBudget`'s deferred list, so they count in the base gate only.
+
+| Limit | Old | New |
+|---|---|---|
+| Streamed audio (`MEDIA_LIMITS.audioBytes`) | — (counted in base) | **64 MiB (67,108,864 B)** encoded, both formats together; error `streamed audio exceeds 64 MiB` |
+| Art optional cap | `optionalBytes − nativeLibraryBytes ≤ 64 MiB` | `optionalBytes − nativeLibraryBytes − audioBytes ≤ 64 MiB` (art allowance unchanged) |
+| Base static | 10 MiB | 10.25 MiB |
+| Title / first stage / critical requests | 1.5 MiB / 3 MiB / 30 | unchanged |
+
+A file qualifies only with a canonical lowercase path: `audio/sound_manifest.json`, or `audio/<path>.ogg|.m4a` with no empty, `.` or `..` segments. Any other file under `audio/`, or an empty one, stays base and fails diagnostics. Audio is inside `optionalMediaBytes`, its paths are in `optionalPaths` and the optional tree hash, so `publicBytes === basePublicBytes + optionalMediaBytes` still holds. The report adds `audioBytes` and `audioCount`; the image page maxima (`maxEncodedPageBytes`) ignore audio, and the 1 MiB encoded page cap does not apply to it. `AssetLoader.resolve` release-versions `audio/` URLs like `assets/`, `js/` and `vendor/`, and `server/server.js` serves `.ogg` as `audio/ogg` and `.m4a` as `audio/mp4` without gzip.
+
+## Optional boss and fighter media
 
 Optional media has a separate explicit **64 MiB encoded-file total** and **1 MiB encoded per-page cap**. This is a classification by complete runtime-valid registration, not a directory exemption. A file qualifies only through a real manifest boss, valid phase and recognized renderer action (or an eight-second transformation), with an exact canonical path under `assets/bosses/actions/` or `assets/bosses/transformations/`. Dedicated FX may also qualify under `assets/bosses/effects/`, with a lowercase canonical `.png` or `.webp` path and one of the eight actual renderer purposes: `lane`, `spread`, `homing`, `impact`, `signature`, `special`, `hurt`, `death`. Existing runtime planners validate timing, anchors/core rectangles, page grids and explicit cell indices. Actual image dimensions must match the complete page. Texture sides stay at most2048pixels, decoded pages at most8MiB.
 

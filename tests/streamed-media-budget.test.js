@@ -350,6 +350,38 @@ async function main() {
       assert.equal(r.limitErrors.some(e=>e.includes('64 MiB')),n===65);
     }
   });
+  const sound=(src,bytes=1024)=>({path:src,bytes,sha256:'c'.repeat(64)});
+  test('public/audio files are their own optional class and never count as base bytes',()=>{
+    const f=fixture(),audio=[sound('audio/sound_manifest.json',300),sound('audio/sfx/x.ogg'),sound('audio/sfx/x.m4a'),
+      sound('audio/music/mus_menu_pier.ogg',3*limits.encodedPageBytes)];
+    f.files.push(...audio);const r=run(f);valid(r);
+    const audioBytes=audio.reduce((n,p)=>n+p.bytes,0);
+    assert.equal(r.audioCount,4);assert.equal(r.audioBytes,audioBytes);
+    assert.equal(r.optionalCount,4);assert.equal(r.optionalBytes,audioBytes);
+    assert.deepEqual(r.optionalPaths,audio.map(p=>p.path).sort());
+    assert.equal(r.basePublicBytes+r.optionalBytes,f.files.reduce((n,p)=>n+p.bytes,0));
+    assert.equal(r.basePublicBytes,fixture().files.reduce((n,p)=>n+p.bytes,0));
+    assert.equal(r.maxEncodedPageBytes,0,'audio clips are not image pages');
+    assert.equal(limits.audioBytes,64*1024*1024);
+  });
+  test('streamed audio has its own 64 MiB cap and does not consume the art allowance',()=>{
+    for(const n of [64,65]){
+      const f=fixture();effects(f,'hurt',0,64);
+      for(const file of f.files.filter(p=>p.path.startsWith(E)))file.bytes=limits.encodedPageBytes;
+      for(let i=0;i<n;i++)f.files.push(sound('audio/music/m'+i+'.ogg',limits.encodedPageBytes));
+      const r=run(f);assert.deepEqual(r.validationErrors,[]);assert.equal(r.audioBytes,n*limits.encodedPageBytes);
+      assert(!r.limitErrors.includes('optional encoded media exceeds 64 MiB'),'art cap subtracts audio');
+      assert.equal(r.limitErrors.includes('streamed audio exceeds 64 MiB'),n===65);
+    }
+  });
+  test('noncanonical audio files diagnose and stay base',()=>{
+    for(const src of ['audio/notes.txt','audio/sfx/X.ogg','audio/sfx/../x.ogg','audio/sfx//x.ogg','audio/other.json','audio/sfx/x.wav']){
+      const f=fixture();f.files.push(sound(src));const r=invalid(f);
+      assert.equal(r.audioCount,0,src);assert.equal(r.optionalCount,0,src);
+      assert.equal(r.basePublicBytes,f.files.reduce((n,p)=>n+p.bytes,0),src);
+    }
+    const f=fixture();f.files.push(sound('audio/sfx/empty.ogg',0));assert.equal(invalid(f).audioCount,0);
+  });
   test('shared valid FX pages count once; invalid owner cannot partially exempt another page',()=>{
     const f=fixture(),c=effects(f,'hurt',0,2);const good=copy(c);good.pages.pop();good.frameTicks.pop();
     f.registry.animations.bosses[key].phases[1].fx={death:good};c.pages[1].columns=2;

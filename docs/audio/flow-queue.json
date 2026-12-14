@@ -1,0 +1,26 @@
+{
+ "note": "SFX nodes added to flow 3jOmPvrjWMphsQEldbTm but not generated: the run was refused with 429 daily_generation_limit_reached (2026-12-14), so no credits were charged. Run these node ids as they are once generation resumes. Keys are the sound/take ids (node labels); values are flow node ids.",
+ "flow_id": "3jOmPvrjWMphsQEldbTm",
+ "nodes": {
+  "sfx_revive_tick": "PoDtBGahzLZueHT0XKR7",
+  "sfx_revive": "514yBXAXcSsiTgZG6agy",
+  "sfx_player_ko": "ApIGO0AmkUfzl1lkAcpF",
+  "sfx_respawn": "jhCZKB4w6qMznbXTnOid",
+  "sfx_down_tick": "ufgthX5ORwjgPX2D5VKa",
+  "sfx_ability_ready": "vOKgtjGqPnvrjkFQsgoq",
+  "sfx_heartbeat_loop": "dZhzm1hEhU5cqJRR3Mof",
+  "sfx_enemy_hurt_02": "6ZwwVd5usRBmsKmKi1uP",
+  "sfx_enemy_hurt_03": "tkNqOUvIjk8SVSLWaw07",
+  "sfx_enemy_hurt_04": "2tFn8p4bihqpfN40aPwj",
+  "sfx_enemy_swing_club_01": "P4l79J5TecbBYGBkRZ13",
+  "sfx_enemy_swing_club_02": "xMhQ27zN7qbYi3dp5sK1",
+  "sfx_enemy_swing_club_03": "VqGJk0qxSA3iSx3FMM0J",
+  "sfx_enemy_swing_knife_01": "A4MByH6y2lHrKlWB5zcz",
+  "sfx_enemy_swing_knife_02": "bt0QRv0weFv7VlEUS9W1",
+  "sfx_enemy_swing_knife_03": "MkSFBFD6TxXw8d5aND0Z",
+  "sfx_enemy_swing_pike_01": "KfEuuGgCadWCGWkesXzZ",
+  "sfx_enemy_swing_pike_02": "XAhy02yRdBnuV9vuQoK4",
+  "sfx_enemy_swing_pike_03": "GAvoWqqUixdN86fuecLK",
+  "sfx_enemy_warn_alert": "RjOJZVqV0chGvAPhM7uj"
+ }
+}

@@ -1,36 +1,91 @@
-// Tiny synthesized sound effects (WebAudio), keyed by sim event names, and three synthesized
-// music loops. Nothing is loaded: the asset budget has no room for audio files.
+// Audio facade (window.Audio2): AudioContext, buses, mute, volume sliders, and the synth effects and
+// music loops that back every file. After the first key or click it loads js/audio-engine.js and
+// js/audio-events.js (files, voices, music director, event routing); until then everything is synth.
 (function (root) {
 'use strict';
-let ctx = null, master = null, muted = false;
-const mutedKey='sproto-coop-muted-v1';
-try { muted=root.localStorage?.getItem(mutedKey)==='1'; } catch (_) { /* private storage */ }
-function toggle() {
-  muted=!muted;
-  if (master) master.gain.value=muted?0:0.22;
-  try { root.localStorage?.setItem(mutedKey,muted?'1':'0'); } catch (_) { /* session-only */ }
-  return muted;
+let ctx = null, master = null, B = null, muted = false, gestured = false, E = null, loading = false;
+const T = 0.22; // synth trim, so the synth sits with full-scale files
+const mutedKey='sproto-coop-muted-v1', volKey = 'sproto-coop-audio-v1', vol = { master: 1, music: 0.8, sfx: 1 };
+const store = root.localStorage, errs = {}, unit = v => Math.min(1, Math.max(0, v));
+try { muted=store?.getItem(mutedKey)==='1'; } catch (_) { /* private storage */ }
+try { const v = JSON.parse(store?.getItem(volKey)) || {}; for (const k in vol) if (Number.isFinite(v[k])) vol[k] = unit(v[k]); } catch (_) { /* defaults */ }
+function oops(kind, e) { if (!errs[kind]) { errs[kind] = 1; root.console?.warn('[audio] ' + kind, e); } }
+const safe = (kind, fn) => function () { try { return fn.apply(null, arguments); } catch (e) { oops(kind, e); } };
+function save(k, v) { try { store?.setItem(k, v); } catch (_) { /* session-only */ } }
+function apply() {
+  if (!B) return;
+  master.gain.value = muted ? 0 : vol.master;
+  B.music.gain.value = vol.music; B.sfx.gain.value = B.ui.gain.value = vol.sfx;
+  B.ambience.gain.value = 0.8 * (0.4 + 0.6 * vol.music); // ambience follows the music slider at 60 %
 }
+function toggle() { muted=!muted; apply(); save(mutedKey,muted?'1':'0'); return muted; }
+// 'master' | 'music' | 'sfx': get, or set 0..1 (kept between visits).
+function volume(bus, v) {
+  if (!(bus in vol)) return undefined;
+  if (v !== undefined && Number.isFinite(+v)) { vol[bus] = unit(+v); apply(); save(volKey, JSON.stringify(vol)); }
+  return vol[bus];
+}
+// master (slider x mute) -> limiter -> destination, over music / ambience / sfx / ui buses. The
+// engine adds the music duck, filters, sfx groups and tracks under these.
+function build() {
+  const g = to => { const n = ctx.createGain(); n.connect(to); return n; };
+  let lim = ctx.destination;
+  if (ctx.createDynamicsCompressor) {
+    lim = ctx.createDynamicsCompressor(); lim.connect(ctx.destination);
+    [['threshold', -6], ['knee', 0], ['ratio', 8], ['attack', 0.003], ['release', 0.12]].forEach(p => { lim[p[0]].value = p[1]; });
+  }
+  master = g(lim);
+  B = { master, music: g(master), ambience: g(master), sfx: g(master), ui: g(master), synth, synthMusic, muted: () => muted };
+  apply();
+}
+function loadScript(path, done) {
+  const d = root.document, A = root.AssetLoader;
+  if (!d?.createElement) return;
+  const s = d.createElement('script');
+  s.src = A && A.resolve ? A.resolve(path) : path; s.async = true;
+  s.onload = safe('load', done || Object); s.onerror = () => oops('load ' + path);
+  (d.head || d.documentElement).appendChild(s);
+}
+function engineUp() {
+  if (E || !root.CoopAudioEngine) return;
+  E = root.CoopAudioEngine;
+  if (ctx) E.init(ctx, B);
+  E.load('audio/sound_manifest.json'); E.preload('boot');
+}
+const wake = () => { const r = ctx.resume(); if (r && r.catch) r.catch(() => {}); };
 function ensure() {
-  if (!ctx) { try { ctx = new (window.AudioContext || window.webkitAudioContext)(); master = ctx.createGain(); master.gain.value = muted ? 0 : 0.22; master.connect(ctx.destination); } catch (e) { return null; } }
-  if (ctx.state === 'suspended') ctx.resume();
+  if (ctx && ctx.state === 'closed') ctx = null; // released for the hub: start over
+  if (!ctx) {
+    try { ctx = new (root.AudioContext || root.webkitAudioContext)(); build(); } catch (e) { ctx = null; return null; }
+    if (E) E.init(ctx, B); // the engine drops buffers decoded on the old context
+  }
+  if (ctx.state === 'suspended') wake();
+  gestured = true;
+  if (!loading) { loading = true; if (!root.CoopAudioEvents) loadScript('js/audio-events.js'); if (root.CoopAudioEngine) engineUp(); else loadScript('js/audio-engine.js', engineUp); }
   return ctx;
 }
+root.document?.addEventListener?.('visibilitychange', safe('visibility', () => {
+  if (!ctx || ctx.state === 'closed') return;
+  if (root.document.hidden) { if (ctx.state === 'running') ctx.suspend(); }
+  else if (gestured && ctx.state === 'suspended') wake();
+}));
+const live = () => (ctx && ctx.state !== 'closed' ? ctx : null);
+let out = null;
 function tone(freq, dur, type, slide, vol) {
-  const c = ensure(); if (!c || muted) return;
+  const c = live(); if (!c || muted) return;
   const o = c.createOscillator(), g = c.createGain(), t = c.currentTime;
   o.type = type || 'square'; o.frequency.setValueAtTime(freq, t);
   if (slide) o.frequency.exponentialRampToValueAtTime(Math.max(20, freq * slide), t + dur);
-  g.gain.setValueAtTime(vol || 0.5, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
-  o.connect(g); g.connect(master); o.start(t); o.stop(t + dur);
+  g.gain.setValueAtTime((vol || 0.5) * T, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+  o.connect(g); g.connect(out || B.sfx); o.start(t); o.stop(t + dur);
 }
 function noise(dur, vol, hp) {
-  const c = ensure(); if (!c || muted) return;
+  const c = live(); if (!c || muted) return;
   const n = Math.floor(c.sampleRate * dur), buf = c.createBuffer(1, n, c.sampleRate), d = buf.getChannelData(0);
   for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / n);
   const s = c.createBufferSource(), g = c.createGain(), f = c.createBiquadFilter();
-  f.type = 'lowpass'; f.frequency.value = hp || 1800; s.buffer = buf; g.gain.value = vol || 0.6;
-  s.connect(f); f.connect(g); g.connect(master); s.start();
+  f.type = 'lowpass'; f.frequency.value = hp || 1800; s.buffer = buf; g.gain.value = (vol || 0.6) * T;
+  s.connect(f); f.connect(g); g.connect(out || B.sfx); s.start();
 }
 const SFX = {
   swing: () => noise(0.07, 0.25, 4000), eswing: () => noise(0.06, 0.12, 2500), hit: () => { tone(180, 0.08, 'square', 0.5, 0.35); noise(0.05, 0.3); },
@@ -50,12 +105,17 @@ const SFX = {
   menu: () => tone(700, 0.05, 'square', 1, 0.2), join: () => tone(500, 0.15, 'square', 2, 0.3),
 };
 let budget = 0, last = 0;
-function play(name) {
+// A synth effect by legacy key on a bus ('sfx' by default). True when the key exists.
+function synth(name, bus) {
+  const fn = SFX[String(name).split(':')[0]];
+  if (!fn || !live()) return false;
   const now = performance.now();
   if (now - last > 16) { budget = 0; last = now; }
-  if (budget++ > 5) return; // avoid stacking dozens of hits on one frame
-  const fn = SFX[name.split(':')[0]]; if (fn) fn();
+  if (budget++ > 5) return true; // avoid stacking dozens of hits on one frame
+  out = B && B[bus] || null; fn(); out = null;
+  return true;
 }
+function play(name) { synth(name); }
 
 // ---- music ----
 // Each track is 32 sixteenth-note steps of MIDI notes (0 = rest). A timer schedules the next few
@@ -89,8 +149,8 @@ function drum(at, kick) {
     o.connect(g); g.connect(mus.gain); o.start(at); o.stop(at + 0.12);
     return;
   }
-  if (!mus.hiss) { // one shared buffer of noise for every hi-hat
-    const n = Math.floor(ctx.sampleRate * 0.03); mus.hiss = ctx.createBuffer(1, n, ctx.sampleRate);
+  if (!mus.hiss || mus.hiss.ctx !== ctx) { // one shared buffer of noise for every hi-hat
+    const n = Math.floor(ctx.sampleRate * 0.03); mus.hiss = ctx.createBuffer(1, n, ctx.sampleRate); mus.hiss.ctx = ctx;
     const d = mus.hiss.getChannelData(0); for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / n);
   }
   const s = ctx.createBufferSource(), g = ctx.createGain();
@@ -99,7 +159,8 @@ function drum(at, kick) {
 function pump() {
   const tr = TRACKS[mus.name];
   if (!tr || !ctx || muted || ctx.state !== 'running') return;
-  if (!mus.gain) { mus.gain = ctx.createGain(); mus.gain.gain.value = 0.42; mus.gain.connect(master); }
+  const to = B.hs || B.music; // under the engine's filters once it is up
+  if (!mus.gain || mus.to !== to) { mus.gain = ctx.createGain(); mus.gain.gain.value = 0.42 * T; mus.gain.connect(mus.to = to); }
   const now = ctx.currentTime, len = 15 / tr.bpm; // one sixteenth note
   if (mus.next < now) mus.next = now + 0.03; // first run, or after a mute or a stalled tab: never a burst
   while (mus.next < now + AHEAD) {
@@ -112,13 +173,37 @@ function pump() {
   }
 }
 // Pick the loop: 'menu', 'stage', 'boss' or '' for silence. Safe to call every frame.
-function music(name, stage) {
+function synthMusic(name, stage) {
   const key = name === 'menu' ? 0 : KEYS[(stage | 0) % KEYS.length];
   if (name === mus.name && key === mus.key) return;
   mus.name = TRACKS[name] ? name : ''; mus.key = key; mus.step = 0; mus.next = 0;
   if (mus.name && !mus.timer) mus.timer = setInterval(pump, 40);
   if (!mus.name && mus.timer) { clearInterval(mus.timer); mus.timer = null; }
 }
+// Once scene() drives the music director, the legacy music() calls are ignored.
+let sceneAt = -1e9;
+const directing = () => E && E.ready() && performance.now() - sceneAt < 1000;
+function music(name, stage) { if (!directing()) synthMusic(name, stage); }
+
+// ---- events, snapshots, UI and scenes ----
+// The engine routes them through audio-events.js to manifest ids, each played from its file or its
+// synth fallback. False means it is not up: raw sim event names play the synth as before.
+const up = () => E && E.ready() && live();
+function event(name, snap) { if (!(up() && E.event(name, snap))) synth(name); }
+function snapshot(snap, opts) { if (up()) E.snapshot(snap, opts); }
+// UI names and their synth fallback ('' = silent); any other name is silent.
+const UI = { error: 'hurt', join: 'join', story: '', tick: '' };
+'move confirm back open close leave toggle page connect disconnect reward unlock'.split(' ').forEach(k => { UI[k] = 'menu'; });
+function ui(name) { if (UI.hasOwnProperty(name) && !(up() && E.ui(name))) synth(UI[name], 'ui'); }
+function scene(view) {
+  sceneAt = performance.now();
+  if (up() && E.scene(view || {})) return;
+  const s = view && view.snap; let n = 'menu';
+  if (!view || view.screen === 'loading') n = '';
+  else if (view.screen === 'game') n = !s || s.mode === 'gameover' || s.mode === 'victory' ? '' : s.boss && s.boss.st !== 'dead' ? 'boss' : 'stage';
+  synthMusic(n, s && s.si);
+}
+
 // A pad press starts sound where the browser allows it (most only count keys, clicks and taps as a
 // gesture). True once a pad press found the context still suspended from an earlier try: the page
 // should ask for one key or click.
@@ -128,5 +213,9 @@ function padNeedsGesture() {
   if (!c || c.state !== 'suspended') { padTries = 0; return false; }
   return ++padTries > 1;
 }
-root.Audio2 = { play, ensure, music, toggle, isMuted: () => muted, padNeedsGesture };
+root.Audio2 = {
+  play: safe('play', play), ensure: safe('ensure', ensure), music: safe('music', music), toggle: safe('toggle', toggle),
+  isMuted: () => muted, padNeedsGesture: safe('pad', padNeedsGesture), event: safe('event', event),
+  snapshot: safe('snapshot', snapshot), ui: safe('ui', ui), scene: safe('scene', scene), volume: safe('volume', volume),
+};
 })(typeof window !== 'undefined' ? window : globalThis);
