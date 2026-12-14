@@ -365,4 +365,84 @@ AE.route('bossfire', snap({ boss: boss({ bi: 4 }) }));
 const traced = AE.trace(false);
 assert.deepStrictEqual(traced, [['ev:bossfire:artillery', 'ev:bossfire']]);
 
+// ---------------- reused result arrays: right across consecutive calls, no state between frames ----------------
+{
+  const swing = [snap({ t: 998, players: [player()] }), snap({ players: [player({ st: 'attack', t: 0, w: 3 })] })];
+  const a = AE.derive(swing[0], swing[1], { events: false });
+  assert.deepStrictEqual(ids(a), ['derive:swing_thrust']);
+  const b = AE.derive(snap({ t: 998 }), snap(), { events: false });
+  assert.strictEqual(b, a, 'derive reuses one array');
+  assert.deepStrictEqual(ids(b), [], 'and empties it');
+  assert.deepStrictEqual(ids(AE.derive(swing[0], swing[1], { events: false })), ['derive:swing_thrust'], 'same pair, same answer');
+  // a banked enemy hit is routed into derive's own array; route() has its own
+  const hit = [snap({ t: 998, enemies: [enemy({ x: 140 })], players: [player({ st: 'attack', t: 4, cb: 1 })] }),
+    snap({ enemies: [enemy({ x: 140, hp: 30 })], players: [player({ st: 'attack', t: 6, cb: 1 })] })];
+  const d = AE.derive(hit[0], hit[1], { events: false });
+  assert.deepStrictEqual(ids(d), ['derive:hit_cut', 'hit_enemy']);
+  const r = AE.route('laser', snap());
+  assert.notStrictEqual(r, d);
+  assert.deepStrictEqual([ids(r), ids(d)], [['ev:laser'], ['derive:hit_cut', 'hit_enemy']], 'route() leaves derive\'s result alone');
+  assert.strictEqual(AE.route('jump', snap()), r, 'route reuses one array');
+  // entity and fx lookups start fresh every call
+  assert.deepStrictEqual(D(snap({ t: 998, enemies: [enemy()] }), snap({ enemies: [enemy()] })), []);
+  assert.deepStrictEqual(D(snap({ t: 998 }), snap({ enemies: [enemy()] })), ['derive:enemy_spawn'], 'no enemy kept from the call before');
+  assert.deepStrictEqual(D(snap({ t: 998, enemies: [enemy()] }), snap({ enemies: [enemy()] })), []);
+  const heal = fx({ k: 'class-heal' }), banked = { events: false };
+  assert.deepStrictEqual(D(snap({ t: 998, fx: [heal] }), snap({ fx: [heal] }), banked), [], 'an fx seen before is not fresh');
+  assert.deepStrictEqual(D(snap({ t: 998 }), snap({ fx: [heal] }), banked), ['derive:mend']);
+  assert.deepStrictEqual(D(snap({ t: 998, fx: [heal] }), snap({ fx: [heal] }), banked), []);
+  const snack = { id: 7, k: 'snack', x: 10 };
+  assert.deepStrictEqual(D(snap({ t: 998, items: [snack] }), snap({ items: [] }), banked), ['derive:snack'], 'an item taken');
+  assert.deepStrictEqual(D(snap({ t: 998, items: [snack] }), snap({ items: [snack] }), banked), []);
+  // the per-sound cap resets: eight landings give two, then one gives one
+  const land = n => [snap({ t: 998, players: Array.from({ length: n }, (_, s) => player({ s, st: 'jump', t: 20 })) }), snap({ players: Array.from({ length: n }, (_, s) => player({ s, st: 'land', t: 1 })) })];
+  assert.deepStrictEqual(D(...land(8)), ['derive:land', 'derive:land']);
+  assert.deepStrictEqual(D(...land(1)), ['derive:land']);
+}
+
+// ---------------- heavy impacts (the engine ducks music under them) ----------------
+{
+  const heavy = list => list.filter(r => r.heavy).map(r => r.id || 'fb:' + r.fallback);
+  assert.deepStrictEqual(heavy(AE.route('down', snap())), ['ev:down'], 'a player going down');
+  assert.deepStrictEqual(heavy(AE.route('boom', snap({ boss: boss(), fx: [fx({ k: 'boom', z: 20 })] }))), ['derive:boss_wall_hit']);
+  assert.deepStrictEqual(heavy(AE.route('boom', snap({ boss: boss({ ar: 3 }), fx: [fx({ k: 'bossImpact', z: 8 })] }))), ['derive:boss_bomb_land']);
+  assert.deepStrictEqual(heavy(AE.route('boom', snap({ boss: boss({ bi: 1, st: 'signature', ph: 1 }), fx: [fx({ k: 'bossImpact', z: 10, bi: 1 })] }))), ['derive:boss_signature:1']);
+  assert.deepStrictEqual(heavy(AE.route('boom', snap({ boss: boss({ bi: 4, ph: 1 }), fx: [fx({ k: 'bossSpecialImpact', bi: 4 })] }))), ['derive:boss_special:4']);
+  assert.deepStrictEqual(heavy(AE.route('transform', snap({ banner: { text: 'SPROTO STORM!', t: 49, power: 1 } }))), ['derive:power_use'], 'the power-up, not its kind');
+  assert.deepStrictEqual(heavy(AE.route('swing', snap({ players: [player({ st: 'attack', t: 0 })] }))), [], 'a swing is not heavy');
+  assert.deepStrictEqual(heavy(AE.route('boom', snap())), [], 'an unexplained boom is not');
+}
+
+// ---------------- director: combat flag, low-health hysteresis, shared frozen parts ----------------
+{
+  const s1 = AE.direct(view(snap({ lock: 1, enemies: [enemy()] })), null);
+  assert.strictEqual(s1.combat, true, 'a locked wave with a live enemy');
+  assert.strictEqual(s1.state, 'stage', 'no combat state of its own');
+  assert.strictEqual(AE.direct(view(snap({ lock: 1, enemies: [enemy({ d: 1 })] })), s1).combat, false, 'only dead ones left');
+  assert.strictEqual(AE.direct(view(snap({ enemies: [enemy()] })), s1).combat, false, 'no wave lock');
+  assert.strictEqual(AE.direct(view(snap({ lock: 1, mode: 'clear', enemies: [enemy()] })), s1).combat, false, 'not in play');
+  assert.strictEqual(AE.direct({ screen: 'title' }, null).combat, false);
+  const hp = (h, prev) => AE.direct(view(snap({ players: [player({ hp: h })] })), prev);
+  let lowSt = hp(24, null);
+  assert.strictEqual(lowSt.mods.lowHealth, true, 'enter below 25 %');
+  lowSt = hp(28, lowSt);
+  assert.strictEqual(lowSt.mods.lowHealth, true, 'stay up to 30 %');
+  lowSt = hp(30, lowSt);
+  assert.strictEqual(lowSt.mods.lowHealth, true);
+  lowSt = hp(31, lowSt);
+  assert.strictEqual(lowSt.mods.lowHealth, false, 'leave above 30 %');
+  assert.strictEqual(hp(28, lowSt).mods.lowHealth, false, 'no re-entry at 28 %');
+  assert.strictEqual(hp(25, null).mods.lowHealth, false);
+  // a held state is never changed by the next call; its parts are frozen
+  const held = AE.direct(view(snap({ t: 4700, boss: boss({ ph: 1 }), players: [player({ hp: 10 })] })), null), json = JSON.stringify(held);
+  AE.direct(view(snap({ t: 4800 })), held);
+  AE.direct({ screen: 'title' }, held);
+  assert.strictEqual(JSON.stringify(held), json);
+  assert.ok(Object.isFrozen(held.mods) && Object.isFrozen(held.music) && Object.isFrozen(held.loops) && Object.isFrozen(held.loops[0]));
+  assert.notStrictEqual(AE.direct(view(snap()), null), AE.direct(view(snap()), null), 'a new state object every call');
+}
+// UI names added for the shared pack: new_best and type fall back to payout and move
+assert.deepStrictEqual(ids(AE.ui('new_best')), ['ui:payout']);
+assert.deepStrictEqual(ids(AE.ui('type')), ['ui:move']);
+
 console.log('audio-events: router, deriver, dedup, gaps, ui and director OK');

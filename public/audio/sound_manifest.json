@@ -5,7 +5,7 @@
   "m4a"
  ],
  "base": "audio/",
- "note": "Runtime sound manifest (AUDIO_SPEC §7). Built by tools/audio/build-sound-manifest.mjs. files are relative to public/. variants counts the takes on disk and variantFiles lists them when variants > 1; plannedVariants is the target count and pendingVariants names takes not generated yet. present is false when no take exists (the fallback synth key plays). scope may be a string or a list of scopes.",
+ "note": "Runtime sound manifest (AUDIO_SPEC §7). Built by tools/audio/build-sound-manifest.mjs. files are relative to public/. variants counts the takes on disk and variantFiles lists them when variants > 1; plannedVariants is the target count and pendingVariants names takes not generated yet. present is false when no take exists (the fallback plays). fallback is \"synth:<legacy key>\" or null (AUDIO_SPEC §9). Looping music carries music {bpm, beatsPerBar, bars, loopSeconds}; the decoded length is the source of truth for the bar grid. scope may be a string or a list of scopes.",
  "sounds": [
   {
    "id": "ui_move",
@@ -26,7 +26,7 @@
     "ui:move"
    ],
    "status": "new",
-   "fallback": "menu",
+   "fallback": "synth:menu",
    "source": {
     "generator": "elevenlabs",
     "model": "eleven_text_to_sound_v3",
@@ -61,7 +61,7 @@
     "ui:confirm"
    ],
    "status": "existing",
-   "fallback": "menu",
+   "fallback": "synth:menu",
    "source": {
     "generator": "elevenlabs",
     "model": "eleven_text_to_sound_v3",
@@ -96,7 +96,7 @@
     "ui:back"
    ],
    "status": "new",
-   "fallback": "menu",
+   "fallback": "synth:menu",
    "source": {
     "generator": "elevenlabs",
     "model": "eleven_text_to_sound_v3",
@@ -131,7 +131,7 @@
     "ui:error"
    ],
    "status": "new",
-   "fallback": "hurt",
+   "fallback": "synth:hurt",
    "source": {
     "generator": "elevenlabs",
     "model": "eleven_text_to_sound_v3",
@@ -166,7 +166,7 @@
     "ui:toggle"
    ],
    "status": "new",
-   "fallback": "menu",
+   "fallback": "synth:menu",
    "source": {
     "generator": "elevenlabs",
     "model": "eleven_text_to_sound_v3",
@@ -201,7 +201,7 @@
     "ui:page"
    ],
    "status": "new",
-   "fallback": "menu",
+   "fallback": "synth:menu",
    "source": {
     "generator": "elevenlabs",
     "model": "eleven_text_to_sound_v3",
@@ -236,7 +236,7 @@
     "ui:pause"
    ],
    "status": "new",
-   "fallback": "menu",
+   "fallback": "synth:menu",
    "source": {
     "generator": "elevenlabs",
     "model": "eleven_text_to_sound_v3",
@@ -272,7 +272,7 @@
     "derive:seat_join"
    ],
    "status": "new",
-   "fallback": "join",
+   "fallback": "synth:join",
    "source": {
     "generator": "elevenlabs",
     "model": "eleven_text_to_sound_v3",
@@ -308,7 +308,7 @@
     "derive:seat_leave"
    ],
    "status": "new",
-   "fallback": "menu",
+   "fallback": "synth:menu",
    "source": {
     "generator": "elevenlabs",
     "model": "eleven_text_to_sound_v3",
@@ -724,7 +724,7 @@
     "ev:jump"
    ],
    "status": "new",
-   "fallback": "jump",
+   "fallback": "synth:jump",
    "source": {
     "generator": "elevenlabs",
     "model": "eleven_text_to_sound_v3",
@@ -841,7 +841,7 @@
     "derive:dash"
    ],
    "status": "new",
-   "fallback": "jump",
+   "fallback": "synth:jump",
    "source": {
     "generator": "elevenlabs",
     "model": "eleven_text_to_sound_v3",
@@ -876,7 +876,7 @@
     "ev:swing"
    ],
    "status": "existing",
-   "fallback": "swing",
+   "fallback": "synth:swing",
    "variantFiles": [
     [
      "audio/sfx/sfx_player_swing.ogg",
@@ -976,7 +976,7 @@
     "derive:swing_cut"
    ],
    "status": "new",
-   "fallback": "swing",
+   "fallback": "synth:swing",
    "variantFiles": [
     [
      "audio/sfx/sfx_swing_cut_01.ogg",
@@ -1075,7 +1075,7 @@
     "derive:swing_weight"
    ],
    "status": "new",
-   "fallback": "swing",
+   "fallback": "synth:swing",
    "variantFiles": [
     [
      "audio/sfx/sfx_swing_weight_01.ogg",
@@ -1174,7 +1174,7 @@
     "derive:swing_turn"
    ],
    "status": "new",
-   "fallback": "swing",
+   "fallback": "synth:swing",
    "variantFiles": [
     [
      "audio/sfx/sfx_swing_turn_01.ogg",
@@ -1273,7 +1273,7 @@
     "derive:swing_thrust"
    ],
    "status": "new",
-   "fallback": "swing",
+   "fallback": "synth:swing",
    "variantFiles": [
     [
      "audio/sfx/sfx_swing_thrust.ogg",
@@ -1356,7 +1356,7 @@
     "derive:knee"
    ],
    "status": "existing",
-   "fallback": "hit",
+   "fallback": "synth:hit",
    "variantFiles": [
     [
      "audio/sfx/sfx_player_punch_hit.ogg",
@@ -1456,7 +1456,7 @@
     "derive:hit_cut"
    ],
    "status": "new",
-   "fallback": "hit",
+   "fallback": "synth:hit",
    "variantFiles": [
     [
      "audio/sfx/sfx_hit_cut_01.ogg",
@@ -1555,7 +1555,7 @@
     "derive:hit_blunt"
    ],
    "status": "new",
-   "fallback": "hit",
+   "fallback": "synth:hit",
    "variantFiles": [
     [
      "audio/sfx/sfx_hit_blunt_01.ogg",
@@ -1655,7 +1655,7 @@
     "derive:launcher"
    ],
    "status": "new",
-   "fallback": "hit",
+   "fallback": "synth:hit",
    "variantFiles": [
     [
      "audio/sfx/sfx_hit_finisher.ogg",
@@ -1720,7 +1720,7 @@
     "derive:crate_hit"
    ],
    "status": "new",
-   "fallback": "hit",
+   "fallback": "synth:hit",
    "source": {
     "generator": "elevenlabs",
     "model": "eleven_text_to_sound_v3",
@@ -1755,7 +1755,7 @@
     "ev:crate"
    ],
    "status": "new",
-   "fallback": "crate",
+   "fallback": "synth:crate",
    "source": {
     "generator": "elevenlabs",
     "model": "eleven_text_to_sound_v3",
@@ -1790,7 +1790,7 @@
     "ev:bowfire"
    ],
    "status": "new",
-   "fallback": "bowfire",
+   "fallback": "synth:bowfire",
    "source": {
     "generator": "elevenlabs",
     "model": "eleven_text_to_sound_v3",
@@ -1825,7 +1825,7 @@
     "derive:power_shot"
    ],
    "status": "new",
-   "fallback": "bowfire",
+   "fallback": "synth:bowfire",
    "source": {
     "generator": "elevenlabs",
     "model": "eleven_text_to_sound_v3",
@@ -1860,7 +1860,7 @@
     "derive:arrow_hit"
    ],
    "status": "new",
-   "fallback": "hit",
+   "fallback": "synth:hit",
    "source": {
     "generator": "elevenlabs",
     "model": "eleven_text_to_sound_v3",
@@ -1895,7 +1895,7 @@
     "ev:magicbolt"
    ],
    "status": "new",
-   "fallback": "magicbolt",
+   "fallback": "synth:magicbolt",
    "source": {
     "generator": "elevenlabs",
     "model": "eleven_text_to_sound_v3",
@@ -1930,7 +1930,7 @@
     "derive:healer_bolt"
    ],
    "status": "new",
-   "fallback": "magicbolt",
+   "fallback": "synth:magicbolt",
    "source": {
     "generator": "elevenlabs",
     "model": "eleven_text_to_sound_v3",
@@ -1965,7 +1965,7 @@
     "ev:orbcast"
    ],
    "status": "new",
-   "fallback": "orbcast",
+   "fallback": "synth:orbcast",
    "source": {
     "generator": "elevenlabs",
     "model": "eleven_text_to_sound_v3",
@@ -2000,7 +2000,7 @@
     "derive:magic_hit"
    ],
    "status": "new",
-   "fallback": "hit",
+   "fallback": "synth:hit",
    "source": {
     "generator": "elevenlabs",
     "model": "eleven_text_to_sound_v3",
@@ -2036,7 +2036,7 @@
     "derive:mend"
    ],
    "status": "new",
-   "fallback": "heal",
+   "fallback": "synth:heal",
    "source": {
     "generator": "elevenlabs",
     "model": "eleven_text_to_sound_v3",
@@ -2071,7 +2071,7 @@
     "derive:block"
    ],
    "status": "new",
-   "fallback": "shield",
+   "fallback": "synth:shield",
    "source": {
     "generator": "elevenlabs",
     "model": "eleven_text_to_sound_v3",
@@ -2106,7 +2106,7 @@
     "derive:block_chip"
    ],
    "status": "new",
-   "fallback": "shield",
+   "fallback": "synth:shield",
    "source": {
     "generator": "elevenlabs",
     "model": "eleven_text_to_sound_v3",
@@ -2141,7 +2141,7 @@
     "derive:parry"
    ],
    "status": "new",
-   "fallback": "shield",
+   "fallback": "synth:shield",
    "source": {
     "generator": "elevenlabs",
     "model": "eleven_text_to_sound_v3",
@@ -2176,7 +2176,7 @@
     "derive:guard_hit"
    ],
    "status": "new",
-   "fallback": "shield",
+   "fallback": "synth:shield",
    "source": {
     "generator": "elevenlabs",
     "model": "eleven_text_to_sound_v3",
@@ -2211,7 +2211,7 @@
     "derive:guard_break"
    ],
    "status": "new",
-   "fallback": "shield",
+   "fallback": "synth:shield",
    "source": {
     "generator": "elevenlabs",
     "model": "eleven_text_to_sound_v3",
@@ -2246,7 +2246,7 @@
     "derive:deflect"
    ],
    "status": "new",
-   "fallback": "shield",
+   "fallback": "synth:shield",
    "source": {
     "generator": "elevenlabs",
     "model": "eleven_text_to_sound_v3",
@@ -2281,7 +2281,7 @@
     "derive:grab"
    ],
    "status": "new",
-   "fallback": "swing",
+   "fallback": "synth:swing",
    "source": {
     "generator": "elevenlabs",
     "model": "eleven_text_to_sound_v3",
@@ -2316,7 +2316,7 @@
     "derive:player_throw"
    ],
    "status": "new",
-   "fallback": "throw",
+   "fallback": "synth:throw",
    "source": {
     "generator": "elevenlabs",
     "model": "eleven_text_to_sound_v3",
@@ -2351,7 +2351,7 @@
     "ev:special"
    ],
    "status": "new",
-   "fallback": "special",
+   "fallback": "synth:special",
    "source": {
     "generator": "elevenlabs",
     "model": "eleven_text_to_sound_v3",
@@ -2386,7 +2386,7 @@
     "derive:slam"
    ],
    "status": "new",
-   "fallback": "boom",
+   "fallback": "synth:boom",
    "source": {
     "generator": "elevenlabs",
     "model": "eleven_text_to_sound_v3",
@@ -2421,7 +2421,7 @@
     "derive:power_use"
    ],
    "status": "new",
-   "fallback": "transform",
+   "fallback": "synth:transform",
    "variantFiles": [
     [
      "audio/sfx/sfx_power_activate.ogg",
@@ -2486,7 +2486,7 @@
     "derive:power_storm"
    ],
    "status": "new",
-   "fallback": "boom",
+   "fallback": "synth:boom",
    "variantFiles": [
     [
      "audio/sfx/sfx_power_storm.ogg",
@@ -2616,7 +2616,7 @@
     "derive:meteor_hit"
    ],
    "status": "new",
-   "fallback": "boom",
+   "fallback": "synth:boom",
    "variantFiles": [
     [
      "audio/sfx/sfx_power_meteor_hit.ogg",
@@ -2681,7 +2681,7 @@
     "derive:lightning"
    ],
    "status": "new",
-   "fallback": "laser",
+   "fallback": "synth:laser",
    "variantFiles": [
     [
      "audio/sfx/sfx_power_lightning.ogg",
@@ -2746,7 +2746,7 @@
     "derive:gem"
    ],
    "status": "existing",
-   "fallback": "coin",
+   "fallback": "synth:coin",
    "variantFiles": [
     [
      "audio/sfx/sfx_coin_pickup.ogg",
@@ -2828,7 +2828,7 @@
     "derive:snack"
    ],
    "status": "new",
-   "fallback": "heal",
+   "fallback": "synth:heal",
    "source": {
     "generator": "elevenlabs",
     "model": "eleven_text_to_sound_v3",
@@ -2863,7 +2863,7 @@
     "derive:power_saved"
    ],
    "status": "new",
-   "fallback": "coin",
+   "fallback": "synth:coin",
    "source": {
     "generator": "elevenlabs",
     "model": "eleven_text_to_sound_v3",
@@ -2898,7 +2898,7 @@
     "derive:ufo_pickup"
    ],
    "status": "new",
-   "fallback": "ufo",
+   "fallback": "synth:ufo",
    "source": {
     "generator": "elevenlabs",
     "model": "eleven_text_to_sound_v3",
@@ -2933,7 +2933,7 @@
     "ev:laser"
    ],
    "status": "new",
-   "fallback": "laser",
+   "fallback": "synth:laser",
    "source": {
     "generator": "elevenlabs",
     "model": "eleven_text_to_sound_v3",
@@ -2968,7 +2968,7 @@
     "ev:ball"
    ],
    "status": "new",
-   "fallback": "ball",
+   "fallback": "synth:ball",
    "source": {
     "generator": "elevenlabs",
     "model": "eleven_text_to_sound_v3",
@@ -3003,7 +3003,7 @@
     "derive:ufo_ball_boom"
    ],
    "status": "new",
-   "fallback": "boom",
+   "fallback": "synth:boom",
    "source": {
     "generator": "elevenlabs",
     "model": "eleven_text_to_sound_v3",
@@ -3038,7 +3038,7 @@
     "derive:ufo_shield_hit"
    ],
    "status": "new",
-   "fallback": "shield",
+   "fallback": "synth:shield",
    "source": {
     "generator": "elevenlabs",
     "model": "eleven_text_to_sound_v3",
@@ -3073,7 +3073,7 @@
     "derive:ufo_eject"
    ],
    "status": "new",
-   "fallback": "boom",
+   "fallback": "synth:boom",
    "source": {
     "generator": "elevenlabs",
     "model": "eleven_text_to_sound_v3",
@@ -3108,7 +3108,7 @@
     "ev:hurt"
    ],
    "status": "new",
-   "fallback": "hurt",
+   "fallback": "synth:hurt",
    "variantFiles": [
     [
      "audio/sfx/sfx_player_hurt_01.ogg",
@@ -3190,7 +3190,7 @@
     "ev:down"
    ],
    "status": "new",
-   "fallback": "down",
+   "fallback": "synth:down",
    "source": {
     "generator": "elevenlabs",
     "model": "eleven_text_to_sound_v3",
@@ -3260,7 +3260,7 @@
     "ev:revive"
    ],
    "status": "new",
-   "fallback": "revive",
+   "fallback": "synth:revive",
    "source": {
     "generator": "elevenlabs",
     "model": "eleven_text_to_sound_v3",
@@ -3295,7 +3295,7 @@
     "derive:player_ko"
    ],
    "status": "new",
-   "fallback": "ko",
+   "fallback": "synth:ko",
    "source": {
     "generator": "elevenlabs",
     "model": "eleven_text_to_sound_v3",
@@ -3330,7 +3330,7 @@
     "ev:respawn"
    ],
    "status": "new",
-   "fallback": "respawn",
+   "fallback": "synth:respawn",
    "source": {
     "generator": "elevenlabs",
     "model": "eleven_text_to_sound_v3",
@@ -3365,7 +3365,7 @@
     "derive:down_countdown"
    ],
    "status": "new",
-   "fallback": null,
+   "fallback": "synth:menu",
    "source": {
     "generator": "elevenlabs",
     "model": "eleven_text_to_sound_v3",
@@ -3400,7 +3400,7 @@
     "derive:ability_ready"
    ],
    "status": "new",
-   "fallback": null,
+   "fallback": "synth:stage",
    "source": {
     "generator": "elevenlabs",
     "model": "eleven_text_to_sound_v3",
@@ -3428,28 +3428,24 @@
    "loop": true,
    "priority": 95,
    "maxInstances": 1,
-   "gainDb": -6,
+   "gainDb": -8,
    "pitchJitter": 0,
    "scope": "boot",
    "triggers": [
     "derive:low_health"
    ],
-   "status": "new",
+   "status": "existing",
    "fallback": null,
+   "notes": "shared generic pack (audio-overhaul/shared-pack), 6.05 s ~70 bpm, click-free loop; AUDIO_SPEC §9 low-health heartbeat at -8 dB",
    "source": {
     "generator": "elevenlabs",
     "model": "eleven_text_to_sound_v3",
-    "prompt": "Slow heavy heartbeat, deep muffled double thump, steady rhythm",
-    "settings": {
-     "duration_seconds": 2,
-     "prompt_influence": 0.5,
-     "loop": true
-    },
     "flow_id": "3jOmPvrjWMphsQEldbTm",
-    "generation_id": null,
-    "credits": null
+    "generation_id": "VfVqy8tEsrfw2vbMkFPX",
+    "pack": "audio-overhaul/shared-pack",
+    "notes": "re-cut with a 0.8 s crossfade; 28 credits for the whole pack, logged under phase0 by the orchestrator"
    },
-   "present": false
+   "present": true
   },
   {
    "id": "sfx_enemy_hurt",
@@ -3470,7 +3466,7 @@
     "ev:hit"
    ],
    "status": "existing",
-   "fallback": "hit",
+   "fallback": "synth:hit",
    "plannedVariants": 4,
    "pendingVariants": [
     "sfx_enemy_hurt_02",
@@ -3553,7 +3549,7 @@
     "derive:eswing_club"
    ],
    "status": "new",
-   "fallback": "eswing",
+   "fallback": "synth:eswing",
    "variantFiles": [
     [
      "audio/sfx/sfx_enemy_swing_club_01.ogg",
@@ -3635,7 +3631,7 @@
     "derive:eswing_knife"
    ],
    "status": "new",
-   "fallback": "eswing",
+   "fallback": "synth:eswing",
    "variantFiles": [
     [
      "audio/sfx/sfx_enemy_swing_knife_01.ogg",
@@ -3717,7 +3713,7 @@
     "derive:eswing_pike"
    ],
    "status": "new",
-   "fallback": "eswing",
+   "fallback": "synth:eswing",
    "variantFiles": [
     [
      "audio/sfx/sfx_enemy_swing_pike_01.ogg",
@@ -3799,7 +3795,7 @@
     "ev:warn"
    ],
    "status": "new",
-   "fallback": "warn",
+   "fallback": "synth:warn",
    "source": {
     "generator": "elevenlabs",
     "model": "eleven_text_to_sound_v3",
@@ -3834,7 +3830,7 @@
     "derive:warn_knife"
    ],
    "status": "new",
-   "fallback": "warn",
+   "fallback": "synth:warn",
    "source": {
     "generator": "elevenlabs",
     "model": "eleven_text_to_sound_v3",
@@ -3869,7 +3865,7 @@
     "derive:warn_bow"
    ],
    "status": "new",
-   "fallback": "warn",
+   "fallback": "synth:warn",
    "source": {
     "generator": "elevenlabs",
     "model": "eleven_text_to_sound_v3",
@@ -3904,7 +3900,7 @@
     "derive:warn_bolt"
    ],
    "status": "new",
-   "fallback": "warn",
+   "fallback": "synth:warn",
    "source": {
     "generator": "elevenlabs",
     "model": "eleven_text_to_sound_v3",
@@ -3939,7 +3935,7 @@
     "derive:warn_twin"
    ],
    "status": "new",
-   "fallback": "warn",
+   "fallback": "synth:warn",
    "source": {
     "generator": "elevenlabs",
     "model": "eleven_text_to_sound_v3",
@@ -3974,7 +3970,7 @@
     "derive:shot_knife"
    ],
    "status": "new",
-   "fallback": "throw",
+   "fallback": "synth:throw",
    "source": {
     "generator": "elevenlabs",
     "model": "eleven_text_to_sound_v3",
@@ -4009,7 +4005,7 @@
     "derive:shot_arrow"
    ],
    "status": "new",
-   "fallback": "throw",
+   "fallback": "synth:throw",
    "source": {
     "generator": "elevenlabs",
     "model": "eleven_text_to_sound_v3",
@@ -4044,7 +4040,7 @@
     "derive:shot_bolt"
    ],
    "status": "new",
-   "fallback": "throw",
+   "fallback": "synth:throw",
    "source": {
     "generator": "elevenlabs",
     "model": "eleven_text_to_sound_v3",
@@ -4079,7 +4075,7 @@
     "derive:shot_twin"
    ],
    "status": "new",
-   "fallback": "throw",
+   "fallback": "synth:throw",
    "source": {
     "generator": "elevenlabs",
     "model": "eleven_text_to_sound_v3",
@@ -4114,7 +4110,7 @@
     "derive:enemy_knockdown"
    ],
    "status": "new",
-   "fallback": "ko",
+   "fallback": "synth:ko",
    "variantFiles": [
     [
      "audio/sfx/sfx_enemy_knockdown_01.ogg",
@@ -4180,7 +4176,7 @@
     "ev:ko"
    ],
    "status": "new",
-   "fallback": "ko",
+   "fallback": "synth:ko",
    "notes": "ev:ko when no player died",
    "source": {
     "generator": "elevenlabs",
@@ -4251,7 +4247,7 @@
     "ev:wave"
    ],
    "status": "new",
-   "fallback": "wave",
+   "fallback": "synth:wave",
    "source": {
     "generator": "elevenlabs",
     "model": "eleven_text_to_sound_v3",
@@ -4286,7 +4282,7 @@
     "ev:go"
    ],
    "status": "new",
-   "fallback": "go",
+   "fallback": "synth:go",
    "source": {
     "generator": "elevenlabs",
     "model": "eleven_text_to_sound_v3",
@@ -4321,7 +4317,7 @@
     "ev:bossin"
    ],
    "status": "existing",
-   "fallback": "bossin",
+   "fallback": "synth:bossin",
    "plannedVariants": 2,
    "pendingVariants": [
     "sfx_boss_intro_sting_02"
@@ -4375,7 +4371,7 @@
     "ev:transform:boss"
    ],
    "status": "existing",
-   "fallback": "transform",
+   "fallback": "synth:transform",
    "plannedVariants": 2,
    "pendingVariants": [
     "sfx_boss_phase_riser_02"
@@ -4429,7 +4425,7 @@
     "ev:bossdown:boss"
    ],
    "status": "existing",
-   "fallback": "bossdown",
+   "fallback": "synth:bossdown",
    "plannedVariants": 2,
    "pendingVariants": [
     "sfx_boss_explode_02"
@@ -4483,7 +4479,7 @@
     "derive:boss_fire_windup:artillery"
    ],
    "status": "existing",
-   "fallback": null,
+   "fallback": "synth:warn",
    "notes": "artillery family fire wind-up",
    "source": {
     "generator": "elevenlabs",
@@ -4520,7 +4516,7 @@
     "derive:boss_enter_step"
    ],
    "status": "existing",
-   "fallback": "boom",
+   "fallback": "synth:boom",
    "source": {
     "generator": "elevenlabs",
     "model": "eleven_text_to_sound_v3",
@@ -4621,7 +4617,7 @@
     "ev:bosshit"
    ],
    "status": "new",
-   "fallback": "bosshit",
+   "fallback": "synth:bosshit",
    "variantFiles": [
     [
      "audio/sfx/sfx_boss_hit_01.ogg",
@@ -4720,7 +4716,7 @@
     "derive:boss_fire_windup"
    ],
    "status": "new",
-   "fallback": null,
+   "fallback": "synth:warn",
    "source": {
     "generator": "elevenlabs",
     "model": "eleven_text_to_sound_v3",
@@ -4755,7 +4751,7 @@
     "derive:boss_missile"
    ],
    "status": "new",
-   "fallback": "bossfire",
+   "fallback": "synth:bossfire",
    "source": {
     "generator": "elevenlabs",
     "model": "eleven_text_to_sound_v3",
@@ -4790,7 +4786,7 @@
     "derive:boss_missile_boom"
    ],
    "status": "new",
-   "fallback": "boom",
+   "fallback": "synth:boom",
    "variantFiles": [
     [
      "audio/sfx/sfx_boss_missile_boom_01.ogg",
@@ -4872,7 +4868,7 @@
     "derive:boss_bomb_lob"
    ],
    "status": "new",
-   "fallback": "bossfire",
+   "fallback": "synth:bossfire",
    "source": {
     "generator": "elevenlabs",
     "model": "eleven_text_to_sound_v3",
@@ -4907,7 +4903,7 @@
     "derive:boss_bomb_land"
    ],
    "status": "new",
-   "fallback": "boom",
+   "fallback": "synth:boom",
    "variantFiles": [
     [
      "audio/sfx/sfx_boss_bomb_land_01.ogg",
@@ -4972,7 +4968,7 @@
     "derive:boss_charge_windup"
    ],
    "status": "new",
-   "fallback": null,
+   "fallback": "synth:warn",
    "source": {
     "generator": "elevenlabs",
     "model": "eleven_text_to_sound_v3",
@@ -5007,7 +5003,7 @@
     "derive:boss_charge_rush"
    ],
    "status": "new",
-   "fallback": null,
+   "fallback": "synth:special",
    "source": {
     "generator": "elevenlabs",
     "model": "eleven_text_to_sound_v3",
@@ -5042,7 +5038,7 @@
     "derive:boss_wall_hit"
    ],
    "status": "new",
-   "fallback": "boom",
+   "fallback": "synth:boom",
    "source": {
     "generator": "elevenlabs",
     "model": "eleven_text_to_sound_v3",
@@ -5077,7 +5073,7 @@
     "derive:boss_sweep_warn"
    ],
    "status": "new",
-   "fallback": null,
+   "fallback": "synth:warn",
    "source": {
     "generator": "elevenlabs",
     "model": "eleven_text_to_sound_v3",
@@ -5112,7 +5108,7 @@
     "derive:boss_sweep_hit"
    ],
    "status": "new",
-   "fallback": "boom",
+   "fallback": "synth:boom",
    "source": {
     "generator": "elevenlabs",
     "model": "eleven_text_to_sound_v3",
@@ -5147,7 +5143,7 @@
     "derive:boss_enrage"
    ],
    "status": "new",
-   "fallback": "warn",
+   "fallback": "synth:warn",
    "notes": "one-shot when boss hp drops below 25 %",
    "source": {
     "generator": "elevenlabs",
@@ -5183,7 +5179,7 @@
     "derive:boss_mark"
    ],
    "status": "new",
-   "fallback": "warn",
+   "fallback": "synth:warn",
    "notes": "bomber target mark (fx mark)",
    "source": {
     "generator": "elevenlabs",
@@ -5199,6 +5195,36 @@
     "credits": null
    },
    "present": false
+  },
+  {
+   "id": "sfx_boss_intro_impact",
+   "bus": "sfx",
+   "group": "boss",
+   "files": [
+    "audio/sfx/sfx_boss_intro_impact.ogg",
+    "audio/sfx/sfx_boss_intro_impact.m4a"
+   ],
+   "variants": 1,
+   "loop": false,
+   "priority": 90,
+   "maxInstances": 1,
+   "gainDb": 0,
+   "pitchJitter": 0.03,
+   "scope": "boss:shared",
+   "triggers": [
+    "ev:bossin"
+   ],
+   "status": "existing",
+   "fallback": null,
+   "notes": "shared generic pack: deep entrance impact layered under sfx_boss_intro_sting (AUDIO_SPEC §5 boss intro impact)",
+   "source": {
+    "generator": "elevenlabs",
+    "model": "eleven_text_to_sound_v3",
+    "flow_id": "3jOmPvrjWMphsQEldbTm",
+    "generation_id": "pW7G5XSF3aLEvTwjUI5k",
+    "pack": "audio-overhaul/shared-pack"
+   },
+   "present": true
   },
   {
    "id": "sfx_boss_summon",
@@ -5219,7 +5245,7 @@
     "derive:boss_summon"
    ],
    "status": "new",
-   "fallback": null,
+   "fallback": "synth:special",
    "source": {
     "generator": "elevenlabs",
     "model": "eleven_text_to_sound_v3",
@@ -5255,7 +5281,7 @@
     "derive:boss_special_warn"
    ],
    "status": "new",
-   "fallback": null,
+   "fallback": "synth:warn",
    "notes": "phase-2 signature/special zone telegraph",
    "source": {
     "generator": "elevenlabs",
@@ -5426,7 +5452,7 @@
     "derive:boss_death_boom"
    ],
    "status": "new",
-   "fallback": "boom",
+   "fallback": "synth:boom",
    "variantFiles": [
     [
      "audio/sfx/sfx_boss_explode_small_01.ogg",
@@ -5543,7 +5569,7 @@
     "ev:bossfire:mecha"
    ],
    "status": "new",
-   "fallback": "bossfire",
+   "fallback": "synth:bossfire",
    "source": {
     "generator": "elevenlabs",
     "model": "eleven_text_to_sound_v3",
@@ -5578,7 +5604,7 @@
     "ev:bossfire:blade"
    ],
    "status": "new",
-   "fallback": "bossfire",
+   "fallback": "synth:bossfire",
    "source": {
     "generator": "elevenlabs",
     "model": "eleven_text_to_sound_v3",
@@ -5613,7 +5639,7 @@
     "ev:bossfire:artillery"
    ],
    "status": "new",
-   "fallback": "bossfire",
+   "fallback": "synth:bossfire",
    "source": {
     "generator": "elevenlabs",
     "model": "eleven_text_to_sound_v3",
@@ -5648,7 +5674,7 @@
     "ev:bossfire:uncanny"
    ],
    "status": "new",
-   "fallback": "bossfire",
+   "fallback": "synth:bossfire",
    "source": {
     "generator": "elevenlabs",
     "model": "eleven_text_to_sound_v3",
@@ -5683,7 +5709,7 @@
     "derive:boss_signature:0"
    ],
    "status": "new",
-   "fallback": "boom",
+   "fallback": "synth:boom",
    "source": {
     "generator": "elevenlabs",
     "model": "eleven_text_to_sound_v3",
@@ -5718,7 +5744,7 @@
     "derive:boss_special:0"
    ],
    "status": "new",
-   "fallback": "boom",
+   "fallback": "synth:boom",
    "source": {
     "generator": "elevenlabs",
     "model": "eleven_text_to_sound_v3",
@@ -5753,7 +5779,7 @@
     "derive:boss_signature:1"
    ],
    "status": "new",
-   "fallback": "boom",
+   "fallback": "synth:boom",
    "source": {
     "generator": "elevenlabs",
     "model": "eleven_text_to_sound_v3",
@@ -5788,7 +5814,7 @@
     "derive:boss_special:1"
    ],
    "status": "new",
-   "fallback": "boom",
+   "fallback": "synth:boom",
    "source": {
     "generator": "elevenlabs",
     "model": "eleven_text_to_sound_v3",
@@ -5823,7 +5849,7 @@
     "derive:boss_signature:2"
    ],
    "status": "new",
-   "fallback": "boom",
+   "fallback": "synth:boom",
    "source": {
     "generator": "elevenlabs",
     "model": "eleven_text_to_sound_v3",
@@ -5858,7 +5884,7 @@
     "derive:boss_special:2"
    ],
    "status": "new",
-   "fallback": "boom",
+   "fallback": "synth:boom",
    "source": {
     "generator": "elevenlabs",
     "model": "eleven_text_to_sound_v3",
@@ -5893,7 +5919,7 @@
     "derive:boss_signature:3"
    ],
    "status": "new",
-   "fallback": "boom",
+   "fallback": "synth:boom",
    "source": {
     "generator": "elevenlabs",
     "model": "eleven_text_to_sound_v3",
@@ -5928,7 +5954,7 @@
     "derive:boss_special:3"
    ],
    "status": "new",
-   "fallback": "boom",
+   "fallback": "synth:boom",
    "source": {
     "generator": "elevenlabs",
     "model": "eleven_text_to_sound_v3",
@@ -5963,7 +5989,7 @@
     "derive:boss_signature:4"
    ],
    "status": "new",
-   "fallback": "boom",
+   "fallback": "synth:boom",
    "source": {
     "generator": "elevenlabs",
     "model": "eleven_text_to_sound_v3",
@@ -5998,7 +6024,7 @@
     "derive:boss_special:4"
    ],
    "status": "new",
-   "fallback": "boom",
+   "fallback": "synth:boom",
    "source": {
     "generator": "elevenlabs",
     "model": "eleven_text_to_sound_v3",
@@ -6033,7 +6059,7 @@
     "derive:boss_signature:5"
    ],
    "status": "new",
-   "fallback": "boom",
+   "fallback": "synth:boom",
    "source": {
     "generator": "elevenlabs",
     "model": "eleven_text_to_sound_v3",
@@ -6068,7 +6094,7 @@
     "derive:boss_special:5"
    ],
    "status": "new",
-   "fallback": "boom",
+   "fallback": "synth:boom",
    "source": {
     "generator": "elevenlabs",
     "model": "eleven_text_to_sound_v3",
@@ -6103,7 +6129,7 @@
     "derive:boss_signature:6"
    ],
    "status": "new",
-   "fallback": "boom",
+   "fallback": "synth:boom",
    "source": {
     "generator": "elevenlabs",
     "model": "eleven_text_to_sound_v3",
@@ -6138,7 +6164,7 @@
     "derive:boss_special:6"
    ],
    "status": "new",
-   "fallback": "boom",
+   "fallback": "synth:boom",
    "source": {
     "generator": "elevenlabs",
     "model": "eleven_text_to_sound_v3",
@@ -6173,7 +6199,7 @@
     "derive:boss_signature:7"
    ],
    "status": "new",
-   "fallback": "boom",
+   "fallback": "synth:boom",
    "source": {
     "generator": "elevenlabs",
     "model": "eleven_text_to_sound_v3",
@@ -6208,7 +6234,7 @@
     "derive:boss_special:7"
    ],
    "status": "new",
-   "fallback": "boom",
+   "fallback": "synth:boom",
    "source": {
     "generator": "elevenlabs",
     "model": "eleven_text_to_sound_v3",
@@ -6243,7 +6269,7 @@
     "derive:boss_signature:8"
    ],
    "status": "new",
-   "fallback": "boom",
+   "fallback": "synth:boom",
    "source": {
     "generator": "elevenlabs",
     "model": "eleven_text_to_sound_v3",
@@ -6278,7 +6304,7 @@
     "derive:boss_special:8"
    ],
    "status": "new",
-   "fallback": "boom",
+   "fallback": "synth:boom",
    "source": {
     "generator": "elevenlabs",
     "model": "eleven_text_to_sound_v3",
@@ -6313,7 +6339,7 @@
     "derive:boss_signature:9"
    ],
    "status": "new",
-   "fallback": "boom",
+   "fallback": "synth:boom",
    "source": {
     "generator": "elevenlabs",
     "model": "eleven_text_to_sound_v3",
@@ -6348,7 +6374,7 @@
     "derive:boss_special:9"
    ],
    "status": "new",
-   "fallback": "boom",
+   "fallback": "synth:boom",
    "source": {
     "generator": "elevenlabs",
     "model": "eleven_text_to_sound_v3",
@@ -6383,7 +6409,7 @@
     "derive:boss_signature:10"
    ],
    "status": "new",
-   "fallback": "boom",
+   "fallback": "synth:boom",
    "source": {
     "generator": "elevenlabs",
     "model": "eleven_text_to_sound_v3",
@@ -6418,7 +6444,7 @@
     "derive:boss_special:10"
    ],
    "status": "new",
-   "fallback": "boom",
+   "fallback": "synth:boom",
    "source": {
     "generator": "elevenlabs",
     "model": "eleven_text_to_sound_v3",
@@ -6453,7 +6479,7 @@
     "derive:boss_signature:11"
    ],
    "status": "new",
-   "fallback": "boom",
+   "fallback": "synth:boom",
    "source": {
     "generator": "elevenlabs",
     "model": "eleven_text_to_sound_v3",
@@ -6488,7 +6514,7 @@
     "derive:boss_special:11"
    ],
    "status": "new",
-   "fallback": "boom",
+   "fallback": "synth:boom",
    "source": {
     "generator": "elevenlabs",
     "model": "eleven_text_to_sound_v3",
@@ -6523,7 +6549,7 @@
     "ev:bossfire:bar:0"
    ],
    "status": "new",
-   "fallback": "bossfire",
+   "fallback": "synth:bossfire",
    "source": {
     "generator": "elevenlabs",
     "model": "eleven_text_to_sound_v3",
@@ -6558,7 +6584,7 @@
     "ev:bossfire:bar:1"
    ],
    "status": "new",
-   "fallback": "bossfire",
+   "fallback": "synth:bossfire",
    "source": {
     "generator": "elevenlabs",
     "model": "eleven_text_to_sound_v3",
@@ -6593,7 +6619,7 @@
     "derive:bar_mug_land"
    ],
    "status": "new",
-   "fallback": "boom",
+   "fallback": "synth:boom",
    "source": {
     "generator": "elevenlabs",
     "model": "eleven_text_to_sound_v3",
@@ -6628,7 +6654,7 @@
     "ev:bossfire:bar:2"
    ],
    "status": "new",
-   "fallback": "bossfire",
+   "fallback": "synth:bossfire",
    "source": {
     "generator": "elevenlabs",
     "model": "eleven_text_to_sound_v3",
@@ -6664,7 +6690,7 @@
     "derive:bar_cup_bounce"
    ],
    "status": "new",
-   "fallback": "bossfire",
+   "fallback": "synth:bossfire",
    "source": {
     "generator": "elevenlabs",
     "model": "eleven_text_to_sound_v3",
@@ -6699,7 +6725,7 @@
     "ev:bossfire:bar:4"
    ],
    "status": "new",
-   "fallback": "bossfire",
+   "fallback": "synth:bossfire",
    "source": {
     "generator": "elevenlabs",
     "model": "eleven_text_to_sound_v3",
@@ -6734,7 +6760,7 @@
     "ev:bossfire:marlin:0"
    ],
    "status": "new",
-   "fallback": "bossfire",
+   "fallback": "synth:bossfire",
    "source": {
     "generator": "elevenlabs",
     "model": "eleven_text_to_sound_v3",
@@ -6769,7 +6795,7 @@
     "ev:bossfire:marlin:1"
    ],
    "status": "new",
-   "fallback": "bossfire",
+   "fallback": "synth:bossfire",
    "source": {
     "generator": "elevenlabs",
     "model": "eleven_text_to_sound_v3",
@@ -6804,7 +6830,7 @@
     "ev:bossfire:marlin:2"
    ],
    "status": "new",
-   "fallback": "bossfire",
+   "fallback": "synth:bossfire",
    "source": {
     "generator": "elevenlabs",
     "model": "eleven_text_to_sound_v3",
@@ -7335,7 +7361,7 @@
     "music:boss_p1:6"
    ],
    "status": "existing",
-   "fallback": "music:boss",
+   "fallback": "synth:music:boss",
    "source": {
     "generator": "elevenlabs",
     "model": "eleven_music_v2_5",
@@ -7349,7 +7375,7 @@
     "credits": 359.92,
     "ledger": "phase0"
    },
-   "tempo": {
+   "music": {
     "bpm": 160,
     "beatsPerBar": 4,
     "bars": 30,
@@ -7379,7 +7405,7 @@
     "music:boss_p2:6"
    ],
    "status": "new",
-   "fallback": "music:boss",
+   "fallback": "synth:music:boss",
    "source": {
     "generator": "elevenlabs",
     "model": "eleven_music_v2_5",
@@ -7400,7 +7426,7 @@
      }
     ]
    },
-   "tempo": {
+   "music": {
     "bpm": 160,
     "beatsPerBar": 4,
     "bars": 30,
@@ -7429,7 +7455,7 @@
     "music:menu"
    ],
    "status": "new",
-   "fallback": "music:menu",
+   "fallback": "synth:music:menu",
    "source": {
     "generator": "elevenlabs",
     "model": "eleven_music_v2_5",
@@ -7442,11 +7468,11 @@
     "generation_id": "5AgweViRp6YrJ806hlpl",
     "credits": 594
    },
-   "tempo": {
+   "music": {
     "bpm": 100,
     "beatsPerBar": 4,
-    "bars": 29,
-    "loopSeconds": 69.607
+    "bars": 31,
+    "loopSeconds": 74.407
    },
    "present": true
   },
@@ -7469,7 +7495,7 @@
     "music:stage:0"
    ],
    "status": "new",
-   "fallback": "music:stage",
+   "fallback": "synth:music:stage",
    "source": {
     "generator": "elevenlabs",
     "model": "eleven_music_v2_5",
@@ -7482,7 +7508,7 @@
     "generation_id": "UvTnJUW2iXZc47Wmc8k8",
     "credits": 495
    },
-   "tempo": {
+   "music": {
     "bpm": 120,
     "beatsPerBar": 4,
     "bars": 31,
@@ -7513,7 +7539,7 @@
     "music:stage:12"
    ],
    "status": "new",
-   "fallback": "music:stage",
+   "fallback": "synth:music:stage",
    "source": {
     "generator": "elevenlabs",
     "model": "eleven_music_v2_5",
@@ -7526,7 +7552,7 @@
     "generation_id": "Cpp7vKAREnEWx6w0Qzxy",
     "credits": 479
    },
-   "tempo": {
+   "music": {
     "bpm": 124,
     "beatsPerBar": 4,
     "bars": 31,
@@ -7554,7 +7580,7 @@
     "music:stage:2"
    ],
    "status": "new",
-   "fallback": "music:stage",
+   "fallback": "synth:music:stage",
    "source": {
     "generator": "elevenlabs",
     "model": "eleven_music_v2_5",
@@ -7567,7 +7593,7 @@
     "generation_id": "J686FcwxHkeRdTuBPMzN",
     "credits": 540
    },
-   "tempo": {
+   "music": {
     "bpm": 110,
     "beatsPerBar": 4,
     "bars": 31,
@@ -7594,7 +7620,7 @@
     "music:stage:3"
    ],
    "status": "new",
-   "fallback": "music:stage",
+   "fallback": "synth:music:stage",
    "source": {
     "generator": "elevenlabs",
     "model": "eleven_music_v2_5",
@@ -7607,7 +7633,7 @@
     "generation_id": "EZUoVTs8XSWfpsNJcbd9",
     "credits": 512
    },
-   "tempo": {
+   "music": {
     "bpm": 116,
     "beatsPerBar": 4,
     "bars": 32,
@@ -7634,7 +7660,7 @@
     "music:stage:4"
    ],
    "status": "new",
-   "fallback": "music:stage",
+   "fallback": "synth:music:stage",
    "source": {
     "generator": "elevenlabs",
     "model": "eleven_music_v2_5",
@@ -7647,7 +7673,7 @@
     "generation_id": "30gtqC9qdLgmNb5bNfRB",
     "credits": 450
    },
-   "tempo": {
+   "music": {
     "bpm": 132,
     "beatsPerBar": 4,
     "bars": 31,
@@ -7674,7 +7700,7 @@
     "music:stage:5"
    ],
    "status": "new",
-   "fallback": "music:stage",
+   "fallback": "synth:music:stage",
    "source": {
     "generator": "elevenlabs",
     "model": "eleven_music_v2_5",
@@ -7687,7 +7713,7 @@
     "generation_id": "i2Wi6i0oxlNYmJAYWAQE",
     "credits": 430
    },
-   "tempo": {
+   "music": {
     "bpm": 138,
     "beatsPerBar": 4,
     "bars": 31,
@@ -7714,7 +7740,7 @@
     "music:stage:6"
    ],
    "status": "new",
-   "fallback": "music:stage",
+   "fallback": "synth:music:stage",
    "source": {
     "generator": "elevenlabs",
     "model": "eleven_music_v2_5",
@@ -7727,7 +7753,7 @@
     "generation_id": "W0o3kDTAqPvk0AB7bCqt",
     "credits": 472
    },
-   "tempo": {
+   "music": {
     "bpm": 126,
     "beatsPerBar": 4,
     "bars": 31,
@@ -7754,7 +7780,7 @@
     "music:stage:7"
    ],
    "status": "new",
-   "fallback": "music:stage",
+   "fallback": "synth:music:stage",
    "source": {
     "generator": "elevenlabs",
     "model": "eleven_music_v2_5",
@@ -7767,7 +7793,7 @@
     "generation_id": "WpGlRNvXXqdNCGm7HMtp",
     "credits": 464
    },
-   "tempo": {
+   "music": {
     "bpm": 128,
     "beatsPerBar": 4,
     "bars": 31,
@@ -7794,7 +7820,7 @@
     "music:stage:8"
    ],
    "status": "new",
-   "fallback": "music:stage",
+   "fallback": "synth:music:stage",
    "source": {
     "generator": "elevenlabs",
     "model": "eleven_music_v2_5",
@@ -7807,7 +7833,7 @@
     "generation_id": "2PPyeNz4CVK6qo2AFiJU",
     "credits": 530
    },
-   "tempo": {
+   "music": {
     "bpm": 112,
     "beatsPerBar": 4,
     "bars": 31,
@@ -7834,7 +7860,7 @@
     "music:stage:9"
    ],
    "status": "new",
-   "fallback": "music:stage",
+   "fallback": "synth:music:stage",
    "source": {
     "generator": "elevenlabs",
     "model": "eleven_music_v2_5",
@@ -7847,7 +7873,7 @@
     "generation_id": "1GHAPu2GFhx7lSW0Ca0o",
     "credits": 495
    },
-   "tempo": {
+   "music": {
     "bpm": 120,
     "beatsPerBar": 4,
     "bars": 31,
@@ -7874,7 +7900,7 @@
     "music:stage:10"
    ],
    "status": "new",
-   "fallback": "music:stage",
+   "fallback": "synth:music:stage",
    "source": {
     "generator": "elevenlabs",
     "model": "eleven_music_v2_5",
@@ -7887,7 +7913,7 @@
     "generation_id": "xcukNNa7ByuM9YhnPIAn",
     "credits": 412
    },
-   "tempo": {
+   "music": {
     "bpm": 144,
     "beatsPerBar": 4,
     "bars": 31,
@@ -7914,7 +7940,7 @@
     "music:stage:11"
    ],
    "status": "new",
-   "fallback": "music:stage",
+   "fallback": "synth:music:stage",
    "source": {
     "generator": "elevenlabs",
     "model": "eleven_music_v2_5",
@@ -7927,7 +7953,7 @@
     "generation_id": "QntFlEedHf7G1EGVRTDU",
     "credits": 424
    },
-   "tempo": {
+   "music": {
     "bpm": 140,
     "beatsPerBar": 4,
     "bars": 32,
@@ -7954,7 +7980,7 @@
     "music:finale"
    ],
    "status": "new",
-   "fallback": "music:boss",
+   "fallback": "synth:music:boss",
    "source": {
     "generator": "elevenlabs",
     "model": "eleven_music_v2_5",
@@ -7967,7 +7993,7 @@
     "generation_id": "34e0zDs1yps4AnRUJSh3",
     "credits": 500
    },
-   "tempo": {
+   "music": {
     "bpm": 90,
     "beatsPerBar": 4,
     "bars": 24,
@@ -7995,7 +8021,7 @@
     "music:boss_p1:11"
    ],
    "status": "new",
-   "fallback": "music:boss",
+   "fallback": "synth:music:boss",
    "source": {
     "generator": "elevenlabs",
     "model": "eleven_music_v2_5",
@@ -8009,7 +8035,7 @@
     "generation_id": "h02qun98H0pnWR2AqU3U",
     "credits": 360
    },
-   "tempo": {
+   "music": {
     "bpm": 160,
     "beatsPerBar": 4,
     "bars": 30,
@@ -8039,7 +8065,7 @@
     "music:boss_p2:11"
    ],
    "status": "new",
-   "fallback": "music:boss",
+   "fallback": "synth:music:boss",
    "source": {
     "generator": "elevenlabs",
     "model": "eleven_music_v2_5",
@@ -8053,7 +8079,7 @@
     "generation_id": "qSBde5agCNuZ98sXMXmr",
     "credits": 360
    },
-   "tempo": {
+   "music": {
     "bpm": 160,
     "beatsPerBar": 4,
     "bars": 30,
@@ -8083,7 +8109,7 @@
     "music:boss_p1:9"
    ],
    "status": "new",
-   "fallback": "music:boss",
+   "fallback": "synth:music:boss",
    "source": {
     "generator": "elevenlabs",
     "model": "eleven_music_v2_5",
@@ -8096,7 +8122,7 @@
     "generation_id": "IXSMX4gs2LetC4SlLwLX",
     "credits": 360
    },
-   "tempo": {
+   "music": {
     "bpm": 170,
     "beatsPerBar": 4,
     "bars": 32,
@@ -8126,7 +8152,7 @@
     "music:boss_p1:10"
    ],
    "status": "new",
-   "fallback": "music:boss",
+   "fallback": "synth:music:boss",
    "source": {
     "generator": "elevenlabs",
     "model": "eleven_music_v2_5",
@@ -8139,7 +8165,7 @@
     "generation_id": "LZSVhZ5Cfm5G02XfDHSM",
     "credits": 360
    },
-   "tempo": {
+   "music": {
     "bpm": 170,
     "beatsPerBar": 4,
     "bars": 32,
@@ -8169,7 +8195,7 @@
     "music:boss_p2:9"
    ],
    "status": "new",
-   "fallback": "music:boss",
+   "fallback": "synth:music:boss",
    "source": {
     "generator": "elevenlabs",
     "model": "eleven_music_v2_5",
@@ -8183,7 +8209,7 @@
     "generation_id": "xjMoEUjouIY52JErv8kO",
     "credits": 360
    },
-   "tempo": {
+   "music": {
     "bpm": 170,
     "beatsPerBar": 4,
     "bars": 32,
@@ -8213,7 +8239,7 @@
     "music:boss_p2:10"
    ],
    "status": "new",
-   "fallback": "music:boss",
+   "fallback": "synth:music:boss",
    "source": {
     "generator": "elevenlabs",
     "model": "eleven_music_v2_5",
@@ -8227,7 +8253,7 @@
     "generation_id": "2JGCfACOESRmjfRsxyeZ",
     "credits": 360
    },
-   "tempo": {
+   "music": {
     "bpm": 170,
     "beatsPerBar": 4,
     "bars": 32,
@@ -8256,7 +8282,7 @@
     "music:boss_p1:4"
    ],
    "status": "new",
-   "fallback": "music:boss",
+   "fallback": "synth:music:boss",
    "source": {
     "generator": "elevenlabs",
     "model": "eleven_music_v2_5",
@@ -8269,7 +8295,7 @@
     "generation_id": "dfv9lBW4v16fbAblfM4e",
     "credits": 360
    },
-   "tempo": {
+   "music": {
     "bpm": 150,
     "beatsPerBar": 4,
     "bars": 28,
@@ -8298,7 +8324,7 @@
     "music:boss_p1:7"
    ],
    "status": "new",
-   "fallback": "music:boss",
+   "fallback": "synth:music:boss",
    "source": {
     "generator": "elevenlabs",
     "model": "eleven_music_v2_5",
@@ -8311,7 +8337,7 @@
     "generation_id": "ACNr9CcreUGegWXbgrPa",
     "credits": 360
    },
-   "tempo": {
+   "music": {
     "bpm": 150,
     "beatsPerBar": 4,
     "bars": 28,
@@ -8340,7 +8366,7 @@
     "music:boss_p2:4"
    ],
    "status": "new",
-   "fallback": "music:boss",
+   "fallback": "synth:music:boss",
    "source": {
     "generator": "elevenlabs",
     "model": "eleven_music_v2_5",
@@ -8354,7 +8380,7 @@
     "generation_id": "6Y71eyF9z2odcBu5kAne",
     "credits": 360
    },
-   "tempo": {
+   "music": {
     "bpm": 150,
     "beatsPerBar": 4,
     "bars": 28,
@@ -8383,7 +8409,7 @@
     "music:boss_p2:7"
    ],
    "status": "new",
-   "fallback": "music:boss",
+   "fallback": "synth:music:boss",
    "source": {
     "generator": "elevenlabs",
     "model": "eleven_music_v2_5",
@@ -8397,7 +8423,7 @@
     "generation_id": "KNEwtXcpr6x0QWmGbi2q",
     "credits": 360
    },
-   "tempo": {
+   "music": {
     "bpm": 150,
     "beatsPerBar": 4,
     "bars": 28,
@@ -8426,7 +8452,7 @@
     "music:boss_p1:3"
    ],
    "status": "new",
-   "fallback": "music:boss",
+   "fallback": "synth:music:boss",
    "source": {
     "generator": "elevenlabs",
     "model": "eleven_music_v2_5",
@@ -8439,11 +8465,11 @@
     "generation_id": "2UriIGG3tBX6OBp8H6CR",
     "credits": 360
    },
-   "tempo": {
+   "music": {
     "bpm": 140,
     "beatsPerBar": 4,
-    "bars": 24,
-    "loopSeconds": 41.149
+    "bars": 26,
+    "loopSeconds": 44.578
    },
    "family": "uncanny",
    "phase": 1,
@@ -8468,7 +8494,7 @@
     "music:boss_p1:8"
    ],
    "status": "new",
-   "fallback": "music:boss",
+   "fallback": "synth:music:boss",
    "source": {
     "generator": "elevenlabs",
     "model": "eleven_music_v2_5",
@@ -8481,7 +8507,7 @@
     "generation_id": "gyEe8XSqW69727Pk9to9",
     "credits": 360
    },
-   "tempo": {
+   "music": {
     "bpm": 140,
     "beatsPerBar": 4,
     "bars": 26,
@@ -8510,7 +8536,7 @@
     "music:boss_p2:3"
    ],
    "status": "new",
-   "fallback": "music:boss",
+   "fallback": "synth:music:boss",
    "source": {
     "generator": "elevenlabs",
     "model": "eleven_music_v2_5",
@@ -8524,7 +8550,7 @@
     "generation_id": "zpG9Gc75ZxL85u40FseY",
     "credits": 360
    },
-   "tempo": {
+   "music": {
     "bpm": 140,
     "beatsPerBar": 4,
     "bars": 26,
@@ -8553,7 +8579,7 @@
     "music:boss_p2:8"
    ],
    "status": "new",
-   "fallback": "music:boss",
+   "fallback": "synth:music:boss",
    "source": {
     "generator": "elevenlabs",
     "model": "eleven_music_v2_5",
@@ -8567,7 +8593,7 @@
     "generation_id": "AJV251AUOMX25Ju6A4Dg",
     "credits": 360
    },
-   "tempo": {
+   "music": {
     "bpm": 140,
     "beatsPerBar": 4,
     "bars": 26,
@@ -8596,7 +8622,7 @@
     "music:boss_p1:12"
    ],
    "status": "new",
-   "fallback": "music:boss",
+   "fallback": "synth:music:boss",
    "source": {
     "generator": "elevenlabs",
     "model": "eleven_music_v2_5",
@@ -8609,11 +8635,11 @@
     "generation_id": "6U1wgWyrx05vDHxgYpdx",
     "credits": 360
    },
-   "tempo": {
+   "music": {
     "bpm": 128,
     "beatsPerBar": 4,
-    "bars": 22,
-    "loopSeconds": 41.257
+    "bars": 24,
+    "loopSeconds": 45.007
    },
    "family": "bar",
    "phase": 1,
@@ -8638,7 +8664,7 @@
     "music:boss_p2:12"
    ],
    "status": "new",
-   "fallback": "music:boss",
+   "fallback": "synth:music:boss",
    "source": {
     "generator": "elevenlabs",
     "model": "eleven_music_v2_5",
@@ -8652,7 +8678,7 @@
     "generation_id": "LhXDVh5HAetfM8Qs7iBP",
     "credits": 360
    },
-   "tempo": {
+   "music": {
     "bpm": 128,
     "beatsPerBar": 4,
     "bars": 24,
@@ -8681,7 +8707,7 @@
     "music:stinger:stage_start"
    ],
    "status": "new",
-   "fallback": "stage",
+   "fallback": "synth:stage",
    "source": {
     "generator": "elevenlabs",
     "model": "eleven_music_v2_5",
@@ -8715,7 +8741,7 @@
     "music:stinger:stage_clear"
    ],
    "status": "new",
-   "fallback": "clear",
+   "fallback": "synth:clear",
    "source": {
     "generator": "elevenlabs",
     "model": "eleven_music_v2_5",
@@ -8749,7 +8775,7 @@
     "music:stinger:victory"
    ],
    "status": "new",
-   "fallback": "victory",
+   "fallback": "synth:victory",
    "source": {
     "generator": "elevenlabs",
     "model": "eleven_music_v2_5",
@@ -8783,7 +8809,7 @@
     "music:stinger:gameover"
    ],
    "status": "new",
-   "fallback": "bossdown",
+   "fallback": "synth:bossdown",
    "source": {
     "generator": "elevenlabs",
     "model": "eleven_music_v2_5",

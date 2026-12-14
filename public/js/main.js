@@ -46,10 +46,11 @@ app.slots = defaultSlots();
 const MENU = (window.SPROTO_OFFLINE ? ['LOCAL PLAY'] : ['LOCAL PLAY', 'HOST ONLINE', 'JOIN ONLINE']).concat(['HUB QUICK', 'HUB ROOM', 'JOIN HUB', 'RETURN TO BAR']);
 const fname = fid => M.fighters[fid].name;
 function toast(s) { app.msg = s; app.msgT = 240; }
-// All sound goes through snd: false when Audio2 lacks the method (callers fall back), and a throw
-// never reaches a step or a frame. sfx: menu sounds (Audio2.ui names), old blips as the fallback.
+// All sound goes through snd (false when Audio2 lacks the method) and menu reads through aud: a
+// throw never reaches a step or a frame, and gameplay never branches on either. sfx: Audio2.ui names.
 function snd(fn, ...args) { try { if (!A[fn]) return false; A[fn](...args); } catch (err) { /* sound only */ } return true; }
-const sfx = n => snd('ui', n) || snd('play', n === 'error' ? 'hurt' : n === 'join' ? 'join' : 'menu');
+function aud(fn, ...args) { try { return A[fn] ? A[fn](...args) : undefined; } catch (err) { return undefined; } }
+const sfx = n => snd('ui', n);
 function storyQuery() {
   if (!window.Story) return { story: false, hubStory: false, warrant: false };
   if (!app.storyQuery) app.storyQuery = window.Story.enabledFromQuery(location.search);
@@ -192,7 +193,7 @@ function hitAt(e) {
   for (let i = hits.length - 1; i >= 0; i--) { const h = hits[i]; if (x >= h.x && x < h.x + h.w && y >= h.y && y < h.y + h.h) return h; }
   return null;
 }
-cv.addEventListener('click', e => { if (app.frozen) return; const h = hitAt(e); if (h) { A.ensure(); h.act(); } });
+cv.addEventListener('click', e => { if (app.frozen) return; const h = hitAt(e); if (h) { snd('ensure'); h.act(); } });
 cv.addEventListener('mousemove', e => {
   app.mouseAt = performance.now();
   const h = app.frozen ? null : hitAt(e);
@@ -229,7 +230,7 @@ function syncActions() {
     b.style.setProperty('--h', (h.h / S.H) * 100 + '%');
     b.addEventListener('click', (e) => {
       if (!app.frozen && actionHits[i]) {
-        A.ensure();
+        snd('ensure');
         actionHits[i].act();
       }
       if (e.detail) b.blur();
@@ -407,7 +408,7 @@ function onGuestMessage(m) {
     app.snapGap = app.snapAt ? Math.min(100, Math.max(16, now - app.snapAt)) : 33; app.snapAt = now;
     if (app.screen !== 'game') app.runId = newRunId();
     app.slots = m.slots || app.slots; app.screen = 'game';
-    for (const e of m.ev || []) { snd('event', e, m.s) || snd('play', e); if (e === 'bossdown' && m.s) latchKill(m.s.si, m.s.players); if (e === 'clear' && m.s) stageClear(m.s.si, m.s.god === 1, m.s.players); }
+    for (const e of m.ev || []) { snd('event', e, m.s); if (e === 'bossdown' && m.s) latchKill(m.s.si, m.s.players); if (e === 'clear' && m.s) stageClear(m.s.si, m.s.god === 1, m.s.players); }
     if (m.s) noteStory(m.s);
   }
 }
@@ -449,7 +450,7 @@ function hostStep() {
   // Boss sheets load through Render.enterStage (drawWorld calls it every frame), which pins the
   // current stage and prefetches the next only when AssetLoader.canPrefetchNext allows it.
   const snap = S.snapshot(sim);
-  for (const e of sim.events) { snd('event', e, snap) || snd('play', e); app.pendingEv.push(e); if (e === 'bossdown') latchKill(sim.stageIdx, sim.players); if (e === 'clear') stageClear(sim.stageIdx, sim.god, sim.players); }
+  for (const e of sim.events) { snd('event', e, snap); app.pendingEv.push(e); if (e === 'bossdown') latchKill(sim.stageIdx, sim.players); if (e === 'clear') stageClear(sim.stageIdx, sim.god, sim.players); }
   noteStory(snap);
   sim.events.length = 0;
   if (app.role === 'host' && app.net && app.net.open && ++app.sendTick % 2 === 0) {
@@ -490,9 +491,10 @@ function requestHubReturn(live) {
 function releaseForHub() {
   if (app.authority) { try { app.authority.leave(); } catch (err) { /* already leaving */ } app.authority = null; }
   if (app.net) { try { app.net.close(); } catch (err) { /* already closed */ } app.net = null; }
-  try {
-    const ctx = A.ensure && A.ensure();
-    A.music('');
+  // release() closes sound without opening a context first; older facades: ensure() and close it.
+  if (!snd('release')) try {
+    const ctx = aud('ensure');
+    snd('music', '');
     if (ctx && ctx.close && ctx.state !== 'closed') ctx.close();
   } catch (err) { /* audio already stopped */ }
   removeEventListener('keydown', onKeyDown);
@@ -620,7 +622,7 @@ function localDevicesInput() {
       const n = titleItems().length;
       if (p.u || p.l) { app.menu = (app.menu + n - 1) % n; sfx('move'); }
       if (p.d || p.r) { app.menu = (app.menu + 1) % n; sfx('move'); }
-      if (p.ok || p.start) { A.ensure(); chooseMenu(app.menu, d); return; }
+      if (p.ok || p.start) { snd('ensure'); chooseMenu(app.menu, d); return; }
     } else if (app.screen === 'lobby') {
       if (p.s && !p.back) {
         const editable = i >= 0 ? i : app.slots.findIndex(seat => cpuSeat(seat) && canEditSeat(seat));
@@ -650,7 +652,7 @@ function localDevicesInput() {
           if (p.back) { app.net.send({ t: 'leave', dev: d }); sfx('leave'); }
         }
       } else {
-        if (i < 0 && (p.a || p.ok)) { A.ensure(); claimSlot('local', 0, d); continue; }
+        if (i < 0 && (p.a || p.ok)) { snd('ensure'); claimSlot('local', 0, d); continue; }
         if (i < 0 && I.isPad(d) && p.back) { leaveLobby(); return; }
         if (i >= 0) {
           if (p.l || p.r) pickLobby(i, 'fid', p.r ? 1 : -1);
@@ -809,12 +811,12 @@ function openRadio(dev) {
   sfx('open');
 }
 function closeRadio() { app.radio = null; sfx('back'); }
-// Volume rows (when Audio2 has volume()) step 10 % with left / right.
-const VOLUMES = [['MASTER', 'master'], ['MUSIC', 'music'], ['SFX', 'sfx']];
+// Volume rows, one per bus Audio2.volume() knows, step 10 % with left / right.
+const VOLUMES = [['MASTER', 'master'], ['MUSIC', 'music'], ['AMBIENCE', 'ambience'], ['SFX', 'sfx'], ['UI', 'ui']];
 function radioItems() {
   const i = app.radio.pad;
-  return ['SOUND: ' + (A.isMuted() ? 'OFF' : 'ON')]
-    .concat(A.volume ? VOLUMES.map(([name, bus]) => name + ' VOLUME: ' + Math.round(A.volume(bus) * 100) + '%') : [],
+  return ['SOUND: ' + (aud('isMuted') ? 'OFF' : 'ON')]
+    .concat(VOLUMES.flatMap(([name, bus]) => { const v = aud('volume', bus); return v === undefined ? [] : [name + ' VOLUME: ' + Math.round(v * 100) + '%']; }),
       ['GAMEPAD ' + (i + 1) + ' DEAD ZONE: ' + Math.round(CC.get().dz[i] * 100) + '%'],
       fsAvail() ? [fsLabel()] : [], ['CONTROLLER SETTINGS', 'BACK']);
 }
@@ -830,7 +832,7 @@ function adjustRadioZone(dir, wrap) {
 function radioNudge(i, dir, wrap) {
   const item = radioItems()[i] || '', vol = VOLUMES.find(([name]) => item.startsWith(name + ' VOLUME'));
   if (vol) {
-    const v = Math.round(A.volume(vol[1]) * 10) + dir;
+    const v = Math.round(aud('volume', vol[1]) * 10) + dir;
     snd('volume', vol[1], (v > 10 ? (wrap ? 0 : 10) : Math.max(0, v)) / 10);
     sfx('tick');
   } else if (item.includes('DEAD ZONE')) adjustRadioZone(dir, wrap);
@@ -842,7 +844,7 @@ function chooseRadio(i) {
     item = radioItems()[i];
   r.sel = i;
   if (item.startsWith('SOUND')) {
-    A.toggle();
+    snd('toggle');
     sfx('toggle');
   } else if (radioNudge(i, 1, true)) { /* stepped */ }
   else if (item.startsWith('FULL SCREEN')) toggleFullscreen();
@@ -1003,7 +1005,7 @@ function joinPadInput() {
     }
     if (p.u || p.d || p.l || p.r || p.a) {
       const r = PadMap.editCode(code.value, app.joinCursor, { u: p.u, d: p.d, l: p.l, r: p.r, del: p.a }, CODE_ALPHABET, code.maxLength);
-      code.value = r.value; app.joinCursor = r.cursor; sfx('tick');
+      code.value = r.value; app.joinCursor = r.cursor; sfx('type');
       code.focus();
       code.setSelectionRange(r.cursor, Math.min(r.value.length, r.cursor + 1));
     }
@@ -1051,7 +1053,7 @@ function showJoin(kind) {
   if (padHint) padHint.hidden = !I.devices().some(I.isPad);
   code.focus();
 }
-document.getElementById('code').addEventListener('input', e=>e.target.setCustomValidity(''));
+document.getElementById('code').addEventListener('input', e=>{ e.target.setCustomValidity(''); sfx('type'); });
 document.getElementById('joinForm').addEventListener('submit', e => {
   e.preventDefault();
   const code = document.getElementById('code').value.trim().toUpperCase(), name = document.getElementById('name').value.trim() || 'Guest';
@@ -1059,7 +1061,7 @@ document.getElementById('joinForm').addEventListener('submit', e => {
   if (code.length!==len || Array.from(code).some(ch=>!CODE_ALPHABET.includes(ch))) {
     field.setCustomValidity('Enter the '+len+'-character room code.'); field.reportValidity(); field.focus(); sfx('error'); return;
   }
-  hideJoin(); A.ensure(); sfx('confirm');
+  hideJoin(); snd('ensure'); sfx('confirm');
   if (app.joinKind === 'hub' && app.authority) {
     const ctl = app.authority;
     ctl.joinCode(code).catch(err => {
@@ -1146,7 +1148,7 @@ function onKeyDown(e) {
     if (app.pauseMenu) resumeMenu(); else openPauseMenu('keys');
     return;
   }
-  if (e.code === 'KeyM') { A.toggle(); sfx('toggle'); }
+  if (e.code === 'KeyM') { snd('toggle'); sfx('toggle'); }
 }
 addEventListener('keydown', onKeyDown);
 
@@ -1234,6 +1236,9 @@ function drawStages() {
 function lerpSnap(a, b, k) {
   return R.interpolateSnapshot(a, b, k);
 }
+// Sound views, reused every frame: Audio2 reads them at once and keeps nothing but `mine`.
+const LIVE_SOUND = { events: true }, BANKED_SOUND = { events: false };
+const GAME_VIEW = { screen: 'game', mode: '', paused: false, snap: null, mine: null, cut: false, finale: false }, MENU_VIEW = { screen: '', paused: false };
 function drawGame() {
   let snap;
   let banked = null;
@@ -1255,15 +1260,16 @@ function drawGame() {
   const over = snap.mode === 'gameover' || snap.mode === 'victory';
   const cut = app.story && app.story.cutscene && !app.story.cutscene.done;
   // Sound reads the drawn view in every role; a banked match sends no sim events (events: false).
-  snd('snapshot', snap, { events: !banked });
-  snd('scene', { screen: 'game', mode: snap.mode, paused: !!(app.paused || app.pauseMenu || app.radio || app.controls), snap, mine, cut: !!cut, finale: !!cut && snap.mode === 'victory' })
-    || A.music(over ? '' : snap.boss && snap.boss.st !== 'dead' ? 'boss' : 'stage', snap.si);
+  snd('snapshot', snap, banked ? BANKED_SOUND : LIVE_SOUND);
+  const v = GAME_VIEW;
+  v.mode = snap.mode; v.paused = !!(app.paused || app.pauseMenu || app.radio || app.controls); v.snap = snap; v.mine = mine; v.cut = !!cut; v.finale = !!cut && snap.mode === 'victory';
+  snd('scene', v);
   if (snap.god) app.godSeen = true;
   if (!over) app.summary = null;
   else if (!app.summary) {
     const sum = P.summarize(snap), god = app.godSeen || !mine.length; // watching or God Mode: not a record
     let res = P.recordRun(app.progress.get(), sum, god);
-    if (res.newBest) { app.progress.update(d => (res = P.recordRun(d, sum, god)).data); sfx('reward'); }
+    if (res.newBest) { app.progress.update(d => (res = P.recordRun(d, sum, god)).data); sfx('new_best'); }
     app.summary = { sum, res };
   }
   // One completed stage advances the account's weapon access for every class.
@@ -1480,7 +1486,7 @@ function frameStep(now) {
   const dt = Math.min(250, now - (app.last || now)); app.last = now; app.t++;
   I.poll(now);
   // Gamepad-only players: try to start sound on a pad press, and say once if the browser wants a key or click.
-  if (I.padPressed() && !app.soundHinted && A.padNeedsGesture() && !A.isMuted()) { app.soundHinted = true; toast('SOUND IS OFF UNTIL A KEY PRESS OR CLICK'); }
+  if (I.padPressed() && !app.soundHinted && aud('padNeedsGesture') && !aud('isMuted')) { app.soundHinted = true; toast('SOUND IS OFF UNTIL A KEY PRESS OR CLICK'); }
   noteRole();
   if (app.screen === 'lobby') {
     if (!window.PartyPicker && !app.partyLoading) {
@@ -1492,7 +1498,7 @@ function frameStep(now) {
       loadGameScript('ai', 'SproAI').catch(() => {}); // Start retries if the prefetch failed.
     }
   } else app.roster = null;
-  if (app.screen !== 'game') { seen.run = false; app.summary = null; app.godSeen = false; snd('scene', { screen: app.screen, paused: !!(app.pauseMenu || app.radio || app.controls) }) || A.music(app.screen === 'loading' ? '' : 'menu'); }
+  if (app.screen !== 'game') { seen.run = false; app.summary = null; app.godSeen = false; MENU_VIEW.screen = app.screen; MENU_VIEW.paused = !!(app.pauseMenu || app.radio || app.controls); snd('scene', MENU_VIEW); }
   // The feedback window is open over local play: the game holds still and reads no input.
   if (app.frozen) { /* frozen */ }
   else if (app.screen === 'join') joinPadInput();

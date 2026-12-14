@@ -16,15 +16,16 @@ async function flush(n) { for (let i = 0; i < (n || 12); i++) await tick(); }
 // ---- a fake WebAudio world ----
 function world(opts) {
   opts = opts || {};
-  const env = { clock: 0, contexts: [], started: [], fetches: [], inFlight: 0, maxInFlight: 0, held: [], hold: false, fail: {}, dur: {}, store: {}, logs: [] };
+  const env = { clock: 0, contexts: [], started: [], fetches: [], inFlight: 0, maxInFlight: 0, held: [], hold: false, fail: {}, dur: {}, store: {}, logs: [], gains: 0, seq: 0 };
+  // A recording AudioParam: every automation call lands in .calls ({k, v, t}); value follows them.
   class Param {
-    constructor(v) { this.v0 = v; this.ev = []; }
+    constructor(v) { this.v0 = v; this.ev = []; this.calls = []; }
     get value() { return this.at(env.clock); }
-    set value(v) { this.v0 = v; this.ev = []; }
-    setValueAtTime(v, t) { this.add({ t, v, k: 's' }); }
-    linearRampToValueAtTime(v, t) { this.add({ t, v, k: 'l' }); }
-    exponentialRampToValueAtTime(v, t) { this.add({ t, v, k: 'l' }); }
-    cancelScheduledValues(t) { this.ev = this.ev.filter(e => e.t < t); }
+    set value(v) { this.v0 = v; this.ev = []; this.calls.push({ k: 'value', v, t: env.clock }); }
+    setValueAtTime(v, t) { this.calls.push({ k: 'set', v, t }); this.add({ t, v, k: 's' }); }
+    linearRampToValueAtTime(v, t) { this.calls.push({ k: 'lin', v, t }); this.add({ t, v, k: 'l' }); }
+    exponentialRampToValueAtTime(v, t) { this.calls.push({ k: 'exp', v, t }); this.add({ t, v, k: 'l' }); }
+    cancelScheduledValues(t) { this.calls.push({ k: 'cancel', t }); this.ev = this.ev.filter(e => e.t < t); }
     add(e) { this.ev.push(e); this.ev.sort((a, b) => a.t - b.t); }
     at(time) {
       let pv = this.v0, pt = 0;
@@ -35,14 +36,14 @@ function world(opts) {
       return pv;
     }
   }
-  const node = (kind, extra) => Object.assign({ kind, to: null, connect(to) { this.to = to; return to; }, disconnect() {} }, extra);
+  const node = (kind, extra) => Object.assign({ kind, to: null, cuts: 0, connect(to) { this.to = to; return to; }, disconnect() { this.to = null; this.cuts++; } }, extra);
   class Ctx {
     constructor() { this.state = 'running'; this.sampleRate = 8000; this.destination = node('dest'); env.contexts.push(this); }
     get currentTime() { return env.clock; }
     resume() { this.state = 'running'; return Promise.resolve(); }
     suspend() { this.state = 'suspended'; return Promise.resolve(); }
     close() { this.state = 'closed'; return Promise.resolve(); }
-    createGain() { return node('gain', { gain: new Param(1) }); }
+    createGain() { env.gains++; return node('gain', { gain: new Param(1) }); }
     createBiquadFilter() { return node('filter', { type: 'lowpass', frequency: new Param(350), gain: new Param(0), Q: new Param(1) }); }
     createDynamicsCompressor() { return node('comp', { threshold: new Param(-24), knee: new Param(30), ratio: new Param(12), attack: new Param(0.003), release: new Param(0.25) }); }
     createStereoPanner() { return node('pan', { pan: new Param(0) }); }
@@ -52,8 +53,8 @@ function world(opts) {
       const c = this;
       return node('src', {
         buffer: null, loop: false, playbackRate: new Param(1), stopAt: null,
-        start(when, off) { this.when = when; this.off = off || 0; env.started.push({ kind: 'src', ctx: c, src: this, id: this.buffer && this.buffer.path, when, off: this.off }); },
-        stop(t) { this.stopAt = t === undefined ? env.clock : t; },
+        start(when, off) { this.when = when; this.off = off || 0; this.seq = ++env.seq; env.started.push({ kind: 'src', ctx: c, src: this, id: this.buffer && this.buffer.path, when, off: this.off }); },
+        stop(t) { this.stopAt = t === undefined ? env.clock : t; this.stopSeq = ++env.seq; },
       });
     }
     decodeAudioData(ab) {
@@ -92,6 +93,12 @@ function world(opts) {
   env.win = win; env.A = win.Audio2; env.E = win.CoopAudioEngine; env.listeners = listeners; env.Param = Param;
   env.release = () => { const h = env.held; env.held = []; h.forEach(f => f()); };
   env.srcs = id => env.started.filter(s => s.kind === 'src' && s.id && s.id.indexOf(id) >= 0);
+  // Fire onended, as a real context would, for every source stopped or run out by now.
+  env.endSources = () => env.started.forEach(s => {
+    if (s.kind !== 'src' || s.ended) return;
+    const x = s.src, out = x.stopAt !== null ? x.stopAt : x.loop ? Infinity : s.when + (x.buffer.duration - s.off) / x.playbackRate.value;
+    if (out <= env.clock) { s.ended = true; if (x.onended) x.onended.call(x); }
+  });
   env.E.retryMs = 1;
   return env;
 }
@@ -158,8 +165,8 @@ if (require.main === module) (async () => {
     assert.ok(!env.fetches.some(p => /amb_0|mus_|sfx_lazy|sfx_missing/.test(p)), 'only the boot scope; never a file that is not present');
     const B = env.E._.B(), lim = B.master.to;
     assert.strictEqual(lim.kind, 'comp');
-    assert.deepStrictEqual([lim.threshold.value, lim.knee.value, lim.ratio.value, lim.attack.value, lim.release.value], [-6, 0, 8, 0.003, 0.12]);
-    assert.strictEqual(B.music.gain.value, 0.8, 'music slider default 0.8');
+    assert.deepStrictEqual([lim.threshold.value, lim.knee.value, lim.ratio.value, lim.attack.value, lim.release.value], [-6, 0, 8, 0.003, 0.25]);
+    assert.ok(Math.abs(B.music.gain.value - 0.64) < 1e-9, 'music slider default 0.8, v² curve');
     assert.strictEqual(B.hs.to, B.lp); assert.strictEqual(B.lp.to, B.duck); assert.strictEqual(B.duck.to, B.music);
     assert.strictEqual(B.player.to, B.sfx); assert.strictEqual(B.ui.to, B.master);
     const m4a = world({ manifest: testManifest(), ogg: false });
@@ -337,7 +344,8 @@ if (require.main === module) (async () => {
     E.unload('menu');
     assert.ok(E._.cache().mus_menu, 'music stays while the budget has room');
     const bytes = id => E._.cache()[id].bytes;
-    E.budget = bytes('mus_menu') + bytes('mus_stage_0') + bytes('mus_p1a') + bytes('mus_p2a') + bytes('amb_0') - 1;
+    let all = 0; for (const id in E._.cache()) all += bytes(id); // every decoded byte counts against the budget
+    E.budget = all - bytes('sfx_boss_sig0') - bytes('sfx_mecha_shot') - 1; // boss:0's own sfx leave with it
     E.unload('boss:0');
     const kept = ['mus_p1a', 'mus_p2a'].filter(id => E._.cache()[id]);
     assert.strictEqual(kept.length, 1, 'least recently used music outside the scopes goes first, only as much as needed');
@@ -368,8 +376,8 @@ if (require.main === module) (async () => {
   {
     assert.strictEqual(env.A.volume('music'), 0.8);
     env.A.volume('music', 0.5); env.A.volume('sfx', 2); env.A.volume('master', -1);
-    assert.deepStrictEqual(JSON.parse(env.store['sproto-coop-audio-v1']), { master: 0, music: 0.5, sfx: 1 });
-    assert.strictEqual(B.music.gain.value, 0.5); assert.strictEqual(B.master.gain.value, 0);
+    assert.deepStrictEqual(JSON.parse(env.store['sproto-coop-audio-v1']), { master: 0, music: 0.5, sfx: 1, ui: 1, ambience: 1 });
+    assert.ok(Math.abs(B.music.gain.value - 0.25) < 1e-9, 'v² curve'); assert.strictEqual(B.master.gain.value, 0);
     assert.strictEqual(env.A.volume('nope', 1), undefined);
     env.A.volume('master', 1);
     env.A.toggle(); assert.strictEqual(B.master.gain.value, 0); assert.strictEqual(env.store['sproto-coop-muted-v1'], '1');
@@ -385,6 +393,7 @@ if (require.main === module) (async () => {
   {
     const ctx = env.contexts[env.contexts.length - 1];
     env.win.document.hidden = true; env.listeners.visibilitychange();
+    await new Promise(r => setTimeout(r, 80)); // suspend comes after a 50 ms fade
     assert.strictEqual(ctx.state, 'suspended');
     env.win.document.hidden = false; env.listeners.visibilitychange();
     assert.strictEqual(ctx.state, 'running');
@@ -407,6 +416,183 @@ if (require.main === module) (async () => {
     assert.strictEqual(E._.cache().sfx_hit.b[0].ctx, env.contexts[1]);
     step(1); E.play('sfx_hit', {});
     assert.strictEqual(env.srcs('sfx_hit').pop().ctx, env.contexts[1], 'plays on the new context');
+  }
+
+  // ================= mixer: ducks, voices, variation, pooling (AUDIO_SPEC §3/§4) =================
+  {
+    const man = testManifest();
+    man.sounds.push(
+      S('sfx_player_down', { triggers: ['ev:down'] }),                                      // heavy impact (file)
+      S('sfx_boss_wall_hit', { group: 'boss', priority: 90, present: false, fallback: 'boom' }), // heavy impact (synth)
+      S('sfx_hb_missing', { loop: true, present: false, fallback: 'hurt' }));
+    const w = world({ manifest: man });
+    const WB = await up(w), X = w.E, K = X.K, g = WB.duck.gain;
+    let c = 10; const to = s => { c = s; w.clock = s; };
+    to(c);
+    const db = v => 20 * Math.log10(v), dB = d => Math.pow(10, d / 20);
+    const nearDb = (v, want, msg) => assert.ok(Math.abs(db(v) - want) < 0.05, msg + ': ' + db(v).toFixed(2) + ' dB vs ' + want);
+
+    // named constants, as the spec gives them
+    // AUDIO_SPEC §9 values
+    assert.deepStrictEqual([K.STINGER_DB, K.STINGER_ATTACK, K.STINGER_RELEASE, K.FINAL_DB, K.FINAL_NPC_DB, K.FINAL_ATTACK, K.FINAL_MS, K.FINAL_RELEASE],
+      [-8, 0.05, 0.5, -30, -12, 0.01, 220, 0.3]);
+    assert.deepStrictEqual([K.PAUSE_DB, K.PAUSE_HZ, K.AMB_PAUSE_DB, K.LOW_HZ, K.HEARTBEAT_DB, K.STEAL_FADE, K.MIN_GAP_MS, X.maxVoices], [-8, 900, -10, 1200, -8, 0.015, 25, 32]);
+    assert.deepStrictEqual([K.Q_AHEAD, K.Q_MAX, K.XFADE, K.P2_FADE, K.DUCK_ATTACK, K.DUCK_RELEASE, K.HEAVY_DB, K.HEAVY_MS], [0.1, 2.5, 1.5, 0.4, 0.03, 0.3, -4, 250]);
+
+    // ---- duck stacking: the deepest wins; its release returns to the next deepest ----
+    to(20); g.calls.length = 0;
+    X.duck(-8, 1000, 'a');            // -8 dB for 1 s
+    assert.deepStrictEqual(g.calls.slice(0, 2).map(x => x.k), ['cancel', 'set'], 'anchored: cancel, then set the current value');
+    assert.strictEqual(g.calls[1].v, 1); assert.strictEqual(g.calls[1].t, 20);
+    to(20.1); X.duck(-24, 220, 'b');  // a deeper one on top
+    nearDb(g.at(20.03), -8, 'attack is 30 ms');
+    assert.ok(db(g.at(20.015)) < -1 && db(g.at(20.015)) > -7, 'ramping, not stepping, during the attack');
+    nearDb(g.at(20.2), -24, 'the deeper duck wins');
+    nearDb(g.at(20.32), -24, 'held for its 220 ms');
+    const mid = g.at(20.47);
+    assert.ok(mid > dB(-24) + 0.01 && mid < dB(-8) - 0.01, 'releasing over 300 ms');
+    nearDb(g.at(20.7), -8, 'released to the next deepest, not to 0 dB');
+    nearDb(g.at(21.0), -8, 'still under the first');
+    nearDb(g.at(21.35), 0, 'the first releases last');
+    let jump = 0;
+    for (let x = 19.99; x < 21.5; x += 0.0005) jump = Math.max(jump, Math.abs(g.at(x + 0.0005) - g.at(x)));
+    assert.ok(jump < 0.02, 'no step anywhere in the envelope (no zipper): ' + jump);
+    assert.ok(g.calls.every(x => x.k !== 'value'), 'the duck is never written directly');
+    to(30); X.duck(-4, 250, 'a'); X.duck(-4, 250, 'b');
+    nearDb(g.at(30.1), -4, 'equal ducks do not add up');
+    to(31); X.duck(-12, 1000, 'k'); to(31.1); X.duck(-3, 100, 'k');
+    nearDb(g.at(31.4), -3, 'the same key replaces its own duck (released up to it over 300 ms)'); nearDb(g.at(31.75), 0, 'and ends with it');
+
+    // ---- heavy impacts duck the music -4 dB for 250 ms, from a file or from the synth fallback ----
+    to(40); X.play('sfx_player_down', {});
+    nearDb(g.at(40.1), -4, 'player down ducks'); nearDb(g.at(40.6), 0, 'and releases');
+    to(50); w.synth.length = 0; X.play('sfx_boss_wall_hit', {});
+    assert.deepStrictEqual(w.synth.pop(), { k: 'boom', bus: 'boss' });
+    nearDb(g.at(50.1), -4, 'a heavy impact played by the synth still ducks');
+    to(60); X.play('sfx_hit', {});
+    nearDb(g.at(60.1), 0, 'an ordinary hit does not duck');
+
+    // ---- 30 ms same-id merge window ----
+    to(70); const n0 = w.srcs('sfx_hit').length;
+    X.play('sfx_hit', {}); to(70.024); X.play('sfx_hit', {});
+    assert.strictEqual(w.srcs('sfx_hit').length, n0 + 1, 'merged inside the 25 ms repeat gap');
+    to(70.026); X.play('sfx_hit', {});
+    assert.strictEqual(w.srcs('sfx_hit').length, n0 + 2, 'a new voice after 25 ms');
+    X.manifest.sounds.find(x => x.id === 'sfx_hit').minGapMs = 100;
+    to(70.1); X.play('sfx_hit', {}); to(70.19); X.play('sfx_hit', {});
+    assert.strictEqual(w.srcs('sfx_hit').length, n0 + 3, 'the manifest minGapMs wins');
+    delete X.manifest.sounds.find(x => x.id === 'sfx_hit').minGapMs;
+
+    // ---- a stolen voice fades over STEAL_FADE (no hard stop) and its nodes are freed ----
+    to(80); X.play('sfx_boss_x', {}); to(80.05); X.play('sfx_boss_x', {}); to(80.1);
+    const victim = w.srcs('sfx_boss_x').slice(-2)[0].src, vg = victim.to;
+    X.play('sfx_boss_x', {});
+    const fade = vg.gain.calls.filter(x => x.k === 'lin').pop();
+    assert.ok(fade && fade.v === 0 && Math.abs(fade.t - (80.1 + K.STEAL_FADE)) < 1e-9, 'ramps to 0 over the steal fade');
+    assert.ok(victim.stopAt > 80.1 + K.STEAL_FADE - 1e-9, 'stopped only after the fade: ' + victim.stopAt);
+    assert.ok(vg.gain.at(80.1 + K.STEAL_FADE / 2) > 0.3, 'still sounding halfway through the fade');
+    assert.ok(!X._.voices().some(v => v.src === victim), 'off the voice list at once');
+    const pooled = X._.pool().length;
+    to(81); w.endSources();
+    assert.strictEqual(victim.to, null, 'source disconnected'); assert.strictEqual(vg.to, null, 'gain disconnected');
+    assert.ok(X._.pool().length > pooled, 'its chain went back to the pool');
+    const gains = w.gains; to(82); X.play('sfx_hit', {});
+    assert.strictEqual(w.gains, gains, 'the next voice reuses a pooled gain (no new node)');
+    const rg = w.srcs('sfx_hit').pop().src.to;
+    assert.ok(rg.cuts > 0, 'a chain that was used and freed before');
+    assert.ok(rg.gain.ev.length === 0 && Math.abs(db(rg.gain.value)) <= 1.5 + 1e-9, 'a reused gain starts clean: no leftover fade, gain = 0 dB ± jitter');
+
+    // ---- caps hold under load; finished voices free their chains; the pool stays bounded ----
+    to(90); const g0 = w.gains;
+    for (let i = 0; i < 400; i++) { to(90 + i * 0.05); X.play(i % 2 ? 'sfx_hit' : 'sfx_step', { x: 100 * (i % 7), camX: 0 }); X.play('sfx_low' + (i % 13), {}); w.endSources(); }
+    assert.ok(X._.voices().length <= 12 + 4, 'voices bounded by the caps: ' + X._.voices().length);
+    assert.ok(X._.pool().length <= K.POOL_MAX, 'pool bounded');
+    assert.ok(w.gains - g0 < 40, 'gain nodes are reused across 800 plays: ' + (w.gains - g0) + ' made');
+
+    // ---- seeded RNG: round robin without an immediate repeat, jitter in bounds, reproducible ----
+    const lcg = seed => () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
+    const run = seed => {
+      const r = world({ manifest: testManifest() });
+      return up(r).then(() => flush()).then(() => {
+        r.E.rng = lcg(seed);
+        const out = [];
+        for (let i = 0; i < 48; i++) { r.clock = 5 + i; r.E.play('sfx_step', {}); const x = r.srcs('sfx_step').pop(); out.push([x.id.match(/0(\d)\.ogg/)[1], x.src.playbackRate.value, x.src.to.gain.value]); }
+        return out;
+      });
+    };
+    const a = await run(7), b = await run(7), d = await run(8);
+    assert.deepStrictEqual(a, b, 'the same seed plays the same takes, pitches and gains');
+    assert.notDeepStrictEqual(a.map(x => x[0]), d.map(x => x[0]), 'another seed, another order');
+    for (let i = 1; i < a.length; i++) assert.notStrictEqual(a[i][0], a[i - 1][0], 'no immediate repeat, across rounds too');
+    assert.ok(a.every(x => x[1] >= 0.94 - 1e-12 && x[1] <= 1.06 + 1e-12), 'pitch within the manifest ±6 %');
+    assert.ok(a.every(x => db(x[2]) >= -6 - 1.5 - 1e-9 && db(x[2]) <= -6 + 1.5 + 1e-9), 'gain within gainDb ± 1.5 dB');
+    { const r = world({ manifest: testManifest() }); await up(r); await flush(); r.E.rng = () => 0; r.clock = 3; r.E.play('sfx_hit', {});
+      const x = r.srcs('sfx_hit').pop().src; assert.ok(Math.abs(x.playbackRate.value - 0.97) < 1e-12 && Math.abs(db(x.to.gain.value) + 1.5) < 1e-9, 'the default jitter edge is exactly -3 % / -1.5 dB');
+      r.E.rng = () => 0.999999999; r.clock = 4; r.E.play('sfx_hit', {});
+      assert.ok(r.srcs('sfx_hit').pop().src.playbackRate.value <= 1.03, '+3 % at most'); }
+
+    // ---- a loop with no file (heartbeat, present: false) is silent: never a one-shot per frame ----
+    to(200); w.synth.length = 0; const s0 = w.started.length;
+    for (let i = 0; i < 120; i++) { to(200 + i / 60); X.startLoop('hb', 'sfx_hb_missing', { fade: 0.3 }); X.play('sfx_hb_missing', {}); }
+    assert.strictEqual(w.synth.length, 0, 'no synth one-shots'); assert.strictEqual(w.started.length, s0, 'no sources');
+    assert.ok(X._.loops().hb && !X._.loops().hb.v, 'one loop record, waiting for its file');
+    X.stopLoop('hb');
+  }
+
+  // ================= global voice cap, router heavy flag, manifest duck / spatial fields =================
+  {
+    const man = testManifest();
+    const grp = (g, pri, n) => { for (let i = 0; i < n; i++) man.sounds.push(S('sfx_' + g + pri + '_' + i, { group: g, priority: pri })); };
+    grp('player', 70, 12); grp('enemy', 80, 12); grp('boss', 90, 6); grp('world', 75, 2);  // 32 voices, none below 70
+    grp('world', 40, 1); grp('world', 72, 1); grp('enemy', 60, 1);
+    man.sounds.push(
+      S('sfx_voice_line', { duck: 'voice' }), S('sfx_custom_duck', { duck: { db: -10, holdMs: 400 } }), S('sfx_no_duck', { duck: null }),
+      S('sfx_flat', { spatial: false }), S('sfx_hb_low', {}));
+    const w = world({ manifest: man });
+    await up(w);
+    const X = w.E, g = w.E._.B().duck.gain;
+    const to = s => { w.clock = s; };
+    const fill = t0 => {
+      to(t0);
+      [['player', 70, 12], ['enemy', 80, 12], ['boss', 90, 6], ['world', 75, 2]].forEach(([gr, pri, n]) => { for (let i = 0; i < n; i++) { w.clock += 0.001; X.play('sfx_' + gr + pri + '_' + i, {}); } });
+    };
+    fill(10);
+    assert.strictEqual(X._.voices().length, 32, 'the global cap is 32');
+    const n0 = w.started.length;
+    to(10.1); X.play('sfx_world40_0', {});
+    assert.strictEqual(w.started.length, n0, 'full, and nothing at or below the newcomer: dropped');
+    assert.ok(w.started.slice(-32).every(x => x.src.stopAt === null), 'and nothing was stopped for it');
+    to(10.2); X.play('sfx_world72_0', {});
+    const newc = w.srcs('sfx_world72_0').pop().src, victim = w.srcs('sfx_player70_0').pop().src;
+    assert.ok(victim.stopAt !== null, 'the oldest of the lowest priority (player 70) makes room');
+    assert.ok(w.srcs('sfx_player70_1').pop().src.stopAt === null, 'only one');
+    assert.ok(victim.stopSeq > newc.seq, 'stopped only after the new sound started');
+    assert.strictEqual(X._.voices().length, 32);
+    to(10.3); X.play('sfx_enemy60_0', {}); // enemy group full (12 at 80): no lower priority there
+    assert.strictEqual(w.srcs('sfx_enemy60_0').length, 0, 'group full with nothing lower: dropped');
+
+    // the router's `heavy` flag and the manifest `duck` field
+    let next = [];
+    w.win.CoopAudioEvents = { init() {}, route: () => next, derive: () => [], ui: () => [], direct: () => ({ state: 'silent' }) };
+    const db = v => 20 * Math.log10(v);
+    to(20); next = [{ id: 'sfx_hit', x: 10, heavy: true }]; w.A.event('slam', { camX: 0 });
+    assert.ok(Math.abs(db(g.at(20.1)) + 4) < 0.05 && Math.abs(db(g.at(20.6))) < 0.05, 'heavy: true ducks -4 dB for 250 ms');
+    to(30); next = [{ id: 'sfx_hit', x: 10 }]; w.A.event('hit', { camX: 0 });
+    assert.ok(Math.abs(db(g.at(30.1))) < 0.05, 'without it, no duck');
+    to(40); next = [{ id: null, fallback: 'boom', heavy: true }]; w.A.event('boom', {});
+    assert.ok(Math.abs(db(g.at(40.1)) + 4) < 0.05, 'a heavy legacy key ducks too');
+    delete w.win.CoopAudioEvents;
+    await flush();
+    to(50); X.play('sfx_custom_duck', {});
+    assert.ok(Math.abs(db(g.at(50.3)) + 10) < 0.05 && Math.abs(db(g.at(50.75))) < 0.05, 'duck: {db: -10, holdMs: 400}');
+    to(60); X.play('sfx_voice_line', {}); // 0.5 s line
+    assert.ok(Math.abs(db(g.at(60.45)) + 6) < 0.05 && Math.abs(db(g.at(60.85))) < 0.05, "duck: 'voice' holds -6 dB for the line");
+    to(70); X.play('sfx_no_duck', {});
+    assert.ok(Math.abs(db(g.at(70.1))) < 0.05, 'duck: null');
+    to(80); X.play('sfx_flat', { x: 0, camX: 0 });
+    assert.strictEqual(w.srcs('sfx_flat').pop().src.to.to.kind, 'gain', 'spatial: false is never panned');
+    to(81); X.play('sfx_hb_low', { x: 0, camX: 0 });
+    assert.strictEqual(w.srcs('sfx_hb_low').pop().src.to.to.kind, 'pan', 'sfx pan by default');
   }
 
   console.log('audio engine ok');

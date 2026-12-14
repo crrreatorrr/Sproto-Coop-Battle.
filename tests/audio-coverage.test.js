@@ -32,8 +32,6 @@ const IGNORE = {
   'ev:bossfire': 'no boss in the snapshot: legacy synth "bossfire"',
   'ev:throw': 'MANIFEST SUGGESTION: a Shadow shot whose shooter is not in the snapshot (rare); legacy synth "throw"',
   'ev:eswing': 'MANIFEST SUGGESTION: a Shadow swing with no attacker in the snapshot (rare); legacy synth "eswing"',
-  'derive:boss_enrage': 'PENDING MANIFEST: sfx_boss_enrage (§4.7); legacy synth "warn" meanwhile',
-  'derive:boss_mark': 'PENDING MANIFEST: bomber target-lock beep (§4.8); silent meanwhile',
 };
 // Manifest triggers no chain produces.
 const KNOWN_UNREACHABLE = {
@@ -79,12 +77,19 @@ for (const k in AE.UI_ALIAS) add('ui:' + k, 'ui:' + AE.UI_ALIAS[k]);
 const CHAIN_SET = new Set(CHAINS.map(c => JSON.stringify(c)));
 const KEYS = new Set([].concat(...CHAINS));
 
-// ---- 1. files of present sounds ----
+// ---- 1. files of present sounds; tempo and fallback in either manifest form (AUDIO_SPEC §9) ----
+// music: {bpm, beatsPerBar, bars, loopSeconds} (new) or tempo (old); fallback "synth:<key>",
+// "legacy:<key>" (new) or a bare key (old), or null.
+const tempoOf = s => s.music || s.tempo || null;
+const fallbackOf = s => (typeof s.fallback === 'string' ? s.fallback.replace(/^(synth|legacy):/, '') : null);
 const missing = [];
 let filesChecked = 0;
 for (const s of manifest.sounds) {
   assert.ok(Array.isArray(s.files) && s.files.length >= 2, s.id + ' lists files');
   for (const fmt of manifest.formats || ['ogg', 'm4a']) assert.ok(s.files.some(f => f.endsWith('.' + fmt)), s.id + ' lists a .' + fmt + ' file');
+  const tempo = tempoOf(s);
+  if (tempo) assert.ok(tempo.bpm > 0 && tempo.beatsPerBar > 0 && tempo.loopSeconds > 0, s.id + ' has a usable tempo');
+  if (s.fallback != null) assert.ok(/^[a-z_]+(:[a-z_]+)?$/.test(fallbackOf(s) || ''), s.id + ' fallback names a synth key: ' + s.fallback);
   const all = s.files.concat(...(s.variantFiles || []).map(v => (Array.isArray(v) ? v : [v])));
   if (!s.present) { missing.push(s.id); continue; }
   for (const f of all) {

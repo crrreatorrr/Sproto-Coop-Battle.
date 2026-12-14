@@ -3,26 +3,32 @@
 // js/audio-events.js (files, voices, music director, event routing); until then everything is synth.
 (function (root) {
 'use strict';
-let ctx = null, master = null, B = null, muted = false, gestured = false, E = null, loading = false;
+let ctx = null, master = null, B = null, muted = false, gestured = false, E = null, loading = false, held = false, primed = null, store = null;
 const T = 0.22; // synth trim, so the synth sits with full-scale files
-const mutedKey='sproto-coop-muted-v1', volKey = 'sproto-coop-audio-v1', vol = { master: 1, music: 0.8, sfx: 1 };
-const store = root.localStorage, errs = {}, unit = v => Math.min(1, Math.max(0, v));
-try { muted=store?.getItem(mutedKey)==='1'; } catch (_) { /* private storage */ }
-try { const v = JSON.parse(store?.getItem(volKey)) || {}; for (const k in vol) if (Number.isFinite(v[k])) vol[k] = unit(v[k]); } catch (_) { /* defaults */ }
-function oops(kind, e) { if (!errs[kind]) { errs[kind] = 1; root.console?.warn('[audio] ' + kind, e); } }
-const safe = (kind, fn) => function () { try { return fn.apply(null, arguments); } catch (e) { oops(kind, e); } };
+const mutedKey = 'sproto-coop-muted-v1', volKey = 'sproto-coop-audio-v1', vol = { master: 1, music: 0.8, sfx: 1, ui: 1, ambience: 1 };
+const errs = {}, unit = v => Math.min(1, Math.max(0, v)), quiet = () => {}, hidden = () => !!(root.document && root.document.hidden);
+try { store = root.localStorage; muted = store?.getItem(mutedKey) === '1'; } catch (_) { /* blocked storage */ }
+try {
+  const v = JSON.parse(store?.getItem(volKey)) || {};
+  if (!('ui' in v)) v.ui = v.sfx; // saved before the UI slider, when UI followed SFX
+  for (const k in vol) if (Number.isFinite(v[k])) vol[k] = unit(v[k]);
+} catch (_) { /* defaults */ }
+function oops(kind, e) { if (!errs[kind]) { errs[kind] = 1; try { root.console?.warn('[audio] ' + kind, e); } catch (_) { /* none */ } } }
+const safe = (kind, fn) => function (a, b, c) { try { return fn(a, b, c); } catch (e) { oops(kind, e); } };
 function save(k, v) { try { store?.setItem(k, v); } catch (_) { /* session-only */ } }
-function apply() {
-  if (!B) return;
-  master.gain.value = muted ? 0 : vol.master;
-  B.music.gain.value = vol.music; B.sfx.gain.value = B.ui.gain.value = vol.sfx;
-  B.ambience.gain.value = 0.8 * (0.4 + 0.6 * vol.music); // ambience follows the music slider at 60 %
+// r: ramp time in s (sliders and mute 0.03, no click); 0: jump. Sliders are linear; gain is v².
+function set(p, v, r) { if (r && p.setTargetAtTime) p.setTargetAtTime(v, ctx.currentTime, r / 3); else p.value = v; }
+const sq = k => vol[k] * vol[k];
+function apply(r) {
+  if (!B || !ctx) return;
+  set(master.gain, muted || hidden() ? 0 : sq('master'), r); set(B.music.gain, sq('music'), r); set(B.sfx.gain, sq('sfx'), r);
+  set(B.ui.gain, sq('ui'), r); set(B.ambience.gain, 0.8 * sq('ambience'), r);
 }
-function toggle() { muted=!muted; apply(); save(mutedKey,muted?'1':'0'); return muted; }
-// 'master' | 'music' | 'sfx': get, or set 0..1 (kept between visits).
+function toggle() { muted = !muted; tempo(); apply(0.03); save(mutedKey, muted ? '1' : '0'); if (!muted && gestured && !hidden()) wake(); return muted; }
+// 'master' | 'music' | 'sfx' | 'ui' | 'ambience': get, or set 0..1 (kept between visits).
 function volume(bus, v) {
-  if (!(bus in vol)) return undefined;
-  if (v !== undefined && Number.isFinite(+v)) { vol[bus] = unit(+v); apply(); save(volKey, JSON.stringify(vol)); }
+  if (!vol.hasOwnProperty(bus)) return undefined;
+  if (v != null && Number.isFinite(+v)) { vol[bus] = unit(+v); apply(0.03); save(volKey, JSON.stringify(vol)); }
   return vol[bus];
 }
 // master (slider x mute) -> limiter -> destination, over music / ambience / sfx / ui buses. The
@@ -32,43 +38,87 @@ function build() {
   let lim = ctx.destination;
   if (ctx.createDynamicsCompressor) {
     lim = ctx.createDynamicsCompressor(); lim.connect(ctx.destination);
-    [['threshold', -6], ['knee', 0], ['ratio', 8], ['attack', 0.003], ['release', 0.12]].forEach(p => { lim[p[0]].value = p[1]; });
+    [['threshold', -6], ['knee', 0], ['ratio', 8], ['attack', 0.003], ['release', 0.25]].forEach(p => { lim[p[0]].value = p[1]; });
   }
   master = g(lim);
   B = { master, music: g(master), ambience: g(master), sfx: g(master), ui: g(master), synth, synthMusic, muted: () => muted };
   apply();
+  ctx.onstatechange = safe('state', onState);
 }
-function loadScript(path, done) {
+// A call, a Bluetooth switch (iOS 'interrupted') or the autoplay lock stopped it: the next gesture
+// resumes it, never this handler (no resume loop).
+function onState() {
+  const s = ctx && ctx.state;
+  if (s === 'running') padTries = 0;
+  else if (s && s !== 'closed' && !hidden() && !muted) oops('stopped until a gesture: ' + s);
+}
+// One retry per script, then the synth for the session.
+const loadScript = safe('load', (path, done, again) => {
   const d = root.document, A = root.AssetLoader;
   if (!d?.createElement) return;
   const s = d.createElement('script');
   s.src = A && A.resolve ? A.resolve(path) : path; s.async = true;
-  s.onload = safe('load', done || Object); s.onerror = () => oops('load ' + path);
+  s.onload = safe('load', done || quiet);
+  s.onerror = safe('load', () => {
+    s.remove?.();
+    if (again) oops('load ' + path + ': synth only');
+    else setTimeout(() => loadScript(path, done, 1), 1500);
+  });
   (d.head || d.documentElement).appendChild(s);
-}
+});
 function engineUp() {
-  if (E || !root.CoopAudioEngine) return;
-  E = root.CoopAudioEngine;
-  if (ctx) E.init(ctx, B);
-  E.load('audio/sound_manifest.json'); E.preload('boot');
+  const e = root.CoopAudioEngine;
+  if (E || !e) return;
+  try { if (ctx) e.init(ctx, B); e.load('audio/sound_manifest.json')?.catch?.(quiet); e.preload('boot'); E = e; }
+  catch (err) { oops('engine: synth only', err); }
 }
-const wake = () => { const r = ctx.resume(); if (r && r.catch) r.catch(() => {}); };
+function wake() {
+  const s = ctx && ctx.state;
+  if (!s || s === 'running' || s === 'closed') return;
+  try { ctx.resume()?.catch?.(quiet); } catch (e) { oops('resume', e); }
+}
+// iOS unlocks a context when a buffer starts in a gesture: one silent sample.
+function prime() {
+  if (primed === ctx) return;
+  primed = ctx;
+  try { const s = ctx.createBufferSource(); s.buffer = ctx.createBuffer(1, 1, 22050); s.connect(master); s.start(0); } catch (e) { oops('prime', e); }
+}
+// Call inside a gesture. A closed context (hub release) is rebuilt with new buses and the engine
+// re-inits, dropping buffers decoded on the old one.
 function ensure() {
-  if (ctx && ctx.state === 'closed') ctx = null; // released for the hub: start over
+  held = false;
+  if (ctx && ctx.state === 'closed') ctx = null;
   if (!ctx) {
-    try { ctx = new (root.AudioContext || root.webkitAudioContext)(); build(); } catch (e) { ctx = null; return null; }
-    if (E) E.init(ctx, B); // the engine drops buffers decoded on the old context
+    const AC = root.AudioContext || root.webkitAudioContext;
+    if (!AC) return null;
+    try { ctx = new AC(); build(); } catch (e) { ctx = null; oops('context', e); return null; }
+    if (E) { try { E.init(ctx, B); } catch (e) { E = null; oops('engine: synth only', e); } }
   }
-  if (ctx.state === 'suspended') wake();
+  prime(); wake();
   gestured = true;
   if (!loading) { loading = true; if (!root.CoopAudioEvents) loadScript('js/audio-events.js'); if (root.CoopAudioEngine) engineUp(); else loadScript('js/audio-engine.js', engineUp); }
   return ctx;
 }
+// For the hub: close the context; only ensure(), not a key or click, reopens it.
+function release() {
+  held = true; synthMusic('');
+  const c = ctx; ctx = null;
+  if (c && c.state !== 'closed') c.close()?.catch?.(quiet);
+}
+// Any key, click or tap starts or resumes sound; a running or closed context is left alone.
+function gesture() { if (!held && !(ctx && (ctx.state === 'running' || ctx.state === 'closed'))) ensure(); }
+const onGesture = safe('gesture', gesture);
+['pointerdown', 'keydown', 'touchend', 'click'].forEach(k => root.addEventListener?.(k, onGesture, { capture: true, passive: true }));
+// Hidden tab: 50 ms fade, then suspend; back: resume (if started and unmuted), 150 ms fade-in.
+// Game pause is scene({paused}) only: the context keeps running for the pause menu.
+const nap = () => { if (hidden() && ctx && ctx.state === 'running') ctx.suspend()?.catch?.(quiet); };
+function back() { if (ctx && ctx.state !== 'closed') { if (gestured && !muted) wake(); apply(0.15); } }
 root.document?.addEventListener?.('visibilitychange', safe('visibility', () => {
-  if (!ctx || ctx.state === 'closed') return;
-  if (root.document.hidden) { if (ctx.state === 'running') ctx.suspend(); }
-  else if (gestured && ctx.state === 'suspended') wake();
+  if (!hidden()) back();
+  else if (ctx && ctx.state !== 'closed') { apply(0.05); setTimeout(safe('visibility', nap), 60); }
 }));
+// Restored from the back/forward cache: the same as coming back to the tab.
+root.addEventListener?.('pageshow', safe('pageshow', e => { if (e && e.persisted) back(); }));
 const live = () => (ctx && ctx.state !== 'closed' ? ctx : null);
 let out = null;
 function tone(freq, dur, type, slide, vol) {
@@ -134,7 +184,7 @@ const TRACKS = {
 };
 const KEYS = [0, 2, -2, 3, -3, 5]; // stages rotate through keys so twelve stages do not sound identical
 const AHEAD = 0.12;
-const mus = { name: '', key: 0, step: 0, next: 0, timer: null, gain: null, hiss: null };
+const mus = { name: '', key: 0, step: 0, next: 0, timer: null, gain: null, hiss: null, lv: -1, pause: false };
 function note(midi, at, dur, type, vol) {
   const o = ctx.createOscillator(), g = ctx.createGain();
   o.type = type; o.frequency.setValueAtTime(440 * Math.pow(2, (midi - 69) / 12), at);
@@ -160,7 +210,9 @@ function pump() {
   const tr = TRACKS[mus.name];
   if (!tr || !ctx || muted || ctx.state !== 'running') return;
   const to = B.hs || B.music; // under the engine's filters once it is up
-  if (!mus.gain || mus.to !== to) { mus.gain = ctx.createGain(); mus.gain.gain.value = 0.42 * T; mus.gain.connect(mus.to = to); }
+  if (!mus.gain || mus.to !== to) { mus.gain = ctx.createGain(); mus.lv = -1; mus.gain.connect(mus.to = to); }
+  const lv = 0.42 * T * (mus.pause ? 0.4 : 1); // about -8 dB while paused, as the director does
+  if (mus.lv !== lv) { set(mus.gain.gain, lv, mus.lv >= 0 && 0.3); mus.lv = lv; }
   const now = ctx.currentTime, len = 15 / tr.bpm; // one sixteenth note
   if (mus.next < now) mus.next = now + 0.03; // first run, or after a mute or a stalled tab: never a burst
   while (mus.next < now + AHEAD) {
@@ -177,8 +229,13 @@ function synthMusic(name, stage) {
   const key = name === 'menu' ? 0 : KEYS[(stage | 0) % KEYS.length];
   if (name === mus.name && key === mus.key) return;
   mus.name = TRACKS[name] ? name : ''; mus.key = key; mus.step = 0; mus.next = 0;
-  if (mus.name && !mus.timer) mus.timer = setInterval(pump, 40);
-  if (!mus.name && mus.timer) { clearInterval(mus.timer); mus.timer = null; }
+  tempo();
+}
+// The loop's timer runs only while a track is picked and sound is on.
+function tempo() {
+  const on = !!mus.name && !muted;
+  if (on && !mus.timer) mus.timer = setInterval(pump, 40);
+  if (!on && mus.timer) { clearInterval(mus.timer); mus.timer = null; }
 }
 // Once scene() drives the music director, the legacy music() calls are ignored.
 let sceneAt = -1e9;
@@ -188,17 +245,26 @@ function music(name, stage) { if (!directing()) synthMusic(name, stage); }
 // ---- events, snapshots, UI and scenes ----
 // The engine routes them through audio-events.js to manifest ids, each played from its file or its
 // synth fallback. False means it is not up: raw sim event names play the synth as before.
-const up = () => E && E.ready() && live();
-function event(name, snap) { if (!(up() && E.event(name, snap))) synth(name); }
-function snapshot(snap, opts) { if (up()) E.snapshot(snap, opts); }
+// A throwing engine is logged once per method; the synth plays instead.
+function up() { try { return E && E.ready() && live(); } catch (e) { oops('engine ready', e); return null; } }
+function viaE(m, a, b) { try { return E[m](a, b); } catch (e) { oops('engine ' + m, e); return false; } }
+function event(name, snap) { if (!(up() && viaE('event', name, snap))) synth(name); }
+function snapshot(snap, opts) { if (up()) viaE('snapshot', snap, opts); }
 // UI names and their synth fallback ('' = silent); any other name is silent.
-const UI = { error: 'hurt', join: 'join', story: '', tick: '' };
+const UI = { error: 'hurt', join: 'join', story: '', tick: '', new_best: 'coin', type: '', boot: '' };
 'move confirm back open close leave toggle page connect disconnect reward unlock'.split(' ').forEach(k => { UI[k] = 'menu'; });
-function ui(name) { if (UI.hasOwnProperty(name) && !(up() && E.ui(name))) synth(UI[name], 'ui'); }
+// Also any name the manifest gives a ui:<name> trigger (engine only; silent before it is up).
+function ui(name) {
+  const known = UI.hasOwnProperty(name);
+  if (up() && (known || (E.ids && E.ids('ui:' + name).length)) && viaE('ui', name)) return;
+  if (known) synth(UI[name], 'ui');
+}
+const NONE = {};
 function scene(view) {
   sceneAt = performance.now();
-  if (up() && E.scene(view || {})) return;
+  if (up() && viaE('scene', view || NONE)) { mus.pause = false; return; } // the director ducks it
   const s = view && view.snap; let n = 'menu';
+  mus.pause = !!(view && view.paused);
   if (!view || view.screen === 'loading') n = '';
   else if (view.screen === 'game') n = !s || s.mode === 'gameover' || s.mode === 'victory' ? '' : s.boss && s.boss.st !== 'dead' ? 'boss' : 'stage';
   synthMusic(n, s && s.si);
@@ -210,12 +276,13 @@ function scene(view) {
 let padTries = 0;
 function padNeedsGesture() {
   const c = ensure();
-  if (!c || c.state !== 'suspended') { padTries = 0; return false; }
+  if (!c || c.state === 'running') { padTries = 0; return false; }
   return ++padTries > 1;
 }
 root.Audio2 = {
   play: safe('play', play), ensure: safe('ensure', ensure), music: safe('music', music), toggle: safe('toggle', toggle),
   isMuted: () => muted, padNeedsGesture: safe('pad', padNeedsGesture), event: safe('event', event),
   snapshot: safe('snapshot', snapshot), ui: safe('ui', ui), scene: safe('scene', scene), volume: safe('volume', volume),
+  release: safe('release', release),
 };
 })(typeof window !== 'undefined' ? window : globalThis);

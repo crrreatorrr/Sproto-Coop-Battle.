@@ -78,6 +78,8 @@ const SYNTAX = [
   'tests/audio-director.test.js',
   'tests/audio-events.test.js',
   'tests/audio-coverage.test.js',
+  'tests/audio-robustness.test.js',
+  'tests/audio-callers.test.js',
   'tests/atlas-visual.cjs',
   'tests/browser-dist.cjs',
   'scripts/build.mjs',

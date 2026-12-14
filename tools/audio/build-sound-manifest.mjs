@@ -68,6 +68,7 @@ for (const [id, group, dur, prompt, triggers, o = {}] of SOUNDS) {
   const shipped = variantIds.length;
   const variantFiles = variantIds.map(v => filesOf(dir, v));
   const srcOf = v => {
+    if (o.source && v === id) return o.source;
     if (pilot[v]) return { generator: 'elevenlabs', model: pilot[v].model, prompt: pilot[v].prompt, settings: pilot[v].settings, flow_id: FLOW, generation_id: pilot[v].generation_id, credits: pilot[v].credits, ledger: 'phase0' };
     const n = nodes.find(x => x.id === v); const r = results[v] || {};
     return { generator: 'elevenlabs', model: SFX_MODEL, prompt: n ? n.prompt : null, settings: params, flow_id: FLOW, generation_id: r.generation_id || null, credits: r.credits ?? null };
@@ -123,8 +124,8 @@ const pushMusic = (id, e, src) => {
   entry.source = src.source;
   const mr = musicResults[id] || {};
   if (!stinger) {
-    entry.tempo = { bpm: mr.bpm || e.bpm || (b && b.bpm), beatsPerBar: 4, bars: mr.bars ?? src.bars ?? null };
-    if (mr.loop_seconds) entry.tempo.loopSeconds = Math.round(mr.loop_seconds * 1000) / 1000;
+    entry.music = { bpm: mr.bpm || e.bpm || (b && b.bpm), beatsPerBar: 4, bars: mr.bars ?? src.bars ?? null };
+    if (mr.loop_seconds) entry.music.loopSeconds = Math.round(mr.loop_seconds * 1000) / 1000;
   }
   if (mr.generation_id && entry.source && !entry.source.generation_id) entry.source = { ...entry.source, generation_id: mr.generation_id, credits: mr.credits ?? entry.source.credits };
   if (b) { entry.family = b.family; entry.phase = b.phase === 'p1' ? 1 : 2; }
@@ -162,9 +163,13 @@ fs.writeFileSync(path.join(root, 'docs/audio/prompts.json'), JSON.stringify({
   groups: byGroup,
 }, null, 1) + '\n');
 const all = [...manifest, ...musicEntries];
+// AUDIO_SPEC §9: fallback is "synth:<legacy key>" (music fallbacks "synth:music:<state>").
+for (const e of all) {
+  if (e.fallback && !/^(synth|legacy):/.test(e.fallback)) e.fallback = 'synth:' + e.fallback;
+}
 fs.writeFileSync(path.join(root, 'public/audio/sound_manifest.json'), JSON.stringify({
   version: 1, formats: ['ogg', 'm4a'], base: 'audio/',
-  note: 'Runtime sound manifest (AUDIO_SPEC §7). Built by tools/audio/build-sound-manifest.mjs. files are relative to public/. variants counts the takes on disk and variantFiles lists them when variants > 1; plannedVariants is the target count and pendingVariants names takes not generated yet. present is false when no take exists (the fallback synth key plays). scope may be a string or a list of scopes.',
+  note: 'Runtime sound manifest (AUDIO_SPEC §7). Built by tools/audio/build-sound-manifest.mjs. files are relative to public/. variants counts the takes on disk and variantFiles lists them when variants > 1; plannedVariants is the target count and pendingVariants names takes not generated yet. present is false when no take exists (the fallback plays). fallback is "synth:<legacy key>" or null (AUDIO_SPEC §9). Looping music carries music {bpm, beatsPerBar, bars, loopSeconds}; the decoded length is the source of truth for the bar grid. scope may be a string or a list of scopes.',
   sounds: all,
 }, null, 1) + '\n');
 // ---- docs/audio/SOUND_MAP.md (event -> sound id tables, regenerated with the manifest) ----
