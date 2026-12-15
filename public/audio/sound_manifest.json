@@ -3236,10 +3236,10 @@
      "loop": false
     },
     "flow_id": "3jOmPvrjWMphsQEldbTm",
-    "generation_id": null,
-    "credits": null
+    "generation_id": "qy6i97Qr73rt7fn3692t",
+    "credits": 1
    },
-   "present": false
+   "present": true
   },
   {
    "id": "sfx_revive",
@@ -3271,10 +3271,10 @@
      "loop": false
     },
     "flow_id": "3jOmPvrjWMphsQEldbTm",
-    "generation_id": null,
-    "credits": null
+    "generation_id": "EOfB2GBUpc5ffYLLfpM3",
+    "credits": 2
    },
-   "present": false
+   "present": true
   },
   {
    "id": "sfx_player_ko",
@@ -3306,10 +3306,10 @@
      "loop": false
     },
     "flow_id": "3jOmPvrjWMphsQEldbTm",
-    "generation_id": null,
-    "credits": null
+    "generation_id": "5jrINomVGWJs0UUp7CrO",
+    "credits": 2
    },
-   "present": false
+   "present": true
   },
   {
    "id": "sfx_respawn",
@@ -3341,10 +3341,10 @@
      "loop": false
     },
     "flow_id": "3jOmPvrjWMphsQEldbTm",
-    "generation_id": null,
-    "credits": null
+    "generation_id": "MsSTC1ogdnnD3LZqaaST",
+    "credits": 2
    },
-   "present": false
+   "present": true
   },
   {
    "id": "sfx_down_tick",
@@ -3376,10 +3376,10 @@
      "loop": false
     },
     "flow_id": "3jOmPvrjWMphsQEldbTm",
-    "generation_id": null,
-    "credits": null
+    "generation_id": "VU844ysIuMYjdge1ktah",
+    "credits": 1
    },
-   "present": false
+   "present": true
   },
   {
    "id": "sfx_ability_ready",
@@ -3411,10 +3411,10 @@
      "loop": false
     },
     "flow_id": "3jOmPvrjWMphsQEldbTm",
-    "generation_id": null,
-    "credits": null
+    "generation_id": "pE58LXBGt957dko3N9Nt",
+    "credits": 1
    },
-   "present": false
+   "present": true
   },
   {
    "id": "sfx_heartbeat_loop",
@@ -3455,7 +3455,7 @@
     "audio/sfx/sfx_enemy_hurt.ogg",
     "audio/sfx/sfx_enemy_hurt.m4a"
    ],
-   "variants": 1,
+   "variants": 4,
    "loop": false,
    "priority": 50,
    "maxInstances": 4,
@@ -3467,26 +3467,43 @@
    ],
    "status": "existing",
    "fallback": "synth:hit",
-   "plannedVariants": 4,
-   "pendingVariants": [
-    "sfx_enemy_hurt_02",
-    "sfx_enemy_hurt_03",
-    "sfx_enemy_hurt_04"
+   "variantFiles": [
+    [
+     "audio/sfx/sfx_enemy_hurt.ogg",
+     "audio/sfx/sfx_enemy_hurt.m4a"
+    ],
+    [
+     "audio/sfx/sfx_enemy_hurt_02.ogg",
+     "audio/sfx/sfx_enemy_hurt_02.m4a"
+    ],
+    [
+     "audio/sfx/sfx_enemy_hurt_03.ogg",
+     "audio/sfx/sfx_enemy_hurt_03.m4a"
+    ],
+    [
+     "audio/sfx/sfx_enemy_hurt_04.ogg",
+     "audio/sfx/sfx_enemy_hurt_04.m4a"
+    ]
    ],
+   "plannedVariants": 4,
    "notes": "pilot take + three new takes (_02.._04), layered under the weapon impact",
    "source": {
     "generator": "elevenlabs",
-    "model": "eleven_text_to_sound_v3",
-    "prompt": "Small cartoon creature pained grunt, short gritty yelp, retro arcade game sound",
-    "settings": {
-     "duration_seconds": 0.6,
-     "prompt_influence": 0.5
-    },
     "flow_id": "3jOmPvrjWMphsQEldbTm",
-    "generation_id": "PpgKqpZeGzkqsk7gG8GE",
-    "credits": 1,
-    "ledger": "phase0",
-    "pending": [
+    "variants": [
+     {
+      "generator": "elevenlabs",
+      "model": "eleven_text_to_sound_v3",
+      "prompt": "Small cartoon creature pained grunt, short gritty yelp, retro arcade game sound",
+      "settings": {
+       "duration_seconds": 0.6,
+       "prompt_influence": 0.5
+      },
+      "flow_id": "3jOmPvrjWMphsQEldbTm",
+      "generation_id": "PpgKqpZeGzkqsk7gG8GE",
+      "credits": 1,
+      "ledger": "phase0"
+     },
      {
       "generator": "elevenlabs",
       "model": "eleven_text_to_sound_v3",
@@ -3497,8 +3514,8 @@
        "loop": false
       },
       "flow_id": "3jOmPvrjWMphsQEldbTm",
-      "generation_id": null,
-      "credits": null
+      "generation_id": "ikVBDCh36er0yh9qX238",
+      "credits": 1
      },
      {
       "generator": "elevenlabs",
@@ -3510,8 +3527,8 @@
        "loop": false
       },
       "flow_id": "3jOmPvrjWMphsQEldbTm",
-      "generation_id": null,
-      "credits": null
+      "generation_id": "KQhI78tX1h32ugCpwUA1",
+      "credits": 1
      },
      {
       "generator": "elevenlabs",
@@ -3523,8 +3540,8 @@
        "loop": false
       },
       "flow_id": "3jOmPvrjWMphsQEldbTm",
-      "generation_id": null,
-      "credits": null
+      "generation_id": "Dq7FTaUOKF1kh46Qt1Lm",
+      "credits": 1
      }
     ]
    },
@@ -3579,8 +3596,8 @@
        "loop": false
       },
       "flow_id": "3jOmPvrjWMphsQEldbTm",
-      "generation_id": null,
-      "credits": null
+      "generation_id": "Yd1xgWZNm3VURioqMxKa",
+      "credits": 1
      },
      {
       "generator": "elevenlabs",
@@ -3592,8 +3609,8 @@
        "loop": false
       },
       "flow_id": "3jOmPvrjWMphsQEldbTm",
-      "generation_id": null,
-      "credits": null
+      "generation_id": "UMqQC64sA5AOTXk4lwIb",
+      "credits": 1
      },
      {
       "generator": "elevenlabs",
@@ -3605,12 +3622,12 @@
        "loop": false
       },
       "flow_id": "3jOmPvrjWMphsQEldbTm",
-      "generation_id": null,
-      "credits": null
+      "generation_id": "oGQBuPifPYskfets8FL8",
+      "credits": 1
      }
     ]
    },
-   "present": false
+   "present": true
   },
   {
    "id": "sfx_enemy_swing_knife",
@@ -3661,8 +3678,8 @@
        "loop": false
       },
       "flow_id": "3jOmPvrjWMphsQEldbTm",
-      "generation_id": null,
-      "credits": null
+      "generation_id": "Li6ZxF7TMBYfBthqcwhu",
+      "credits": 1
      },
      {
       "generator": "elevenlabs",
@@ -3674,8 +3691,8 @@
        "loop": false
       },
       "flow_id": "3jOmPvrjWMphsQEldbTm",
-      "generation_id": null,
-      "credits": null
+      "generation_id": "ajxNMB4GAoOLpcWHOM52",
+      "credits": 1
      },
      {
       "generator": "elevenlabs",
@@ -3687,12 +3704,12 @@
        "loop": false
       },
       "flow_id": "3jOmPvrjWMphsQEldbTm",
-      "generation_id": null,
-      "credits": null
+      "generation_id": "ujVi76FQfZUH4x7jjyD8",
+      "credits": 1
      }
     ]
    },
-   "present": false
+   "present": true
   },
   {
    "id": "sfx_enemy_swing_pike",
@@ -3743,8 +3760,8 @@
        "loop": false
       },
       "flow_id": "3jOmPvrjWMphsQEldbTm",
-      "generation_id": null,
-      "credits": null
+      "generation_id": "qhW5HREM7LbnpDnh7k7k",
+      "credits": 1
      },
      {
       "generator": "elevenlabs",
@@ -3756,8 +3773,8 @@
        "loop": false
       },
       "flow_id": "3jOmPvrjWMphsQEldbTm",
-      "generation_id": null,
-      "credits": null
+      "generation_id": "Iibv3eNfPEbh2EA7aBBZ",
+      "credits": 1
      },
      {
       "generator": "elevenlabs",
@@ -3769,12 +3786,12 @@
        "loop": false
       },
       "flow_id": "3jOmPvrjWMphsQEldbTm",
-      "generation_id": null,
-      "credits": null
+      "generation_id": "fE18d2gMURKIV5T1Lyue",
+      "credits": 1
      }
     ]
    },
-   "present": false
+   "present": true
   },
   {
    "id": "sfx_enemy_warn_alert",
@@ -3806,10 +3823,10 @@
      "loop": false
     },
     "flow_id": "3jOmPvrjWMphsQEldbTm",
-    "generation_id": null,
-    "credits": null
+    "generation_id": "aqvjHxcOhkO4hTcIPNQq",
+    "credits": 1
    },
-   "present": false
+   "present": true
   },
   {
    "id": "sfx_enemy_warn_knife",
@@ -3841,10 +3858,10 @@
      "loop": false
     },
     "flow_id": "3jOmPvrjWMphsQEldbTm",
-    "generation_id": null,
-    "credits": null
+    "generation_id": "DtjDXurLFFcN726THr1V",
+    "credits": 1
    },
-   "present": false
+   "present": true
   },
   {
    "id": "sfx_enemy_warn_bow",
@@ -3876,10 +3893,10 @@
      "loop": false
     },
     "flow_id": "3jOmPvrjWMphsQEldbTm",
-    "generation_id": null,
-    "credits": null
+    "generation_id": "wbTfCKRHJ6cvTUdNyBzD",
+    "credits": 1
    },
-   "present": false
+   "present": true
   },
   {
    "id": "sfx_enemy_warn_bolt",
@@ -3911,10 +3928,10 @@
      "loop": false
     },
     "flow_id": "3jOmPvrjWMphsQEldbTm",
-    "generation_id": null,
-    "credits": null
+    "generation_id": "jITUh53oO43VvSdtQB3l",
+    "credits": 1
    },
-   "present": false
+   "present": true
   },
   {
    "id": "sfx_enemy_warn_twin",
@@ -3946,10 +3963,10 @@
      "loop": false
     },
     "flow_id": "3jOmPvrjWMphsQEldbTm",
-    "generation_id": null,
-    "credits": null
+    "generation_id": "GQGQD9tJlBrsSuNeC03L",
+    "credits": 1
    },
-   "present": false
+   "present": true
   },
   {
    "id": "sfx_enemy_knife_throw",
@@ -3981,10 +3998,10 @@
      "loop": false
     },
     "flow_id": "3jOmPvrjWMphsQEldbTm",
-    "generation_id": null,
-    "credits": null
+    "generation_id": "9rAy7tmAaVBnIsdzfN7w",
+    "credits": 1
    },
-   "present": false
+   "present": true
   },
   {
    "id": "sfx_enemy_arrow",
@@ -4016,10 +4033,10 @@
      "loop": false
     },
     "flow_id": "3jOmPvrjWMphsQEldbTm",
-    "generation_id": null,
-    "credits": null
+    "generation_id": "C2hHDE4VJRUcDupobTh8",
+    "credits": 1
    },
-   "present": false
+   "present": true
   },
   {
    "id": "sfx_enemy_bolt",
@@ -4051,10 +4068,10 @@
      "loop": false
     },
     "flow_id": "3jOmPvrjWMphsQEldbTm",
-    "generation_id": null,
-    "credits": null
+    "generation_id": "cbZ8LACrdkqhiKrNyPBj",
+    "credits": 1
    },
-   "present": false
+   "present": true
   },
   {
    "id": "sfx_enemy_twin",
@@ -4086,10 +4103,10 @@
      "loop": false
     },
     "flow_id": "3jOmPvrjWMphsQEldbTm",
-    "generation_id": null,
-    "credits": null
+    "generation_id": "P7S7aVu9qFciTgDN40Rx",
+    "credits": 1
    },
-   "present": false
+   "present": true
   },
   {
    "id": "sfx_enemy_knockdown",
@@ -4136,8 +4153,8 @@
        "loop": false
       },
       "flow_id": "3jOmPvrjWMphsQEldbTm",
-      "generation_id": null,
-      "credits": null
+      "generation_id": "UN824yVEf753AMsAvciZ",
+      "credits": 1
      },
      {
       "generator": "elevenlabs",
@@ -4149,12 +4166,12 @@
        "loop": false
       },
       "flow_id": "3jOmPvrjWMphsQEldbTm",
-      "generation_id": null,
-      "credits": null
+      "generation_id": "v8sCG9TyJTyjHVpgA5GT",
+      "credits": 1
      }
     ]
    },
-   "present": false
+   "present": true
   },
   {
    "id": "sfx_enemy_death",
@@ -4188,10 +4205,10 @@
      "loop": false
     },
     "flow_id": "3jOmPvrjWMphsQEldbTm",
-    "generation_id": null,
-    "credits": null
+    "generation_id": "WxmGVYwA3im43pJlgi0X",
+    "credits": 1
    },
-   "present": false
+   "present": true
   },
   {
    "id": "sfx_enemy_spawn",
@@ -4223,10 +4240,10 @@
      "loop": false
     },
     "flow_id": "3jOmPvrjWMphsQEldbTm",
-    "generation_id": null,
-    "credits": null
+    "generation_id": "adsCSep9NOnVmu5eAmm3",
+    "credits": 1
    },
-   "present": false
+   "present": true
   },
   {
    "id": "sfx_wave_lock",
@@ -4258,10 +4275,10 @@
      "loop": false
     },
     "flow_id": "3jOmPvrjWMphsQEldbTm",
-    "generation_id": null,
-    "credits": null
+    "generation_id": "qPxELjhuBUGF1JKaUcwR",
+    "credits": 2
    },
-   "present": false
+   "present": true
   },
   {
    "id": "sfx_wave_go",
@@ -4293,10 +4310,10 @@
      "loop": false
     },
     "flow_id": "3jOmPvrjWMphsQEldbTm",
-    "generation_id": null,
-    "credits": null
+    "generation_id": "kQ0iItHkhTmrYSq0onew",
+    "credits": 1
    },
-   "present": false
+   "present": true
   },
   {
    "id": "sfx_boss_intro_sting",
@@ -4578,8 +4595,8 @@
        "loop": false
       },
       "flow_id": "3jOmPvrjWMphsQEldbTm",
-      "generation_id": null,
-      "credits": null
+      "generation_id": "i4nH3nCpBURjzjZfDPgw",
+      "credits": 1
      },
      {
       "generator": "elevenlabs",
@@ -4591,12 +4608,12 @@
        "loop": false
       },
       "flow_id": "3jOmPvrjWMphsQEldbTm",
-      "generation_id": null,
-      "credits": null
+      "generation_id": "DpMqG704VXBmbyO2yNqZ",
+      "credits": 1
      }
     ]
    },
-   "present": false
+   "present": true
   },
   {
    "id": "sfx_boss_hit",
@@ -5343,8 +5360,8 @@
        "loop": false
       },
       "flow_id": "3jOmPvrjWMphsQEldbTm",
-      "generation_id": null,
-      "credits": null
+      "generation_id": "mgBIXNAmsrDvTCUdaqjE",
+      "credits": 1
      },
      {
       "generator": "elevenlabs",
@@ -5356,12 +5373,12 @@
        "loop": false
       },
       "flow_id": "3jOmPvrjWMphsQEldbTm",
-      "generation_id": null,
-      "credits": null
+      "generation_id": "3r98TjEKZ2bHSO2jKIe0",
+      "credits": 1
      }
     ]
    },
-   "present": false
+   "present": true
   },
   {
    "id": "sfx_boss_transform_pulse",
@@ -5393,10 +5410,10 @@
      "loop": false
     },
     "flow_id": "3jOmPvrjWMphsQEldbTm",
-    "generation_id": null,
-    "credits": null
+    "generation_id": "bV3O7dlrzYzc6R8nspQr",
+    "credits": 2
    },
-   "present": false
+   "present": true
   },
   {
    "id": "sfx_boss_transform_steam",
@@ -5428,10 +5445,10 @@
      "loop": false
     },
     "flow_id": "3jOmPvrjWMphsQEldbTm",
-    "generation_id": null,
-    "credits": null
+    "generation_id": "d3eq3JtLpBKyTAvVM4eG",
+    "credits": 2
    },
-   "present": false
+   "present": true
   },
   {
    "id": "sfx_boss_explode_small",
@@ -5545,10 +5562,10 @@
      "loop": true
     },
     "flow_id": "3jOmPvrjWMphsQEldbTm",
-    "generation_id": null,
-    "credits": null
+    "generation_id": "tK7JGbGJqBwFONpRGNck",
+    "credits": 5
    },
-   "present": false
+   "present": true
   },
   {
    "id": "sfx_boss_shot_mecha",
@@ -6560,10 +6577,10 @@
      "loop": false
     },
     "flow_id": "3jOmPvrjWMphsQEldbTm",
-    "generation_id": "e9z76Ngw1lmUTqxOaOt6",
+    "generation_id": "DhUfZei0Iz8lRoJqsKgu",
     "credits": 1
    },
-   "present": false
+   "present": true
   },
   {
    "id": "sfx_bar_mug_lob",
@@ -6595,10 +6612,10 @@
      "loop": false
     },
     "flow_id": "3jOmPvrjWMphsQEldbTm",
-    "generation_id": null,
-    "credits": null
+    "generation_id": "Fb4XROIBuMW8st7UT8dC",
+    "credits": 1
    },
-   "present": false
+   "present": true
   },
   {
    "id": "sfx_bar_mug_land",
@@ -6630,10 +6647,10 @@
      "loop": false
     },
     "flow_id": "3jOmPvrjWMphsQEldbTm",
-    "generation_id": null,
-    "credits": null
+    "generation_id": "YdGnZE6neuvc8e5rKd0O",
+    "credits": 1
    },
-   "present": false
+   "present": true
   },
   {
    "id": "sfx_bar_cocktail_fan",
@@ -6665,10 +6682,10 @@
      "loop": false
     },
     "flow_id": "3jOmPvrjWMphsQEldbTm",
-    "generation_id": null,
-    "credits": null
+    "generation_id": "CcYgpz5kvA75iVydYJJV",
+    "credits": 1
    },
-   "present": false
+   "present": true
   },
   {
    "id": "sfx_bar_cup_bounce",
@@ -6701,10 +6718,10 @@
      "loop": false
     },
     "flow_id": "3jOmPvrjWMphsQEldbTm",
-    "generation_id": null,
-    "credits": null
+    "generation_id": "E3trRS4Xjyblucv90gc8",
+    "credits": 1
    },
-   "present": false
+   "present": true
   },
   {
    "id": "sfx_bar_fish_wave",
@@ -6736,10 +6753,10 @@
      "loop": false
     },
     "flow_id": "3jOmPvrjWMphsQEldbTm",
-    "generation_id": null,
-    "credits": null
+    "generation_id": "yTzbzHu3e5tZOf8DtZEj",
+    "credits": 1
    },
-   "present": false
+   "present": true
   },
   {
    "id": "sfx_bar_bill_laser",
@@ -6771,10 +6788,10 @@
      "loop": false
     },
     "flow_id": "3jOmPvrjWMphsQEldbTm",
-    "generation_id": null,
-    "credits": null
+    "generation_id": "j4DYKSh6MOVPmEc4qySZ",
+    "credits": 1
    },
-   "present": false
+   "present": true
   },
   {
    "id": "sfx_bar_launcher",
@@ -6806,10 +6823,10 @@
      "loop": false
     },
     "flow_id": "3jOmPvrjWMphsQEldbTm",
-    "generation_id": null,
-    "credits": null
+    "generation_id": "SoxXedjuOGEkrWoAUJa8",
+    "credits": 1
    },
-   "present": false
+   "present": true
   },
   {
    "id": "sfx_bar_bubbles",
@@ -6841,10 +6858,10 @@
      "loop": false
     },
     "flow_id": "3jOmPvrjWMphsQEldbTm",
-    "generation_id": null,
-    "credits": null
+    "generation_id": "zLlmJNqV943NV2KJOJTD",
+    "credits": 2
    },
-   "present": false
+   "present": true
   },
   {
    "id": "sfx_bar_jukebox_glitch",
@@ -6876,10 +6893,10 @@
      "loop": false
     },
     "flow_id": "3jOmPvrjWMphsQEldbTm",
-    "generation_id": null,
-    "credits": null
+    "generation_id": "peNz97zOGfE4fbrrgUb9",
+    "credits": 2
    },
-   "present": false
+   "present": true
   },
   {
    "id": "sfx_bar_marlin_sonar",
@@ -6911,10 +6928,10 @@
      "loop": false
     },
     "flow_id": "3jOmPvrjWMphsQEldbTm",
-    "generation_id": null,
-    "credits": null
+    "generation_id": "uVwEyw5gyUo8a85OjsTn",
+    "credits": 2
    },
-   "present": false
+   "present": true
   },
   {
    "id": "amb_marina",
@@ -6946,10 +6963,10 @@
      "loop": false
     },
     "flow_id": "3jOmPvrjWMphsQEldbTm",
-    "generation_id": null,
-    "credits": null
+    "generation_id": "vcaNNjBZz5C4GaRqWabJ",
+    "credits": 37
    },
-   "present": false
+   "present": true
   },
   {
    "id": "amb_bar",
@@ -6986,10 +7003,10 @@
      "loop": false
     },
     "flow_id": "3jOmPvrjWMphsQEldbTm",
-    "generation_id": null,
-    "credits": null
+    "generation_id": "wClaSdVdEmiww9Jkv16O",
+    "credits": 37
    },
-   "present": false
+   "present": true
   },
   {
    "id": "amb_mudline",
@@ -7021,10 +7038,10 @@
      "loop": false
     },
     "flow_id": "3jOmPvrjWMphsQEldbTm",
-    "generation_id": null,
-    "credits": null
+    "generation_id": "aCAnyHphfAxh59RodjY4",
+    "credits": 37
    },
-   "present": false
+   "present": true
   },
   {
    "id": "amb_ranch",
@@ -7056,10 +7073,10 @@
      "loop": false
     },
     "flow_id": "3jOmPvrjWMphsQEldbTm",
-    "generation_id": null,
-    "credits": null
+    "generation_id": "hKLSbowaNqkaSletyDiQ",
+    "credits": 37
    },
-   "present": false
+   "present": true
   },
   {
    "id": "amb_neon",
@@ -7091,10 +7108,10 @@
      "loop": false
     },
     "flow_id": "3jOmPvrjWMphsQEldbTm",
-    "generation_id": null,
-    "credits": null
+    "generation_id": "uC8WiW37OmXnhmHcZmh4",
+    "credits": 37
    },
-   "present": false
+   "present": true
   },
   {
    "id": "amb_circuit",
@@ -7126,10 +7143,10 @@
      "loop": false
     },
     "flow_id": "3jOmPvrjWMphsQEldbTm",
-    "generation_id": null,
-    "credits": null
+    "generation_id": "k3rrjqUMymKSC5AuVIFp",
+    "credits": 37
    },
-   "present": false
+   "present": true
   },
   {
    "id": "amb_moonkeep",
@@ -7161,10 +7178,10 @@
      "loop": false
     },
     "flow_id": "3jOmPvrjWMphsQEldbTm",
-    "generation_id": null,
-    "credits": null
+    "generation_id": "noc8Zbdxmt1lyPswEijP",
+    "credits": 37
    },
-   "present": false
+   "present": true
   },
   {
    "id": "amb_crown",
@@ -7196,10 +7213,10 @@
      "loop": false
     },
     "flow_id": "3jOmPvrjWMphsQEldbTm",
-    "generation_id": null,
-    "credits": null
+    "generation_id": "kKaO7bdJAbFSwaEInwo7",
+    "credits": 37
    },
-   "present": false
+   "present": true
   },
   {
    "id": "amb_hatchery",
@@ -7231,10 +7248,10 @@
      "loop": false
     },
     "flow_id": "3jOmPvrjWMphsQEldbTm",
-    "generation_id": null,
-    "credits": null
+    "generation_id": "RkeUnUZXHSUVvdvpDtdv",
+    "credits": 37
    },
-   "present": false
+   "present": true
   },
   {
    "id": "amb_verse",
@@ -7266,10 +7283,10 @@
      "loop": false
     },
     "flow_id": "3jOmPvrjWMphsQEldbTm",
-    "generation_id": null,
-    "credits": null
+    "generation_id": "E5kPPIn9Q2hQ1lWU6U5J",
+    "credits": 37
    },
-   "present": false
+   "present": true
   },
   {
    "id": "amb_rooftop",
@@ -7301,10 +7318,10 @@
      "loop": false
     },
     "flow_id": "3jOmPvrjWMphsQEldbTm",
-    "generation_id": null,
-    "credits": null
+    "generation_id": "dUKROdkRQs2brUyJVYjk",
+    "credits": 37
    },
-   "present": false
+   "present": true
   },
   {
    "id": "amb_codebreak",
@@ -7336,10 +7353,10 @@
      "loop": false
     },
     "flow_id": "3jOmPvrjWMphsQEldbTm",
-    "generation_id": null,
-    "credits": null
+    "generation_id": "OEA7Qdz6qvi6GMUMCpMb",
+    "credits": 37
    },
-   "present": false
+   "present": true
   },
   {
    "id": "mus_boss_mecha_p1",

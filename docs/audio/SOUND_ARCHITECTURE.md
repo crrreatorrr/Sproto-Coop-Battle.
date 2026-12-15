@@ -46,8 +46,8 @@ item, and §18 checks every AUDIO_SPEC §9 shared value.
     voices, keyed ducks, variation, panning and the music director.
   - `public/js/audio-events.js` (`window.CoopAudioEvents`): a pure router. It turns sim events,
     snapshot diffs, UI names and the scene into manifest sound ids and director states.
-- All sound comes from `public/audio/sound_manifest.json`: 205 ids, 154 with files and 51 still
-  `present: false`. A sound with no decoded buffer plays its `fallback` synth key, or nothing.
+- All sound comes from `public/audio/sound_manifest.json`: all 205 ids have files
+  (`present: true`). A sound with no decoded buffer plays its `fallback` synth key, or nothing.
 - Banked (hub) play has no sim events. The deriver rebuilds them from snapshot diffs, so banked
   play has the same sounds as local and relay play.
 - The music director has 10 states and 4 modifiers. It covers 13 stage themes (12 files; stage
@@ -282,7 +282,7 @@ the index once per session (§9.5). `files` are relative to `public/`.
 | `group` | `ui`, `player`, `enemy`, `boss`, `world`, `ambience`, `music`, `stinger` | Voice group (caps, priority) and SFX sub-bus | all |
 | `files` | `[ogg, m4a]` | Take 1 | all |
 | `variants` / `variantFiles` | number / `[[ogg, m4a], ...]` | Takes on disk / every take when more than one | all / 28 |
-| `plannedVariants` / `pendingVariants` | number / string[] | Target take count / takes not generated yet | 32 / 4 |
+| `plannedVariants` / `pendingVariants` | number / string[] | Target take count / takes not generated yet | 32 / 3 |
 | `loop` | boolean | Looping buffer | all |
 | `priority`, `maxInstances` | number | Voice priority (higher steals lower); per-id cap | all |
 | `gainDb` | number | Static trim | all |
@@ -326,14 +326,14 @@ the index once per session (§9.5). `files` are relative to `public/`.
 | Bus / group | Ids | Present | Missing |
 |---|---|---|---|
 | ui / ui | 17 | 17 | 0 |
-| sfx / player | 48 | 42 | 6 |
-| sfx / world | 8 | 6 | 2 |
-| sfx / enemy | 18 | 3 | 15 |
-| sfx / boss (incl. bar) | 66 | 50 | 16 |
-| ambience | 12 | 0 | 12 |
+| sfx / player | 48 | 48 | 0 |
+| sfx / world | 8 | 8 | 0 |
+| sfx / enemy | 18 | 18 | 0 |
+| sfx / boss (incl. bar) | 66 | 66 | 0 |
+| ambience | 12 | 12 | 0 |
 | music / music | 32 | 32 | 0 |
 | music / stinger | 4 | 4 | 0 |
-| **Total** | **205** | **154** | **51** |
+| **Total** | **205** | **205** | **0** |
 
 Two SFX ids loop: `sfx_heartbeat_loop` (present) and `sfx_fire_lane_loop` (missing).
 
@@ -668,10 +668,9 @@ every `boss:shared` id, the family's SFX, and only the two music takes this boss
 - **Look-ahead.** The next stage's theme streams in at `boss_p2` or `clear`, not at the intro;
   its boss scope follows with the next stage.
 - **Measured.** The director test walks menu → stage → boss_p2 → next stage with the real
-  manifest and real decoded lengths: peak **95.6 MiB** of 96 MiB. Sizes at 48 kHz: a boss loop
-  about 16.5 MiB, a stage theme 19–25 MiB, the menu theme 27.2 MiB, the finale 23.4 MiB, the 4
-  stingers 7.5 MiB together. Ambience beds (about 8 MiB each) are not generated yet and not in that
-  peak (§17).
+  manifest and real decoded lengths: peak **91.7 MiB** of 96 MiB, ambience beds included. Sizes at
+  48 kHz: a boss loop about 16.5 MiB, a stage theme 19–25 MiB, the menu theme 27.2 MiB, the finale
+  23.4 MiB, the 4 stingers 7.5 MiB together, an ambience bed (20.5 s) about 7.5 MiB (§17).
 - **New context.** `init()` bumps a generation counter. Decodes that finish for an old context
   are discarded, the cache is cleared and active scopes are fetched again.
 
@@ -949,8 +948,8 @@ Measured on the round 2 tree with `runtimeBudget(inventory())` from `scripts/che
   Under the old 10 MiB gate it would be 68,277 B over, so the raise was needed.
 - Title and first stage grew by 6.2 KB and 6.7 KB: the facade's growth inside `app.bundle.js`.
 - The 297 audio files are 148 `.ogg`, 148 `.m4a` and the manifest. Music is about 47 MB.
-- The remaining generation (about 120 SFX/UI nodes, 12 ambience beds of 22 s) is estimated at
-  6–9 MB, inside the 16 MB of audio headroom.
+- With every id generated (the 12 ambience beds included), streamed audio is 527 files (263 `.ogg`,
+  263 `.m4a` and the manifest), 58,465,029 B of the 64 MiB cap.
 
 ---
 
@@ -963,7 +962,7 @@ Measured on the round 2 tree with `runtimeBudget(inventory())` from `scripts/che
 | `tests/audio.test.js` | The synth layer and the facade without the engine: look-ahead, no burst after a stall, mute, pad gesture logic, synth fallback for every method. |
 | `tests/audio-robustness.test.js` (16 tests) | The facade under hostile browsers with fake WebAudio, window, document and storage: no context before a gesture and passive capture listeners never removed; construction failure; one silent sample on unlock; `interrupted` and re-suspended contexts resumed only by a gesture; hidden tab 50 ms / suspend / 150 ms; limiter values and nothing but the limiter on `destination`; game pause never suspends; a context closed for the hub stays closed for keys; lazy loader retry then synth; UI names and manifest `ui:` triggers; `pageshow`; the synth timer stops while muted; every method survives a throwing context, engine or storage; five v² sliders, persisted, clamped, migrated; mute persistence; per-frame calls allocate nothing. |
 | `tests/audio-engine.test.js` | The engine behind the facade with a fake context, clock and fetch: boot, format pick, 4 fetches, bus wiring; jitter bounds; variant shuffle; pan formula; per-id, group and global caps, stealing after acceptance; synth fallback for missing, loading, failed and unknown ids; router results; leased loops; keyed ducks; scopes and the decoded budget; real-manifest boss scopes; context recreation. |
-| `tests/audio-director.test.js` | The director with a fake clock: every transition in §10.4; quantisation (next bar ≥ 0.1 s, else beat, else 1.5 s); holds and dips together (deepest wins, next deepest returns); low health (1.2 kHz, heartbeat −8 dB once, hysteresis); a steady `update()` schedules and allocates nothing; final blow values and the explode after the hold; stingers only from `direct().stinger`; P1 → P2 with different bar counts, bpm and lengths; decoded memory through two boss fights with the real manifest (peak 95.6 MiB); `?audiolog=1` and `window.__audioLog`; the facade with the real router. |
+| `tests/audio-director.test.js` | The director with a fake clock: every transition in §10.4; quantisation (next bar ≥ 0.1 s, else beat, else 1.5 s); holds and dips together (deepest wins, next deepest returns); low health (1.2 kHz, heartbeat −8 dB once, hysteresis); a steady `update()` schedules and allocates nothing; final blow values and the explode after the hold; stingers only from `direct().stinger`; P1 → P2 with different bar counts, bpm and lengths; decoded memory through two boss fights with the real manifest (peak 91.7 MiB, beds included); `?audiolog=1` and `window.__audioLog`; the facade with the real router. |
 | `tests/audio-events.test.js` | The router with a synthetic manifest: §6.3 table, §7.2 moments, banked dedup and edges, 100 ms gaps, output caps, UI aliases, director states and modifiers, trace hook; reused result arrays stay correct across consecutive calls; heavy flags; combat flag, hysteresis, shared frozen parts. |
 | `tests/audio-coverage.test.js` | The real manifest (AUDIO_SPEC §8): every `present` id has every file of every take; every sim event routes or is on IGNORE; every chain resolves or is ignored; every trigger is reachable (except `KNOWN_UNREACHABLE`); the chain list mirrors the router. Missing ids are counted, not failed. |
 | `tests/audio-callers.test.js` | Static scan (AUDIO_SPEC §9): only `public/js/audio*.js` makes sound; `main.js` names `Audio2` once and uses it only through `snd()` / `aud()`, both wrapped in try/catch. |
@@ -992,36 +991,31 @@ page exposes `Audio2`). No browser test plays audio.
 
 ### 15.1 Status
 
-- 154 of 205 ids have files; 51 are `present: false` and play their synth fallback, or nothing.
-- Missing: all 12 ambience beds; 16 of 66 boss SFX (step, 3 transform ticks, fire lane, and all 11
-  bar boss sounds); 15 of 18 enemy SFX; 6 player SFX (revive, KO, respawn, down tick, ability ready,
-  revive tick); 2 world SFX. The shared boss SFX (hits, telegraphs, projectiles, the four family
-  shots, enrage, mark, summon) and the signature and special impacts of all 12 bosses are in.
-- 21 missing ids are silent until generated (`fallback: null`): the 12 beds, `sfx_fire_lane_loop`,
-  `sfx_revive_tick`, `sfx_enemy_spawn`, `sfx_boss_step`, the 3 transform ticks,
-  `sfx_bar_jukebox_glitch`, `sfx_bar_marlin_sonar`. The boss telegraphs now have synth fallbacks
-  (windups, sweep and extra warn → `warn`; rush and summon → `special`; down tick → `menu`; ability
-  ready → `stage`).
+- All 205 ids have files; none is `present: false`. The synth fallbacks remain for a failed fetch or
+  decode.
+- The fourth turn delivered the last 51 ids: the 11 bar boss sounds, the boss step, the 3 transform
+  ticks and the fire lane loop, 15 enemy SFX, 6 player SFX, 2 world SFX and all 12 ambience beds
+  (20.51 s stereo loops at −24 LUFS; `process-audio --check --loop` and `seam-click.mjs` pass on
+  both formats). Seams worth a listen, though no click is flagged: `amb_bar`, `amb_verse`,
+  `amb_circuit` have larger level jumps at the seam than their own typical jump.
+- `sfx_enemy_knockdown_01.m4a` was re-encoded by hand from its raw with 1.5 dB more headroom
+  (−1.1 dBTP) after the first encode read +0.3 dBTP.
 - From the shared generic pack (`audio-overhaul/shared-pack`, generated by the orchestrator,
   `status: existing`): `sfx_heartbeat_loop` (6.05 s, about 70 bpm, click-free loop, −8 dB) and
   `sfx_boss_intro_impact` (2.6 s, layered on `ev:bossin`). The pack's riser and phase hit are not
   used (§19).
-- Partial takes: `sfx_enemy_hurt` 1/4; `sfx_boss_intro_sting`, `sfx_boss_phase_riser`,
-  `sfx_boss_explode` 1/2.
+- Partial takes: `sfx_boss_intro_sting`, `sfx_boss_phase_riser`, `sfx_boss_explode` 1/2 (their
+  second takes are still `pendingVariants`).
 - All 32 music loops and 4 stingers are delivered at −16 LUFS (−15.9 for two), true peak −2.0 to
   −5.8 dBTP; the stage 3 `.m4a` was re-encoded under the true-peak limit. Stale loop lengths in
   the manifest were corrected (menu 31 bars / 74.41 s; uncanny p1 26 / 44.58 s; bar p1 24 /
   45.01 s). `stg_gameover` is flagged `warn` (it reads loud next to the loops). Stages 11 and 12
   use longer takes from the third turn (38 bars / 63.34 s and 39 bars / 66.86 s, up from 31 and 32);
   the first takes and a second finale take (not shipped) are recorded in `music-results.json`.
-- Generation: 153 SFX/UI takes generated (206 credits; the second turn added 36 boss takes for
-  55 credits, the third 17 boss takes for 33, one of them rejected as near-silent), 21 nodes queued
-  in `flow-queue.json`, the rest not yet added (`prompts.json`); music 15,655 credits (the third
-  turn added the two longer stage loops and the second finale take, 1,850); ledger 16,455 of the
-  24,827 cap. Generation runs in the orchestrator's rotation, one game at a time; the second and
-  third turns stopped at the first `429 daily_generation_limit_reached`. Next turn: the queued bar
-  mug nodes, the rest of the bar group (`sfx_bar_snack_burst` needs a new prompt), the boss step,
-  transform and fire lane, enemy, world, player, ambience beds last.
+- Generation: 215 SFX/UI/ambience takes generated (714 credits; the second turn added 36 boss
+  takes for 55, the third 17 for 33 with one rejected as near-silent, the fourth 63 for 508);
+  `flow-queue.json` is empty; music 15,655 credits; ledger 16,963 of the 24,827 cap. Generation
+  runs in the orchestrator's rotation, one game at a time. Left: only the three second takes above.
 
 ### 15.2 Resuming
 
@@ -1040,7 +1034,7 @@ page exposes `Audio2`). No browser test plays audio.
 6. Rebuild: `node tools/audio/build-sound-manifest.mjs` (`present` flips per id).
 7. Refresh the budget fixture last: `UPDATE_BASELINE=1 node scripts/check-budgets.mjs`.
 8. Run `npm test`, `npm run build && npm run check:assets && npm run check:budgets`, then a
-   playtest (§14.2). When the beds land, re-run the director memory test and check §17 item 2.
+   playtest (§14.2). After adding a longer loop or bed, re-run the director memory test (§17 item 2).
 
 No code change is needed when files arrive: triggers already point at the ids.
 
@@ -1055,9 +1049,9 @@ in §18.
 
 | Item | Status | Gap → where |
 |---|---|---|
-| Every meaningful action has a sound | Partial | 51 ids synth or silent, 21 of them silent (§15.1). → generation. |
+| Every meaningful action has a sound | Built | All 205 ids have files (§15.1). |
 | Music and mix react (explore → combat → boss → low health → end) | Partial | No `combat` music layer (§5 below). |
-| Each level has its own ambience bed and music theme | Partial | 12/12 themes (stage 13 reuses 2 by design); 0/12 beds. → generation. |
+| Each level has its own ambience bed and music theme | Built | 12/12 themes (stage 13 reuses 2 by design); 12/12 beds. |
 | Never silent, never broken | Built | Synth fallback, `safe()`, `snd()` / `aud()`. |
 
 ### §2 Hard rules
@@ -1132,9 +1126,9 @@ exists); 3D `PannerNode` / HRTF (2D game).
    51,058,504; the tree holds 51,058,682 (297 files). `sound_manifest.json` was rewritten 46 s after
    the fixture. `npm run check:budgets` compares the two, so run
    `UPDATE_BASELINE=1 node scripts/check-budgets.mjs` after the last manifest build.
-2. **Decoded memory is at the edge.** The director test peaks at 95.6 MiB of the 96 MiB budget
-   without ambience beds. A bed is about 8 MiB and two can be active (this stage and the next).
-   When the beds land: raise `E.budget`, or shed the outgoing bed like a handed-over track.
+2. **Decoded memory is close to the edge.** With the beds generated (about 7.5 MiB each), the
+   director test peaks at 91.7 MiB of the 96 MiB budget. Longer beds or loops need `E.budget`
+   raised, or the outgoing bed shed like a handed-over track.
 3. **No later manifest retry.** A manifest that fails twice leaves the page on synth for the
    session; `engineUp()` calls `load()` only once.
 4. **`padNeedsGesture()` can reopen a released context.** It calls `ensure()`, which clears the

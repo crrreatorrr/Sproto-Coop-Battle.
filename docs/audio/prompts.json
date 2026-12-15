@@ -5,12 +5,12 @@
  "total_nodes": 218,
  "total_estimated_credits": 743,
  "states": {
-  "generated": 152,
-  "generated_unprocessed": 1,
-  "queued": 21,
-  "pending": 44
+  "generated": 215,
+  "generated_unprocessed": 0,
+  "queued": 0,
+  "pending": 3
  },
- "credits_spent": 206,
+ "credits_spent": 713,
  "music_estimated_credits": 13682,
  "groups": {
   "ui": {
@@ -1767,8 +1767,9 @@
      },
      "takes": 1,
      "estimated_credits": 1,
-     "state": "queued",
-     "flow_node_id": "PoDtBGahzLZueHT0XKR7"
+     "state": "generated",
+     "generation_id": "qy6i97Qr73rt7fn3692t",
+     "credits": 1
     },
     {
      "id": "sfx_revive",
@@ -1785,8 +1786,9 @@
      },
      "takes": 1,
      "estimated_credits": 1.7,
-     "state": "queued",
-     "flow_node_id": "514yBXAXcSsiTgZG6agy"
+     "state": "generated",
+     "generation_id": "EOfB2GBUpc5ffYLLfpM3",
+     "credits": 2
     },
     {
      "id": "sfx_player_ko",
@@ -1803,8 +1805,9 @@
      },
      "takes": 1,
      "estimated_credits": 2.6,
-     "state": "queued",
-     "flow_node_id": "ApIGO0AmkUfzl1lkAcpF"
+     "state": "generated",
+     "generation_id": "5jrINomVGWJs0UUp7CrO",
+     "credits": 2
     },
     {
      "id": "sfx_respawn",
@@ -1821,8 +1824,9 @@
      },
      "takes": 1,
      "estimated_credits": 1.7,
-     "state": "queued",
-     "flow_node_id": "jhCZKB4w6qMznbXTnOid"
+     "state": "generated",
+     "generation_id": "MsSTC1ogdnnD3LZqaaST",
+     "credits": 2
     },
     {
      "id": "sfx_down_tick",
@@ -1839,8 +1843,9 @@
      },
      "takes": 1,
      "estimated_credits": 1,
-     "state": "queued",
-     "flow_node_id": "ufgthX5ORwjgPX2D5VKa"
+     "state": "generated",
+     "generation_id": "VU844ysIuMYjdge1ktah",
+     "credits": 1
     },
     {
      "id": "sfx_ability_ready",
@@ -1857,8 +1862,9 @@
      },
      "takes": 1,
      "estimated_credits": 1,
-     "state": "queued",
-     "flow_node_id": "vOKgtjGqPnvrjkFQsgoq"
+     "state": "generated",
+     "generation_id": "pE58LXBGt957dko3N9Nt",
+     "credits": 1
     }
    ]
   },
@@ -2014,7 +2020,9 @@
      },
      "takes": 1,
      "estimated_credits": 1.7,
-     "state": "pending"
+     "state": "generated",
+     "generation_id": "qPxELjhuBUGF1JKaUcwR",
+     "credits": 2
     },
     {
      "id": "sfx_wave_go",
@@ -2031,7 +2039,9 @@
      },
      "takes": 1,
      "estimated_credits": 1.4,
-     "state": "pending"
+     "state": "generated",
+     "generation_id": "kQ0iItHkhTmrYSq0onew",
+     "credits": 1
     }
    ]
   },
@@ -2092,8 +2102,9 @@
      },
      "takes": 1,
      "estimated_credits": 1,
-     "state": "queued",
-     "flow_node_id": "6ZwwVd5usRBmsKmKi1uP"
+     "state": "generated",
+     "generation_id": "ikVBDCh36er0yh9qX238",
+     "credits": 1
     },
     {
      "id": "sfx_enemy_hurt_03",
@@ -2110,8 +2121,9 @@
      },
      "takes": 1,
      "estimated_credits": 1,
-     "state": "queued",
-     "flow_node_id": "tkNqOUvIjk8SVSLWaw07"
+     "state": "generated",
+     "generation_id": "KQhI78tX1h32ugCpwUA1",
+     "credits": 1
     },
     {
      "id": "sfx_enemy_hurt_04",
@@ -2128,8 +2140,9 @@
      },
      "takes": 1,
      "estimated_credits": 1,
-     "state": "queued",
-     "flow_node_id": "2tFn8p4bihqpfN40aPwj"
+     "state": "generated",
+     "generation_id": "Dq7FTaUOKF1kh46Qt1Lm",
+     "credits": 1
     },
     {
      "id": "sfx_enemy_swing_club_01",
@@ -2146,8 +2159,9 @@
      },
      "takes": 1,
      "estimated_credits": 1,
-     "state": "queued",
-     "flow_node_id": "P4l79J5TecbBYGBkRZ13"
+     "state": "generated",
+     "generation_id": "Yd1xgWZNm3VURioqMxKa",
+     "credits": 1
     },
     {
      "id": "sfx_enemy_swing_club_02",
@@ -2164,8 +2178,9 @@
      },
      "takes": 1,
      "estimated_credits": 1,
-     "state": "queued",
-     "flow_node_id": "xMhQ27zN7qbYi3dp5sK1"
+     "state": "generated",
+     "generation_id": "UMqQC64sA5AOTXk4lwIb",
+     "credits": 1
     },
     {
      "id": "sfx_enemy_swing_club_03",
@@ -2182,8 +2197,9 @@
      },
      "takes": 1,
      "estimated_credits": 1,
-     "state": "queued",
-     "flow_node_id": "VqGJk0qxSA3iSx3FMM0J"
+     "state": "generated",
+     "generation_id": "oGQBuPifPYskfets8FL8",
+     "credits": 1
     },
     {
      "id": "sfx_enemy_swing_knife_01",
@@ -2200,8 +2216,9 @@
      },
      "takes": 1,
      "estimated_credits": 1,
-     "state": "queued",
-     "flow_node_id": "A4MByH6y2lHrKlWB5zcz"
+     "state": "generated",
+     "generation_id": "Li6ZxF7TMBYfBthqcwhu",
+     "credits": 1
     },
     {
      "id": "sfx_enemy_swing_knife_02",
@@ -2218,8 +2235,9 @@
      },
      "takes": 1,
      "estimated_credits": 1,
-     "state": "queued",
-     "flow_node_id": "bt0QRv0weFv7VlEUS9W1"
+     "state": "generated",
+     "generation_id": "ajxNMB4GAoOLpcWHOM52",
+     "credits": 1
     },
     {
      "id": "sfx_enemy_swing_knife_03",
@@ -2236,8 +2254,9 @@
      },
      "takes": 1,
      "estimated_credits": 1,
-     "state": "queued",
-     "flow_node_id": "MkSFBFD6TxXw8d5aND0Z"
+     "state": "generated",
+     "generation_id": "ujVi76FQfZUH4x7jjyD8",
+     "credits": 1
     },
     {
      "id": "sfx_enemy_swing_pike_01",
@@ -2254,8 +2273,9 @@
      },
      "takes": 1,
      "estimated_credits": 1,
-     "state": "queued",
-     "flow_node_id": "KfEuuGgCadWCGWkesXzZ"
+     "state": "generated",
+     "generation_id": "qhW5HREM7LbnpDnh7k7k",
+     "credits": 1
     },
     {
      "id": "sfx_enemy_swing_pike_02",
@@ -2272,8 +2292,9 @@
      },
      "takes": 1,
      "estimated_credits": 1,
-     "state": "queued",
-     "flow_node_id": "XAhy02yRdBnuV9vuQoK4"
+     "state": "generated",
+     "generation_id": "Iibv3eNfPEbh2EA7aBBZ",
+     "credits": 1
     },
     {
      "id": "sfx_enemy_swing_pike_03",
@@ -2290,8 +2311,9 @@
      },
      "takes": 1,
      "estimated_credits": 1,
-     "state": "queued",
-     "flow_node_id": "GAvoWqqUixdN86fuecLK"
+     "state": "generated",
+     "generation_id": "fE18d2gMURKIV5T1Lyue",
+     "credits": 1
     },
     {
      "id": "sfx_enemy_warn_alert",
@@ -2308,8 +2330,9 @@
      },
      "takes": 1,
      "estimated_credits": 1,
-     "state": "queued",
-     "flow_node_id": "RjOJZVqV0chGvAPhM7uj"
+     "state": "generated",
+     "generation_id": "aqvjHxcOhkO4hTcIPNQq",
+     "credits": 1
     },
     {
      "id": "sfx_enemy_warn_knife",
@@ -2326,7 +2349,9 @@
      },
      "takes": 1,
      "estimated_credits": 1,
-     "state": "pending"
+     "state": "generated",
+     "generation_id": "DtjDXurLFFcN726THr1V",
+     "credits": 1
     },
     {
      "id": "sfx_enemy_warn_bow",
@@ -2343,7 +2368,9 @@
      },
      "takes": 1,
      "estimated_credits": 1,
-     "state": "pending"
+     "state": "generated",
+     "generation_id": "wbTfCKRHJ6cvTUdNyBzD",
+     "credits": 1
     },
     {
      "id": "sfx_enemy_warn_bolt",
@@ -2360,7 +2387,9 @@
      },
      "takes": 1,
      "estimated_credits": 1,
-     "state": "pending"
+     "state": "generated",
+     "generation_id": "jITUh53oO43VvSdtQB3l",
+     "credits": 1
     },
     {
      "id": "sfx_enemy_warn_twin",
@@ -2377,7 +2406,9 @@
      },
      "takes": 1,
      "estimated_credits": 1,
-     "state": "pending"
+     "state": "generated",
+     "generation_id": "GQGQD9tJlBrsSuNeC03L",
+     "credits": 1
     },
     {
      "id": "sfx_enemy_knife_throw",
@@ -2394,7 +2425,9 @@
      },
      "takes": 1,
      "estimated_credits": 1,
-     "state": "pending"
+     "state": "generated",
+     "generation_id": "9rAy7tmAaVBnIsdzfN7w",
+     "credits": 1
     },
     {
      "id": "sfx_enemy_arrow",
@@ -2411,7 +2444,9 @@
      },
      "takes": 1,
      "estimated_credits": 1,
-     "state": "pending"
+     "state": "generated",
+     "generation_id": "C2hHDE4VJRUcDupobTh8",
+     "credits": 1
     },
     {
      "id": "sfx_enemy_bolt",
@@ -2428,7 +2463,9 @@
      },
      "takes": 1,
      "estimated_credits": 1,
-     "state": "pending"
+     "state": "generated",
+     "generation_id": "cbZ8LACrdkqhiKrNyPBj",
+     "credits": 1
     },
     {
      "id": "sfx_enemy_twin",
@@ -2445,7 +2482,9 @@
      },
      "takes": 1,
      "estimated_credits": 1,
-     "state": "pending"
+     "state": "generated",
+     "generation_id": "P7S7aVu9qFciTgDN40Rx",
+     "credits": 1
     },
     {
      "id": "sfx_enemy_knockdown_01",
@@ -2462,7 +2501,9 @@
      },
      "takes": 1,
      "estimated_credits": 1,
-     "state": "pending"
+     "state": "generated",
+     "generation_id": "UN824yVEf753AMsAvciZ",
+     "credits": 1
     },
     {
      "id": "sfx_enemy_knockdown_02",
@@ -2479,7 +2520,9 @@
      },
      "takes": 1,
      "estimated_credits": 1,
-     "state": "pending"
+     "state": "generated",
+     "generation_id": "v8sCG9TyJTyjHVpgA5GT",
+     "credits": 1
     },
     {
      "id": "sfx_enemy_death",
@@ -2496,7 +2539,9 @@
      },
      "takes": 1,
      "estimated_credits": 1.4,
-     "state": "pending"
+     "state": "generated",
+     "generation_id": "WxmGVYwA3im43pJlgi0X",
+     "credits": 1
     },
     {
      "id": "sfx_enemy_spawn",
@@ -2513,7 +2558,9 @@
      },
      "takes": 1,
      "estimated_credits": 1.4,
-     "state": "pending"
+     "state": "generated",
+     "generation_id": "adsCSep9NOnVmu5eAmm3",
+     "credits": 1
     }
    ]
   },
@@ -2587,7 +2634,9 @@
      },
      "takes": 1,
      "estimated_credits": 1,
-     "state": "pending"
+     "state": "generated",
+     "generation_id": "i4nH3nCpBURjzjZfDPgw",
+     "credits": 1
     },
     {
      "id": "sfx_boss_step_02",
@@ -2604,7 +2653,9 @@
      },
      "takes": 1,
      "estimated_credits": 1,
-     "state": "pending"
+     "state": "generated",
+     "generation_id": "DpMqG704VXBmbyO2yNqZ",
+     "credits": 1
     },
     {
      "id": "sfx_boss_hit_01",
@@ -3020,7 +3071,9 @@
      },
      "takes": 1,
      "estimated_credits": 1,
-     "state": "pending"
+     "state": "generated",
+     "generation_id": "mgBIXNAmsrDvTCUdaqjE",
+     "credits": 1
     },
     {
      "id": "sfx_boss_transform_servo_02",
@@ -3037,7 +3090,9 @@
      },
      "takes": 1,
      "estimated_credits": 1,
-     "state": "pending"
+     "state": "generated",
+     "generation_id": "3r98TjEKZ2bHSO2jKIe0",
+     "credits": 1
     },
     {
      "id": "sfx_boss_transform_pulse",
@@ -3054,7 +3109,9 @@
      },
      "takes": 1,
      "estimated_credits": 2,
-     "state": "pending"
+     "state": "generated",
+     "generation_id": "bV3O7dlrzYzc6R8nspQr",
+     "credits": 2
     },
     {
      "id": "sfx_boss_transform_steam",
@@ -3071,7 +3128,9 @@
      },
      "takes": 1,
      "estimated_credits": 1.7,
-     "state": "pending"
+     "state": "generated",
+     "generation_id": "d3eq3JtLpBKyTAvVM4eG",
+     "credits": 2
     },
     {
      "id": "sfx_boss_explode_small_01",
@@ -3145,7 +3204,9 @@
      },
      "takes": 1,
      "estimated_credits": 5.1,
-     "state": "pending"
+     "state": "generated",
+     "generation_id": "tK7JGbGJqBwFONpRGNck",
+     "credits": 5
     },
     {
      "id": "sfx_boss_shot_mecha",
@@ -3700,8 +3761,8 @@
      },
      "takes": 1,
      "estimated_credits": 1,
-     "state": "generated_unprocessed",
-     "generation_id": "e9z76Ngw1lmUTqxOaOt6",
+     "state": "generated",
+     "generation_id": "DhUfZei0Iz8lRoJqsKgu",
      "credits": 1
     },
     {
@@ -3719,8 +3780,9 @@
      },
      "takes": 1,
      "estimated_credits": 1,
-     "state": "queued",
-     "flow_node_id": "6LdmHdr9eGI3aXEBEtmW"
+     "state": "generated",
+     "generation_id": "Fb4XROIBuMW8st7UT8dC",
+     "credits": 1
     },
     {
      "id": "sfx_bar_mug_land",
@@ -3737,8 +3799,9 @@
      },
      "takes": 1,
      "estimated_credits": 1.4,
-     "state": "queued",
-     "flow_node_id": "UStu6mvrpHGKf5Wwmr7X"
+     "state": "generated",
+     "generation_id": "YdGnZE6neuvc8e5rKd0O",
+     "credits": 1
     },
     {
      "id": "sfx_bar_cocktail_fan",
@@ -3755,7 +3818,9 @@
      },
      "takes": 1,
      "estimated_credits": 1,
-     "state": "pending"
+     "state": "generated",
+     "generation_id": "CcYgpz5kvA75iVydYJJV",
+     "credits": 1
     },
     {
      "id": "sfx_bar_cup_bounce",
@@ -3772,7 +3837,9 @@
      },
      "takes": 1,
      "estimated_credits": 1,
-     "state": "pending"
+     "state": "generated",
+     "generation_id": "E3trRS4Xjyblucv90gc8",
+     "credits": 1
     },
     {
      "id": "sfx_bar_fish_wave",
@@ -3789,7 +3856,9 @@
      },
      "takes": 1,
      "estimated_credits": 1,
-     "state": "pending"
+     "state": "generated",
+     "generation_id": "yTzbzHu3e5tZOf8DtZEj",
+     "credits": 1
     },
     {
      "id": "sfx_bar_bill_laser",
@@ -3806,7 +3875,9 @@
      },
      "takes": 1,
      "estimated_credits": 1,
-     "state": "pending"
+     "state": "generated",
+     "generation_id": "j4DYKSh6MOVPmEc4qySZ",
+     "credits": 1
     },
     {
      "id": "sfx_bar_launcher",
@@ -3823,7 +3894,9 @@
      },
      "takes": 1,
      "estimated_credits": 1,
-     "state": "pending"
+     "state": "generated",
+     "generation_id": "SoxXedjuOGEkrWoAUJa8",
+     "credits": 1
     },
     {
      "id": "sfx_bar_bubbles",
@@ -3840,7 +3913,9 @@
      },
      "takes": 1,
      "estimated_credits": 1.7,
-     "state": "pending"
+     "state": "generated",
+     "generation_id": "zLlmJNqV943NV2KJOJTD",
+     "credits": 2
     },
     {
      "id": "sfx_bar_jukebox_glitch",
@@ -3857,7 +3932,9 @@
      },
      "takes": 1,
      "estimated_credits": 2.6,
-     "state": "pending"
+     "state": "generated",
+     "generation_id": "peNz97zOGfE4fbrrgUb9",
+     "credits": 2
     },
     {
      "id": "sfx_bar_marlin_sonar",
@@ -3874,7 +3951,9 @@
      },
      "takes": 1,
      "estimated_credits": 2,
-     "state": "pending"
+     "state": "generated",
+     "generation_id": "uVwEyw5gyUo8a85OjsTn",
+     "credits": 2
     }
    ]
   },
@@ -3897,7 +3976,9 @@
      },
      "takes": 1,
      "estimated_credits": 37.4,
-     "state": "pending"
+     "state": "generated",
+     "generation_id": "vcaNNjBZz5C4GaRqWabJ",
+     "credits": 37
     },
     {
      "id": "amb_bar",
@@ -3914,7 +3995,9 @@
      },
      "takes": 1,
      "estimated_credits": 37.4,
-     "state": "pending"
+     "state": "generated",
+     "generation_id": "wClaSdVdEmiww9Jkv16O",
+     "credits": 37
     },
     {
      "id": "amb_mudline",
@@ -3931,7 +4014,9 @@
      },
      "takes": 1,
      "estimated_credits": 37.4,
-     "state": "pending"
+     "state": "generated",
+     "generation_id": "aCAnyHphfAxh59RodjY4",
+     "credits": 37
     },
     {
      "id": "amb_ranch",
@@ -3948,7 +4033,9 @@
      },
      "takes": 1,
      "estimated_credits": 37.4,
-     "state": "pending"
+     "state": "generated",
+     "generation_id": "hKLSbowaNqkaSletyDiQ",
+     "credits": 37
     },
     {
      "id": "amb_neon",
@@ -3965,7 +4052,9 @@
      },
      "takes": 1,
      "estimated_credits": 37.4,
-     "state": "pending"
+     "state": "generated",
+     "generation_id": "uC8WiW37OmXnhmHcZmh4",
+     "credits": 37
     },
     {
      "id": "amb_circuit",
@@ -3982,7 +4071,9 @@
      },
      "takes": 1,
      "estimated_credits": 37.4,
-     "state": "pending"
+     "state": "generated",
+     "generation_id": "k3rrjqUMymKSC5AuVIFp",
+     "credits": 37
     },
     {
      "id": "amb_moonkeep",
@@ -3999,7 +4090,9 @@
      },
      "takes": 1,
      "estimated_credits": 37.4,
-     "state": "pending"
+     "state": "generated",
+     "generation_id": "noc8Zbdxmt1lyPswEijP",
+     "credits": 37
     },
     {
      "id": "amb_crown",
@@ -4016,7 +4109,9 @@
      },
      "takes": 1,
      "estimated_credits": 37.4,
-     "state": "pending"
+     "state": "generated",
+     "generation_id": "kKaO7bdJAbFSwaEInwo7",
+     "credits": 37
     },
     {
      "id": "amb_hatchery",
@@ -4033,7 +4128,9 @@
      },
      "takes": 1,
      "estimated_credits": 37.4,
-     "state": "pending"
+     "state": "generated",
+     "generation_id": "RkeUnUZXHSUVvdvpDtdv",
+     "credits": 37
     },
     {
      "id": "amb_verse",
@@ -4050,7 +4147,9 @@
      },
      "takes": 1,
      "estimated_credits": 37.4,
-     "state": "pending"
+     "state": "generated",
+     "generation_id": "E5kPPIn9Q2hQ1lWU6U5J",
+     "credits": 37
     },
     {
      "id": "amb_rooftop",
@@ -4067,7 +4166,9 @@
      },
      "takes": 1,
      "estimated_credits": 37.4,
-     "state": "pending"
+     "state": "generated",
+     "generation_id": "dUKROdkRQs2brUyJVYjk",
+     "credits": 37
     },
     {
      "id": "amb_codebreak",
@@ -4084,7 +4185,9 @@
      },
      "takes": 1,
      "estimated_credits": 37.4,
-     "state": "pending"
+     "state": "generated",
+     "generation_id": "OEA7Qdz6qvi6GMUMCpMb",
+     "credits": 37
     }
    ]
   }
