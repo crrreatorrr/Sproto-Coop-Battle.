@@ -936,20 +936,1030 @@
   "turn": 3
  },
  "sfx_bar_snack_burst": {
-  "generation_id": "e9z76Ngw1lmUTqxOaOt6",
+  "generation_id": "DhUfZei0Iz8lRoJqsKgu",
   "credits": 1,
   "seconds": 0.6,
   "flow_id": "3jOmPvrjWMphsQEldbTm",
-  "flow_node_id": "cdoRt6SDIgluvwN05L6S",
+  "flow_node_id": "eU3Fi4BbCEOjjDDwU09k",
   "model_id": "eleven_text_to_sound_v3",
-  "prompt": "Snacks flung in a burst, quick popping throws with crinkly wrappers, retro arcade style, punchy, slightly crunchy",
+  "prompt": "Handful of snacks thrown hard, loud crunchy chip-bag crinkle and popcorn pops scattering, retro arcade style, punchy, slightly crunchy",
+  "model_parameters": {
+   "duration_seconds": 0.6,
+   "prompt_influence": 0.6,
+   "loop": false
+  },
+  "generated": "2026-12-15",
+  "turn": 4,
+  "rejected_takes": [
+   {
+    "generation_id": "e9z76Ngw1lmUTqxOaOt6",
+    "credits": 1,
+    "seconds": 0.6,
+    "flow_id": "3jOmPvrjWMphsQEldbTm",
+    "flow_node_id": "cdoRt6SDIgluvwN05L6S",
+    "model_id": "eleven_text_to_sound_v3",
+    "prompt": "Snacks flung in a burst, quick popping throws with crinkly wrappers, retro arcade style, punchy, slightly crunchy",
+    "model_parameters": {
+     "duration_seconds": 0.6,
+     "prompt_influence": 0.5,
+     "loop": false
+    },
+    "generated": "2026-12-14",
+    "turn": 3,
+    "rejected": "near-silent take (raw peak -43 dBFS, 0.59 s of 0.6 s below -45 dB); output files not kept. Regenerate with a changed prompt, not this one."
+   }
+  ]
+ },
+ "sfx_bar_mug_lob": {
+  "generation_id": "Fb4XROIBuMW8st7UT8dC",
+  "credits": 1,
+  "seconds": 0.6,
+  "flow_id": "3jOmPvrjWMphsQEldbTm",
+  "flow_node_id": "6LdmHdr9eGI3aXEBEtmW",
+  "model_id": "eleven_text_to_sound_v3",
+  "prompt": "Beer mug tossed through the air, glassy whoosh with a liquid slosh, retro arcade style, punchy, slightly crunchy",
   "model_parameters": {
    "duration_seconds": 0.6,
    "prompt_influence": 0.5,
    "loop": false
   },
-  "generated": "2026-12-14",
-  "turn": 3,
-  "rejected": "near-silent take (raw peak -43 dBFS, 0.59 s of 0.6 s below -45 dB); output files not kept. Regenerate with a changed prompt, not this one."
+  "generated": "2026-12-15",
+  "turn": 4
+ },
+ "sfx_bar_mug_land": {
+  "generation_id": "YdGnZE6neuvc8e5rKd0O",
+  "credits": 1,
+  "seconds": 0.8,
+  "flow_id": "3jOmPvrjWMphsQEldbTm",
+  "flow_node_id": "UStu6mvrpHGKf5Wwmr7X",
+  "model_id": "eleven_text_to_sound_v3",
+  "prompt": "Beer mug smashing on the floor, glass shatter with a splash, retro arcade style, punchy, slightly crunchy",
+  "model_parameters": {
+   "duration_seconds": 0.8,
+   "prompt_influence": 0.5,
+   "loop": false
+  },
+  "generated": "2026-12-15",
+  "turn": 4
+ },
+ "sfx_bar_cocktail_fan": {
+  "generation_id": "CcYgpz5kvA75iVydYJJV",
+  "credits": 1,
+  "seconds": 0.6,
+  "flow_id": "3jOmPvrjWMphsQEldbTm",
+  "flow_node_id": "NRfcst1JF1K5cCGahBup",
+  "model_id": "eleven_text_to_sound_v3",
+  "prompt": "Cocktail glasses flung in a fan, clinking glassy whooshes, retro arcade style, punchy, slightly crunchy",
+  "model_parameters": {
+   "duration_seconds": 0.6,
+   "prompt_influence": 0.5,
+   "loop": false
+  },
+  "generated": "2026-12-15",
+  "turn": 4
+ },
+ "sfx_bar_cup_bounce": {
+  "generation_id": "E3trRS4Xjyblucv90gc8",
+  "credits": 1,
+  "seconds": 0.5,
+  "flow_id": "3jOmPvrjWMphsQEldbTm",
+  "flow_node_id": "cBh5GHuoEcj54ONZqmN6",
+  "model_id": "eleven_text_to_sound_v3",
+  "prompt": "Plastic cup bouncing on a hard floor, hollow plastic tock, retro arcade style, punchy, slightly crunchy",
+  "model_parameters": {
+   "duration_seconds": 0.5,
+   "prompt_influence": 0.5,
+   "loop": false
+  },
+  "generated": "2026-12-15",
+  "turn": 4
+ },
+ "sfx_bar_fish_wave": {
+  "generation_id": "yTzbzHu3e5tZOf8DtZEj",
+  "credits": 1,
+  "seconds": 0.6,
+  "flow_id": "3jOmPvrjWMphsQEldbTm",
+  "flow_node_id": "NYMlAUa4qo4mqKUrsph5",
+  "model_id": "eleven_text_to_sound_v3",
+  "prompt": "Fish flopping through the air, wet slappy whoosh, retro arcade style, punchy, slightly crunchy",
+  "model_parameters": {
+   "duration_seconds": 0.6,
+   "prompt_influence": 0.5,
+   "loop": false
+  },
+  "generated": "2026-12-15",
+  "turn": 4
+ },
+ "sfx_bar_bill_laser": {
+  "generation_id": "j4DYKSh6MOVPmEc4qySZ",
+  "credits": 1,
+  "seconds": 0.6,
+  "flow_id": "3jOmPvrjWMphsQEldbTm",
+  "flow_node_id": "lW3S6MQq0zmfbPkcNNqY",
+  "model_id": "eleven_text_to_sound_v3",
+  "prompt": "Swordfish bill laser, sharp high-pitched energy lance zing, retro arcade style, punchy, slightly crunchy",
+  "model_parameters": {
+   "duration_seconds": 0.6,
+   "prompt_influence": 0.5,
+   "loop": false
+  },
+  "generated": "2026-12-15",
+  "turn": 4
+ },
+ "sfx_bar_launcher": {
+  "generation_id": "SoxXedjuOGEkrWoAUJa8",
+  "credits": 1,
+  "seconds": 0.5,
+  "flow_id": "3jOmPvrjWMphsQEldbTm",
+  "flow_node_id": "ZiRMftQk5w2XojJcxGCW",
+  "model_id": "eleven_text_to_sound_v3",
+  "prompt": "Small missile launcher firing, quick hissing rocket pop, retro arcade style, punchy, slightly crunchy",
+  "model_parameters": {
+   "duration_seconds": 0.5,
+   "prompt_influence": 0.5,
+   "loop": false
+  },
+  "generated": "2026-12-15",
+  "turn": 4
+ },
+ "sfx_bar_bubbles": {
+  "generation_id": "zLlmJNqV943NV2KJOJTD",
+  "credits": 2,
+  "seconds": 1,
+  "flow_id": "3jOmPvrjWMphsQEldbTm",
+  "flow_node_id": "smfxSmvLTLnCoWrsmhTD",
+  "model_id": "eleven_text_to_sound_v3",
+  "prompt": "Big bubbles blowing out underwater, gloopy bubbling pops, retro arcade style, punchy, slightly crunchy",
+  "model_parameters": {
+   "duration_seconds": 1,
+   "prompt_influence": 0.5,
+   "loop": false
+  },
+  "generated": "2026-12-15",
+  "turn": 4
+ },
+ "sfx_bar_jukebox_glitch": {
+  "generation_id": "peNz97zOGfE4fbrrgUb9",
+  "credits": 2,
+  "seconds": 1.5,
+  "flow_id": "3jOmPvrjWMphsQEldbTm",
+  "flow_node_id": "qmM42gcfywOVF7qrWVPo",
+  "model_id": "eleven_text_to_sound_v3",
+  "prompt": "Old jukebox needle scratch and a glitchy record skip, retro arcade style, punchy, slightly crunchy",
+  "model_parameters": {
+   "duration_seconds": 1.5,
+   "prompt_influence": 0.5,
+   "loop": false
+  },
+  "generated": "2026-12-15",
+  "turn": 4
+ },
+ "sfx_bar_marlin_sonar": {
+  "generation_id": "uVwEyw5gyUo8a85OjsTn",
+  "credits": 2,
+  "seconds": 1.2,
+  "flow_id": "3jOmPvrjWMphsQEldbTm",
+  "flow_node_id": "na64manO5t4ioUedmRdZ",
+  "model_id": "eleven_text_to_sound_v3",
+  "prompt": "Deep sonar ping echoing underwater, retro arcade style, punchy, slightly crunchy",
+  "model_parameters": {
+   "duration_seconds": 1.2,
+   "prompt_influence": 0.5,
+   "loop": false
+  },
+  "generated": "2026-12-15",
+  "turn": 4
+ },
+ "sfx_boss_step_01": {
+  "generation_id": "i4nH3nCpBURjzjZfDPgw",
+  "credits": 1,
+  "seconds": 0.6,
+  "flow_id": "3jOmPvrjWMphsQEldbTm",
+  "flow_node_id": "XJy3CtYg7USkACm0RuBR",
+  "model_id": "eleven_text_to_sound_v3",
+  "prompt": "Mechanical walker footstep, quick heavy metal clank on stone, retro arcade style, punchy, slightly crunchy",
+  "model_parameters": {
+   "duration_seconds": 0.6,
+   "prompt_influence": 0.5,
+   "loop": false
+  },
+  "generated": "2026-12-15",
+  "turn": 4
+ },
+ "sfx_boss_step_02": {
+  "generation_id": "DpMqG704VXBmbyO2yNqZ",
+  "credits": 1,
+  "seconds": 0.6,
+  "flow_id": "3jOmPvrjWMphsQEldbTm",
+  "flow_node_id": "t4cJ2GkPYuBXRbX37iCa",
+  "model_id": "eleven_text_to_sound_v3",
+  "prompt": "Heavy robot foot landing, short thudding metal clunk with a hydraulic hiss, retro arcade style, punchy, slightly crunchy",
+  "model_parameters": {
+   "duration_seconds": 0.6,
+   "prompt_influence": 0.5,
+   "loop": false
+  },
+  "generated": "2026-12-15",
+  "turn": 4
+ },
+ "sfx_boss_transform_servo_01": {
+  "generation_id": "mgBIXNAmsrDvTCUdaqjE",
+  "credits": 1,
+  "seconds": 0.6,
+  "flow_id": "3jOmPvrjWMphsQEldbTm",
+  "flow_node_id": "ZaWA1TGwdgO90ifwOFS5",
+  "model_id": "eleven_text_to_sound_v3",
+  "prompt": "Mechanical servo whir and heavy clank as armor plates lock into place, retro arcade style, punchy, slightly crunchy",
+  "model_parameters": {
+   "duration_seconds": 0.6,
+   "prompt_influence": 0.5,
+   "loop": false
+  },
+  "generated": "2026-12-15",
+  "turn": 4
+ },
+ "sfx_boss_transform_servo_02": {
+  "generation_id": "3r98TjEKZ2bHSO2jKIe0",
+  "credits": 1,
+  "seconds": 0.6,
+  "flow_id": "3jOmPvrjWMphsQEldbTm",
+  "flow_node_id": "pW5wIqFCgGQqRFeInlLR",
+  "model_id": "eleven_text_to_sound_v3",
+  "prompt": "Robotic joint shifting, quick motor buzz ending in a solid metal latch, retro arcade style, punchy, slightly crunchy",
+  "model_parameters": {
+   "duration_seconds": 0.6,
+   "prompt_influence": 0.5,
+   "loop": false
+  },
+  "generated": "2026-12-15",
+  "turn": 4
+ },
+ "sfx_boss_transform_pulse": {
+  "generation_id": "bV3O7dlrzYzc6R8nspQr",
+  "credits": 2,
+  "seconds": 1.2,
+  "flow_id": "3jOmPvrjWMphsQEldbTm",
+  "flow_node_id": "NoiSU237STGqjkfvT2JD",
+  "model_id": "eleven_text_to_sound_v3",
+  "prompt": "Energy pulse surge, deep throbbing electric whoomp, retro arcade style, punchy, slightly crunchy",
+  "model_parameters": {
+   "duration_seconds": 1.2,
+   "prompt_influence": 0.5,
+   "loop": false
+  },
+  "generated": "2026-12-15",
+  "turn": 4
+ },
+ "sfx_boss_transform_steam": {
+  "generation_id": "d3eq3JtLpBKyTAvVM4eG",
+  "credits": 2,
+  "seconds": 1,
+  "flow_id": "3jOmPvrjWMphsQEldbTm",
+  "flow_node_id": "YqitwlMcrRysurZiqTtn",
+  "model_id": "eleven_text_to_sound_v3",
+  "prompt": "Pressurized steam jet blast, sharp hiss, retro arcade style, punchy, slightly crunchy",
+  "model_parameters": {
+   "duration_seconds": 1,
+   "prompt_influence": 0.5,
+   "loop": false
+  },
+  "generated": "2026-12-15",
+  "turn": 4
+ },
+ "sfx_fire_lane_loop": {
+  "generation_id": "tK7JGbGJqBwFONpRGNck",
+  "credits": 5,
+  "seconds": 3,
+  "flow_id": "3jOmPvrjWMphsQEldbTm",
+  "flow_node_id": "8P8h3jMiQxBPyqH1cLF2",
+  "model_id": "eleven_text_to_sound_v3",
+  "prompt": "Flames burning on the ground, steady crackling fire",
+  "model_parameters": {
+   "duration_seconds": 3,
+   "prompt_influence": 0.4,
+   "loop": true
+  },
+  "generated": "2026-12-15",
+  "turn": 4
+ },
+ "sfx_enemy_hurt_02": {
+  "generation_id": "ikVBDCh36er0yh9qX238",
+  "credits": 1,
+  "seconds": 0.6,
+  "flow_id": "3jOmPvrjWMphsQEldbTm",
+  "flow_node_id": "6ZwwVd5usRBmsKmKi1uP",
+  "model_id": "eleven_text_to_sound_v3",
+  "prompt": "Small shadow creature hurt, short gritty squeak and grunt, retro arcade style, punchy, slightly crunchy",
+  "model_parameters": {
+   "duration_seconds": 0.6,
+   "prompt_influence": 0.6,
+   "loop": false
+  },
+  "generated": "2026-12-15",
+  "turn": 4
+ },
+ "sfx_enemy_hurt_03": {
+  "generation_id": "KQhI78tX1h32ugCpwUA1",
+  "credits": 1,
+  "seconds": 0.6,
+  "flow_id": "3jOmPvrjWMphsQEldbTm",
+  "flow_node_id": "tkNqOUvIjk8SVSLWaw07",
+  "model_id": "eleven_text_to_sound_v3",
+  "prompt": "Little dark imp yelping in pain, quick raspy squeal, retro arcade style, punchy, slightly crunchy",
+  "model_parameters": {
+   "duration_seconds": 0.6,
+   "prompt_influence": 0.6,
+   "loop": false
+  },
+  "generated": "2026-12-15",
+  "turn": 4
+ },
+ "sfx_enemy_hurt_04": {
+  "generation_id": "Dq7FTaUOKF1kh46Qt1Lm",
+  "credits": 1,
+  "seconds": 0.6,
+  "flow_id": "3jOmPvrjWMphsQEldbTm",
+  "flow_node_id": "2tFn8p4bihqpfN40aPwj",
+  "model_id": "eleven_text_to_sound_v3",
+  "prompt": "Shadow minion hit, brief growling grunt with a hiss, retro arcade style, punchy, slightly crunchy",
+  "model_parameters": {
+   "duration_seconds": 0.6,
+   "prompt_influence": 0.6,
+   "loop": false
+  },
+  "generated": "2026-12-15",
+  "turn": 4
+ },
+ "sfx_enemy_swing_club_01": {
+  "generation_id": "Yd1xgWZNm3VURioqMxKa",
+  "credits": 1,
+  "seconds": 0.5,
+  "flow_id": "3jOmPvrjWMphsQEldbTm",
+  "flow_node_id": "P4l79J5TecbBYGBkRZ13",
+  "model_id": "eleven_text_to_sound_v3",
+  "prompt": "Heavy wooden club swing, low whooshing swipe, retro arcade style, punchy, slightly crunchy",
+  "model_parameters": {
+   "duration_seconds": 0.5,
+   "prompt_influence": 0.6,
+   "loop": false
+  },
+  "generated": "2026-12-15",
+  "turn": 4
+ },
+ "sfx_enemy_swing_club_02": {
+  "generation_id": "UMqQC64sA5AOTXk4lwIb",
+  "credits": 1,
+  "seconds": 0.5,
+  "flow_id": "3jOmPvrjWMphsQEldbTm",
+  "flow_node_id": "xMhQ27zN7qbYi3dp5sK1",
+  "model_id": "eleven_text_to_sound_v3",
+  "prompt": "Heavy wooden bat swung hard, deep woody swoosh, retro arcade style, punchy, slightly crunchy",
+  "model_parameters": {
+   "duration_seconds": 0.5,
+   "prompt_influence": 0.6,
+   "loop": false
+  },
+  "generated": "2026-12-15",
+  "turn": 4
+ },
+ "sfx_enemy_swing_club_03": {
+  "generation_id": "oGQBuPifPYskfets8FL8",
+  "credits": 1,
+  "seconds": 0.5,
+  "flow_id": "3jOmPvrjWMphsQEldbTm",
+  "flow_node_id": "VqGJk0qxSA3iSx3FMM0J",
+  "model_id": "eleven_text_to_sound_v3",
+  "prompt": "Big cudgel swipe, low thick whoosh, retro arcade style, punchy, slightly crunchy",
+  "model_parameters": {
+   "duration_seconds": 0.5,
+   "prompt_influence": 0.6,
+   "loop": false
+  },
+  "generated": "2026-12-15",
+  "turn": 4
+ },
+ "sfx_enemy_swing_knife_01": {
+  "generation_id": "Li6ZxF7TMBYfBthqcwhu",
+  "credits": 1,
+  "seconds": 0.5,
+  "flow_id": "3jOmPvrjWMphsQEldbTm",
+  "flow_node_id": "A4MByH6y2lHrKlWB5zcz",
+  "model_id": "eleven_text_to_sound_v3",
+  "prompt": "Quick knife slash, thin sharp swish, retro arcade style, punchy, slightly crunchy",
+  "model_parameters": {
+   "duration_seconds": 0.5,
+   "prompt_influence": 0.6,
+   "loop": false
+  },
+  "generated": "2026-12-15",
+  "turn": 4
+ },
+ "sfx_enemy_swing_knife_02": {
+  "generation_id": "ajxNMB4GAoOLpcWHOM52",
+  "credits": 1,
+  "seconds": 0.5,
+  "flow_id": "3jOmPvrjWMphsQEldbTm",
+  "flow_node_id": "bt0QRv0weFv7VlEUS9W1",
+  "model_id": "eleven_text_to_sound_v3",
+  "prompt": "Dagger slash, quick high whistling swipe, retro arcade style, punchy, slightly crunchy",
+  "model_parameters": {
+   "duration_seconds": 0.5,
+   "prompt_influence": 0.6,
+   "loop": false
+  },
+  "generated": "2026-12-15",
+  "turn": 4
+ },
+ "sfx_enemy_swing_knife_03": {
+  "generation_id": "ujVi76FQfZUH4x7jjyD8",
+  "credits": 1,
+  "seconds": 0.5,
+  "flow_id": "3jOmPvrjWMphsQEldbTm",
+  "flow_node_id": "MkSFBFD6TxXw8d5aND0Z",
+  "model_id": "eleven_text_to_sound_v3",
+  "prompt": "Short blade swipe, crisp tight swish, retro arcade style, punchy, slightly crunchy",
+  "model_parameters": {
+   "duration_seconds": 0.5,
+   "prompt_influence": 0.6,
+   "loop": false
+  },
+  "generated": "2026-12-15",
+  "turn": 4
+ },
+ "sfx_enemy_swing_pike_01": {
+  "generation_id": "qhW5HREM7LbnpDnh7k7k",
+  "credits": 1,
+  "seconds": 0.6,
+  "flow_id": "3jOmPvrjWMphsQEldbTm",
+  "flow_node_id": "KfEuuGgCadWCGWkesXzZ",
+  "model_id": "eleven_text_to_sound_v3",
+  "prompt": "Long pike thrust, stretched whooshing stab, retro arcade style, punchy, slightly crunchy",
+  "model_parameters": {
+   "duration_seconds": 0.6,
+   "prompt_influence": 0.6,
+   "loop": false
+  },
+  "generated": "2026-12-15",
+  "turn": 4
+ },
+ "sfx_enemy_swing_pike_02": {
+  "generation_id": "Iibv3eNfPEbh2EA7aBBZ",
+  "credits": 1,
+  "seconds": 0.6,
+  "flow_id": "3jOmPvrjWMphsQEldbTm",
+  "flow_node_id": "XAhy02yRdBnuV9vuQoK4",
+  "model_id": "eleven_text_to_sound_v3",
+  "prompt": "Polearm jab, long airy piercing whoosh, retro arcade style, punchy, slightly crunchy",
+  "model_parameters": {
+   "duration_seconds": 0.6,
+   "prompt_influence": 0.6,
+   "loop": false
+  },
+  "generated": "2026-12-15",
+  "turn": 4
+ },
+ "sfx_enemy_swing_pike_03": {
+  "generation_id": "fE18d2gMURKIV5T1Lyue",
+  "credits": 1,
+  "seconds": 0.6,
+  "flow_id": "3jOmPvrjWMphsQEldbTm",
+  "flow_node_id": "GAvoWqqUixdN86fuecLK",
+  "model_id": "eleven_text_to_sound_v3",
+  "prompt": "Spear stab from a soldier, stretched sharp swoosh, retro arcade style, punchy, slightly crunchy",
+  "model_parameters": {
+   "duration_seconds": 0.6,
+   "prompt_influence": 0.6,
+   "loop": false
+  },
+  "generated": "2026-12-15",
+  "turn": 4
+ },
+ "sfx_enemy_warn_alert": {
+  "generation_id": "aqvjHxcOhkO4hTcIPNQq",
+  "credits": 1,
+  "seconds": 0.5,
+  "flow_id": "3jOmPvrjWMphsQEldbTm",
+  "flow_node_id": "RjOJZVqV0chGvAPhM7uj",
+  "model_id": "eleven_text_to_sound_v3",
+  "prompt": "Short urgent warning alert, two-tone electronic beep, retro arcade style, punchy, slightly crunchy",
+  "model_parameters": {
+   "duration_seconds": 0.5,
+   "prompt_influence": 0.6,
+   "loop": false
+  },
+  "generated": "2026-12-15",
+  "turn": 4
+ },
+ "sfx_enemy_warn_knife": {
+  "generation_id": "DtjDXurLFFcN726THr1V",
+  "credits": 1,
+  "seconds": 0.5,
+  "flow_id": "3jOmPvrjWMphsQEldbTm",
+  "flow_node_id": "U22JkaNopQr9yrgtnJcY",
+  "model_id": "eleven_text_to_sound_v3",
+  "prompt": "Knife being drawn from a sheath, quick metallic shing, retro arcade style, punchy, slightly crunchy",
+  "model_parameters": {
+   "duration_seconds": 0.5,
+   "prompt_influence": 0.6,
+   "loop": false
+  },
+  "generated": "2026-12-15",
+  "turn": 4
+ },
+ "sfx_enemy_warn_bow": {
+  "generation_id": "wbTfCKRHJ6cvTUdNyBzD",
+  "credits": 1,
+  "seconds": 0.6,
+  "flow_id": "3jOmPvrjWMphsQEldbTm",
+  "flow_node_id": "8SkeeWeGUiMGvYRSHPue",
+  "model_id": "eleven_text_to_sound_v3",
+  "prompt": "Bowstring being drawn back, creaking taut stretch, retro arcade style, punchy, slightly crunchy",
+  "model_parameters": {
+   "duration_seconds": 0.6,
+   "prompt_influence": 0.6,
+   "loop": false
+  },
+  "generated": "2026-12-15",
+  "turn": 4
+ },
+ "sfx_enemy_warn_bolt": {
+  "generation_id": "jITUh53oO43VvSdtQB3l",
+  "credits": 1,
+  "seconds": 0.6,
+  "flow_id": "3jOmPvrjWMphsQEldbTm",
+  "flow_node_id": "6MRpLpLzzGIAqBXvPrLJ",
+  "model_id": "eleven_text_to_sound_v3",
+  "prompt": "Dark magic charging, low crackling hum rising, retro arcade style, punchy, slightly crunchy",
+  "model_parameters": {
+   "duration_seconds": 0.6,
+   "prompt_influence": 0.6,
+   "loop": false
+  },
+  "generated": "2026-12-15",
+  "turn": 4
+ },
+ "sfx_enemy_warn_twin": {
+  "generation_id": "GQGQD9tJlBrsSuNeC03L",
+  "credits": 1,
+  "seconds": 0.6,
+  "flow_id": "3jOmPvrjWMphsQEldbTm",
+  "flow_node_id": "udj9Qo1bNlBYWhcW5wJG",
+  "model_id": "eleven_text_to_sound_v3",
+  "prompt": "Two dark energy charges syncing, pulsing double hum, retro arcade style, punchy, slightly crunchy",
+  "model_parameters": {
+   "duration_seconds": 0.6,
+   "prompt_influence": 0.6,
+   "loop": false
+  },
+  "generated": "2026-12-15",
+  "turn": 4
+ },
+ "sfx_enemy_knife_throw": {
+  "generation_id": "9rAy7tmAaVBnIsdzfN7w",
+  "credits": 1,
+  "seconds": 0.5,
+  "flow_id": "3jOmPvrjWMphsQEldbTm",
+  "flow_node_id": "Y9JK5E0hSRsOXaVCH0DL",
+  "model_id": "eleven_text_to_sound_v3",
+  "prompt": "Thrown knife spinning through the air, whirring whoosh, retro arcade style, punchy, slightly crunchy",
+  "model_parameters": {
+   "duration_seconds": 0.5,
+   "prompt_influence": 0.6,
+   "loop": false
+  },
+  "generated": "2026-12-15",
+  "turn": 4
+ },
+ "sfx_enemy_arrow": {
+  "generation_id": "C2hHDE4VJRUcDupobTh8",
+  "credits": 1,
+  "seconds": 0.5,
+  "flow_id": "3jOmPvrjWMphsQEldbTm",
+  "flow_node_id": "DosDgNwjfeSV5IguZdFs",
+  "model_id": "eleven_text_to_sound_v3",
+  "prompt": "Dark arrow loosed, sharp twang and hiss, retro arcade style, punchy, slightly crunchy",
+  "model_parameters": {
+   "duration_seconds": 0.5,
+   "prompt_influence": 0.6,
+   "loop": false
+  },
+  "generated": "2026-12-15",
+  "turn": 4
+ },
+ "sfx_enemy_bolt": {
+  "generation_id": "cbZ8LACrdkqhiKrNyPBj",
+  "credits": 1,
+  "seconds": 0.5,
+  "flow_id": "3jOmPvrjWMphsQEldbTm",
+  "flow_node_id": "4PtuDDfFaAJonm9yKnml",
+  "model_id": "eleven_text_to_sound_v3",
+  "prompt": "Dark magic bolt fired, low buzzing zap, retro arcade style, punchy, slightly crunchy",
+  "model_parameters": {
+   "duration_seconds": 0.5,
+   "prompt_influence": 0.6,
+   "loop": false
+  },
+  "generated": "2026-12-15",
+  "turn": 4
+ },
+ "sfx_enemy_twin": {
+  "generation_id": "P7S7aVu9qFciTgDN40Rx",
+  "credits": 1,
+  "seconds": 0.5,
+  "flow_id": "3jOmPvrjWMphsQEldbTm",
+  "flow_node_id": "5Gqtj5c3PT40UVGcXtqo",
+  "model_id": "eleven_text_to_sound_v3",
+  "prompt": "Twin dark energy shot, doubled pulsing pew, retro arcade style, punchy, slightly crunchy",
+  "model_parameters": {
+   "duration_seconds": 0.5,
+   "prompt_influence": 0.6,
+   "loop": false
+  },
+  "generated": "2026-12-15",
+  "turn": 4
+ },
+ "sfx_enemy_knockdown_01": {
+  "generation_id": "UN824yVEf753AMsAvciZ",
+  "credits": 1,
+  "seconds": 0.6,
+  "flow_id": "3jOmPvrjWMphsQEldbTm",
+  "flow_node_id": "hEMLwkAAb2Ov0MSgMa2W",
+  "model_id": "eleven_text_to_sound_v3",
+  "prompt": "Body knocked down onto the floor, heavy thud with a small bounce, retro arcade style, punchy, slightly crunchy",
+  "model_parameters": {
+   "duration_seconds": 0.6,
+   "prompt_influence": 0.6,
+   "loop": false
+  },
+  "generated": "2026-12-15",
+  "turn": 4
+ },
+ "sfx_enemy_knockdown_02": {
+  "generation_id": "v8sCG9TyJTyjHVpgA5GT",
+  "credits": 1,
+  "seconds": 0.6,
+  "flow_id": "3jOmPvrjWMphsQEldbTm",
+  "flow_node_id": "10AL0Anza0IB9beorTEp",
+  "model_id": "eleven_text_to_sound_v3",
+  "prompt": "Enemy slammed to the ground, dull body flop with a dusty thump, retro arcade style, punchy, slightly crunchy",
+  "model_parameters": {
+   "duration_seconds": 0.6,
+   "prompt_influence": 0.6,
+   "loop": false
+  },
+  "generated": "2026-12-15",
+  "turn": 4
+ },
+ "sfx_enemy_death": {
+  "generation_id": "WxmGVYwA3im43pJlgi0X",
+  "credits": 1,
+  "seconds": 0.8,
+  "flow_id": "3jOmPvrjWMphsQEldbTm",
+  "flow_node_id": "TPaZlVXflahoZaEGAyQ9",
+  "model_id": "eleven_text_to_sound_v3",
+  "prompt": "Shadow creature dissolving, dark puff with a fading whispery hiss, retro arcade style, punchy, slightly crunchy",
+  "model_parameters": {
+   "duration_seconds": 0.8,
+   "prompt_influence": 0.6,
+   "loop": false
+  },
+  "generated": "2026-12-15",
+  "turn": 4
+ },
+ "sfx_enemy_spawn": {
+  "generation_id": "adsCSep9NOnVmu5eAmm3",
+  "credits": 1,
+  "seconds": 0.8,
+  "flow_id": "3jOmPvrjWMphsQEldbTm",
+  "flow_node_id": "trGIIT3QbWs89xXy0jDj",
+  "model_id": "eleven_text_to_sound_v3",
+  "prompt": "Shadow creature appearing, dark smoky whoosh, retro arcade style, punchy, slightly crunchy",
+  "model_parameters": {
+   "duration_seconds": 0.8,
+   "prompt_influence": 0.6,
+   "loop": false
+  },
+  "generated": "2026-12-15",
+  "turn": 4
+ },
+ "sfx_wave_lock": {
+  "generation_id": "qPxELjhuBUGF1JKaUcwR",
+  "credits": 2,
+  "seconds": 1,
+  "flow_id": "3jOmPvrjWMphsQEldbTm",
+  "flow_node_id": "OwxFbPPsJxESbQEew9AN",
+  "model_id": "eleven_text_to_sound_v3",
+  "prompt": "Arena locking, heavy metal gate slamming shut with a short alarm ping, retro arcade style, punchy, slightly crunchy",
+  "model_parameters": {
+   "duration_seconds": 1,
+   "prompt_influence": 0.6,
+   "loop": false
+  },
+  "generated": "2026-12-15",
+  "turn": 4
+ },
+ "sfx_wave_go": {
+  "generation_id": "kQ0iItHkhTmrYSq0onew",
+  "credits": 1,
+  "seconds": 0.8,
+  "flow_id": "3jOmPvrjWMphsQEldbTm",
+  "flow_node_id": "bjwFGO6NXzVGrLW0MOS0",
+  "model_id": "eleven_text_to_sound_v3",
+  "prompt": "Go signal, bright rising two-note horn blip, retro arcade style, punchy, slightly crunchy",
+  "model_parameters": {
+   "duration_seconds": 0.8,
+   "prompt_influence": 0.6,
+   "loop": false
+  },
+  "generated": "2026-12-15",
+  "turn": 4
+ },
+ "sfx_revive_tick": {
+  "generation_id": "qy6i97Qr73rt7fn3692t",
+  "credits": 1,
+  "seconds": 0.5,
+  "flow_id": "3jOmPvrjWMphsQEldbTm",
+  "flow_node_id": "PoDtBGahzLZueHT0XKR7",
+  "model_id": "eleven_text_to_sound_v3",
+  "prompt": "Soft revive progress sparkle, a single gentle chime tick, retro arcade style, punchy, slightly crunchy",
+  "model_parameters": {
+   "duration_seconds": 0.5,
+   "prompt_influence": 0.6,
+   "loop": false
+  },
+  "generated": "2026-12-15",
+  "turn": 4
+ },
+ "sfx_revive": {
+  "generation_id": "EOfB2GBUpc5ffYLLfpM3",
+  "credits": 2,
+  "seconds": 1,
+  "flow_id": "3jOmPvrjWMphsQEldbTm",
+  "flow_node_id": "514yBXAXcSsiTgZG6agy",
+  "model_id": "eleven_text_to_sound_v3",
+  "prompt": "Revived, warm ascending heal chime with an energetic whoosh, retro arcade style, punchy, slightly crunchy",
+  "model_parameters": {
+   "duration_seconds": 1,
+   "prompt_influence": 0.6,
+   "loop": false
+  },
+  "generated": "2026-12-15",
+  "turn": 4
+ },
+ "sfx_player_ko": {
+  "generation_id": "5jrINomVGWJs0UUp7CrO",
+  "credits": 2,
+  "seconds": 1.5,
+  "flow_id": "3jOmPvrjWMphsQEldbTm",
+  "flow_node_id": "ApIGO0AmkUfzl1lkAcpF",
+  "model_id": "eleven_text_to_sound_v3",
+  "prompt": "Fighter knocked out for good, descending deflating tone ending in a final thud, retro arcade style, punchy, slightly crunchy",
+  "model_parameters": {
+   "duration_seconds": 1.5,
+   "prompt_influence": 0.6,
+   "loop": false
+  },
+  "generated": "2026-12-15",
+  "turn": 4
+ },
+ "sfx_respawn": {
+  "generation_id": "MsSTC1ogdnnD3LZqaaST",
+  "credits": 2,
+  "seconds": 1,
+  "flow_id": "3jOmPvrjWMphsQEldbTm",
+  "flow_node_id": "jhCZKB4w6qMznbXTnOid",
+  "model_id": "eleven_text_to_sound_v3",
+  "prompt": "Respawn drop-in, descending whoosh from above, retro arcade style, punchy, slightly crunchy",
+  "model_parameters": {
+   "duration_seconds": 1,
+   "prompt_influence": 0.6,
+   "loop": false
+  },
+  "generated": "2026-12-15",
+  "turn": 4
+ },
+ "sfx_down_tick": {
+  "generation_id": "VU844ysIuMYjdge1ktah",
+  "credits": 1,
+  "seconds": 0.5,
+  "flow_id": "3jOmPvrjWMphsQEldbTm",
+  "flow_node_id": "ufgthX5ORwjgPX2D5VKa",
+  "model_id": "eleven_text_to_sound_v3",
+  "prompt": "Countdown clock tick, single short sharp tick, retro arcade style, punchy, slightly crunchy",
+  "model_parameters": {
+   "duration_seconds": 0.5,
+   "prompt_influence": 0.6,
+   "loop": false
+  },
+  "generated": "2026-12-15",
+  "turn": 4
+ },
+ "sfx_ability_ready": {
+  "generation_id": "pE58LXBGt957dko3N9Nt",
+  "credits": 1,
+  "seconds": 0.5,
+  "flow_id": "3jOmPvrjWMphsQEldbTm",
+  "flow_node_id": "vOKgtjGqPnvrjkFQsgoq",
+  "model_id": "eleven_text_to_sound_v3",
+  "prompt": "Ability ready ping, short bright high chime, retro arcade style, punchy, slightly crunchy",
+  "model_parameters": {
+   "duration_seconds": 0.5,
+   "prompt_influence": 0.6,
+   "loop": false
+  },
+  "generated": "2026-12-15",
+  "turn": 4
+ },
+ "amb_marina": {
+  "generation_id": "vcaNNjBZz5C4GaRqWabJ",
+  "credits": 37,
+  "seconds": 22,
+  "flow_id": "3jOmPvrjWMphsQEldbTm",
+  "flow_node_id": "mdo2iepgpVEefgfQnKLp",
+  "model_id": "eleven_text_to_sound_v3",
+  "prompt": "Quiet harbour at sunset, gentle water lapping against a wooden pier, distant creaking boats and faint gulls",
+  "model_parameters": {
+   "duration_seconds": 22,
+   "prompt_influence": 0.3,
+   "loop": false
+  },
+  "generated": "2026-12-15",
+  "turn": 4
+ },
+ "amb_bar": {
+  "generation_id": "wClaSdVdEmiww9Jkv16O",
+  "credits": 37,
+  "seconds": 22,
+  "flow_id": "3jOmPvrjWMphsQEldbTm",
+  "flow_node_id": "HTPQCJwo1H6qvrts8zod",
+  "model_id": "eleven_text_to_sound_v3",
+  "prompt": "Empty neon nightclub, low electrical buzz of neon signs, faint muffled bass through the walls, an occasional glass clink",
+  "model_parameters": {
+   "duration_seconds": 22,
+   "prompt_influence": 0.3,
+   "loop": false
+  },
+  "generated": "2026-12-15",
+  "turn": 4
+ },
+ "amb_mudline": {
+  "generation_id": "aCAnyHphfAxh59RodjY4",
+  "credits": 37,
+  "seconds": 22,
+  "flow_id": "3jOmPvrjWMphsQEldbTm",
+  "flow_node_id": "vWf9D85BPl8mQAyS5ZCz",
+  "model_id": "eleven_text_to_sound_v3",
+  "prompt": "Underground sewer tunnel, dripping water echoes, a distant pump thumping, low murky drone",
+  "model_parameters": {
+   "duration_seconds": 22,
+   "prompt_influence": 0.3,
+   "loop": false
+  },
+  "generated": "2026-12-15",
+  "turn": 4
+ },
+ "amb_ranch": {
+  "generation_id": "hKLSbowaNqkaSletyDiQ",
+  "credits": 37,
+  "seconds": 22,
+  "flow_id": "3jOmPvrjWMphsQEldbTm",
+  "flow_node_id": "nC3cGrCxjLqRPs8xFVob",
+  "model_id": "eleven_text_to_sound_v3",
+  "prompt": "Eerie farm at dusk, dry wind through tall grass, a creaking windmill, distant crows and crickets",
+  "model_parameters": {
+   "duration_seconds": 22,
+   "prompt_influence": 0.3,
+   "loop": false
+  },
+  "generated": "2026-12-15",
+  "turn": 4
+ },
+ "amb_neon": {
+  "generation_id": "uC8WiW37OmXnhmHcZmh4",
+  "credits": 37,
+  "seconds": 22,
+  "flow_id": "3jOmPvrjWMphsQEldbTm",
+  "flow_node_id": "GOGTil1x5wRASUVUGfdz",
+  "model_id": "eleven_text_to_sound_v3",
+  "prompt": "Futuristic city at night, distant traffic hum, electric buzz of billboards, faint far-off sirens",
+  "model_parameters": {
+   "duration_seconds": 22,
+   "prompt_influence": 0.3,
+   "loop": false
+  },
+  "generated": "2026-12-15",
+  "turn": 4
+ },
+ "amb_circuit": {
+  "generation_id": "k3rrjqUMymKSC5AuVIFp",
+  "credits": 37,
+  "seconds": 22,
+  "flow_id": "3jOmPvrjWMphsQEldbTm",
+  "flow_node_id": "RYjXZFdpqmjw2GxWS9rV",
+  "model_id": "eleven_text_to_sound_v3",
+  "prompt": "Night rail yard, electrical transformer hum, distant train rumble and clanking metal",
+  "model_parameters": {
+   "duration_seconds": 22,
+   "prompt_influence": 0.3,
+   "loop": false
+  },
+  "generated": "2026-12-15",
+  "turn": 4
+ },
+ "amb_moonkeep": {
+  "generation_id": "noc8Zbdxmt1lyPswEijP",
+  "credits": 37,
+  "seconds": 22,
+  "flow_id": "3jOmPvrjWMphsQEldbTm",
+  "flow_node_id": "6PqROEiuAPYbinRcZJSW",
+  "model_id": "eleven_text_to_sound_v3",
+  "prompt": "Castle courtyard at night, crackling torches, wind howling over stone walls, a distant owl",
+  "model_parameters": {
+   "duration_seconds": 22,
+   "prompt_influence": 0.3,
+   "loop": false
+  },
+  "generated": "2026-12-15",
+  "turn": 4
+ },
+ "amb_crown": {
+  "generation_id": "kKaO7bdJAbFSwaEInwo7",
+  "credits": 37,
+  "seconds": 22,
+  "flow_id": "3jOmPvrjWMphsQEldbTm",
+  "flow_node_id": "2EeOpKqq3xCV0Ny16a4W",
+  "model_id": "eleven_text_to_sound_v3",
+  "prompt": "Grand underground casino hall, distant slot machine chimes, low murmuring crowd, clockwork gears ticking",
+  "model_parameters": {
+   "duration_seconds": 22,
+   "prompt_influence": 0.3,
+   "loop": false
+  },
+  "generated": "2026-12-15",
+  "turn": 4
+ },
+ "amb_hatchery": {
+  "generation_id": "RkeUnUZXHSUVvdvpDtdv",
+  "credits": 37,
+  "seconds": 22,
+  "flow_id": "3jOmPvrjWMphsQEldbTm",
+  "flow_node_id": "IvDxhPu7abeK4sz5vEvy",
+  "model_id": "eleven_text_to_sound_v3",
+  "prompt": "Organic laboratory, wet pulsing hums, bubbling liquid tanks, soft squelches",
+  "model_parameters": {
+   "duration_seconds": 22,
+   "prompt_influence": 0.3,
+   "loop": false
+  },
+  "generated": "2026-12-15",
+  "turn": 4
+ },
+ "amb_verse": {
+  "generation_id": "E5kPPIn9Q2hQ1lWU6U5J",
+  "credits": 37,
+  "seconds": 22,
+  "flow_id": "3jOmPvrjWMphsQEldbTm",
+  "flow_node_id": "dZO5IN6A59cfED5wez8o",
+  "model_id": "eleven_text_to_sound_v3",
+  "prompt": "Outer space void, deep resonant cosmic drone with shimmering crystal tones",
+  "model_parameters": {
+   "duration_seconds": 22,
+   "prompt_influence": 0.3,
+   "loop": false
+  },
+  "generated": "2026-12-15",
+  "turn": 4
+ },
+ "amb_rooftop": {
+  "generation_id": "dUKROdkRQs2brUyJVYjk",
+  "credits": 37,
+  "seconds": 22,
+  "flow_id": "3jOmPvrjWMphsQEldbTm",
+  "flow_node_id": "6NZaN7tljEu3xWmR4O6D",
+  "model_id": "eleven_text_to_sound_v3",
+  "prompt": "City rooftop at dusk, strong wind gusts, distant traffic far below, humming air vents",
+  "model_parameters": {
+   "duration_seconds": 22,
+   "prompt_influence": 0.3,
+   "loop": false
+  },
+  "generated": "2026-12-15",
+  "turn": 4
+ },
+ "amb_codebreak": {
+  "generation_id": "OEA7Qdz6qvi6GMUMCpMb",
+  "credits": 37,
+  "seconds": 22,
+  "flow_id": "3jOmPvrjWMphsQEldbTm",
+  "flow_node_id": "m1Y0kSLLQgRNIOiKPm9O",
+  "model_id": "eleven_text_to_sound_v3",
+  "prompt": "Inside a vast digital shaft, electrical hum, data chirps and glitchy beeps over a low machine drone",
+  "model_parameters": {
+   "duration_seconds": 22,
+   "prompt_influence": 0.3,
+   "loop": false
+  },
+  "generated": "2026-12-15",
+  "turn": 4
  }
 }

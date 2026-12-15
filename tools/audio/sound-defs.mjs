@@ -21,7 +21,7 @@ export const GROUP_DEFAULTS = {
   world:    { bus: 'sfx',      group: 'world',  priority: 40, maxInstances: 2, pitchJitter: 0.02, scope: 'boot',        influence: 0.6, kind: 'sfx' },
   boss:     { bus: 'sfx',      group: 'boss',   priority: 90, maxInstances: 2, pitchJitter: 0.03, scope: 'boss:shared', influence: 0.5, kind: 'sfx' },
   bar:      { bus: 'sfx',      group: 'boss',   priority: 90, maxInstances: 3, pitchJitter: 0.04, scope: 'boss:12',     influence: 0.5, kind: 'sfx' },
-  ambience: { bus: 'ambience', group: 'ambience', priority: 10, maxInstances: 1, pitchJitter: 0,  scope: 'level',       influence: 0.3, kind: 'ambience' },
+  ambience: { bus: 'ambience', group: 'ambience', priority: 10, maxInstances: 1, pitchJitter: 0,  scope: 'level',       influence: 0.3, kind: 'ambience', loop: true },
 };
 
 export const SOUNDS = [
