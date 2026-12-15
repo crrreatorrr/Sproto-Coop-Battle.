@@ -283,7 +283,7 @@ the index once per session (§9.5). `files` are relative to `public/`.
 | `files` | `[ogg, m4a]` | Take 1 | all |
 | `variants` / `variantFiles` | number / `[[ogg, m4a], ...]` | Takes on disk / every take when more than one | all / 28 |
 | `plannedVariants` / `pendingVariants` | number / string[] | Target take count / takes not generated yet | 32 / 3 |
-| `loop` | boolean | Looping buffer | all |
+| `loop` | boolean | Looping buffer. True for music loops, every ambience bed (the `ambience` group default) and `*_loop` ids; `audio-coverage.test.js` enforces it | all |
 | `priority`, `maxInstances` | number | Voice priority (higher steals lower); per-id cap | all |
 | `gainDb` | number | Static trim | all |
 | `pitchJitter` | number | ± fraction for `playbackRate` (0 for music, ambience, UI) | all |

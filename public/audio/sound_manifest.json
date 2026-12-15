@@ -6942,7 +6942,7 @@
     "audio/ambience/amb_marina.m4a"
    ],
    "variants": 1,
-   "loop": false,
+   "loop": true,
    "priority": 10,
    "maxInstances": 1,
    "gainDb": 0,
@@ -6977,7 +6977,7 @@
     "audio/ambience/amb_bar.m4a"
    ],
    "variants": 1,
-   "loop": false,
+   "loop": true,
    "priority": 10,
    "maxInstances": 1,
    "gainDb": 0,
@@ -7017,7 +7017,7 @@
     "audio/ambience/amb_mudline.m4a"
    ],
    "variants": 1,
-   "loop": false,
+   "loop": true,
    "priority": 10,
    "maxInstances": 1,
    "gainDb": 0,
@@ -7052,7 +7052,7 @@
     "audio/ambience/amb_ranch.m4a"
    ],
    "variants": 1,
-   "loop": false,
+   "loop": true,
    "priority": 10,
    "maxInstances": 1,
    "gainDb": 0,
@@ -7087,7 +7087,7 @@
     "audio/ambience/amb_neon.m4a"
    ],
    "variants": 1,
-   "loop": false,
+   "loop": true,
    "priority": 10,
    "maxInstances": 1,
    "gainDb": 0,
@@ -7122,7 +7122,7 @@
     "audio/ambience/amb_circuit.m4a"
    ],
    "variants": 1,
-   "loop": false,
+   "loop": true,
    "priority": 10,
    "maxInstances": 1,
    "gainDb": 0,
@@ -7157,7 +7157,7 @@
     "audio/ambience/amb_moonkeep.m4a"
    ],
    "variants": 1,
-   "loop": false,
+   "loop": true,
    "priority": 10,
    "maxInstances": 1,
    "gainDb": 0,
@@ -7192,7 +7192,7 @@
     "audio/ambience/amb_crown.m4a"
    ],
    "variants": 1,
-   "loop": false,
+   "loop": true,
    "priority": 10,
    "maxInstances": 1,
    "gainDb": 0,
@@ -7227,7 +7227,7 @@
     "audio/ambience/amb_hatchery.m4a"
    ],
    "variants": 1,
-   "loop": false,
+   "loop": true,
    "priority": 10,
    "maxInstances": 1,
    "gainDb": 0,
@@ -7262,7 +7262,7 @@
     "audio/ambience/amb_verse.m4a"
    ],
    "variants": 1,
-   "loop": false,
+   "loop": true,
    "priority": 10,
    "maxInstances": 1,
    "gainDb": 0,
@@ -7297,7 +7297,7 @@
     "audio/ambience/amb_rooftop.m4a"
    ],
    "variants": 1,
-   "loop": false,
+   "loop": true,
    "priority": 10,
    "maxInstances": 1,
    "gainDb": 0,
@@ -7332,7 +7332,7 @@
     "audio/ambience/amb_codebreak.m4a"
    ],
    "variants": 1,
-   "loop": false,
+   "loop": true,
    "priority": 10,
    "maxInstances": 1,
    "gainDb": 0,

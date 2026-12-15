@@ -74,7 +74,7 @@ for (const [id, group, dur, prompt, triggers, o = {}] of SOUNDS) {
     return { generator: 'elevenlabs', model: SFX_MODEL, prompt: n ? n.prompt : null, settings: params, flow_id: FLOW, generation_id: r.generation_id || null, credits: r.credits ?? null };
   };
   const entry = {
-    id, bus: d.bus, group: d.group, files: variantFiles[0], variants: shipped, loop: !!o.loop,
+    id, bus: d.bus, group: d.group, files: variantFiles[0], variants: shipped, loop: !!d.loop,
     priority: d.priority, maxInstances: d.maxInstances, gainDb: o.gainDb || 0, pitchJitter: d.pitchJitter,
     scope: d.scope === 'level' ? undefined : d.scope, triggers,
     status: o.status || 'new', fallback: o.fallback || null,

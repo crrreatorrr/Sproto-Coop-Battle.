@@ -206,4 +206,7 @@ if (missing.length) console.log('audio-coverage: ' + missing.length + ' sounds n
 assert.deepStrictEqual(unrouted, [], 'sim events with no manifest sound and not on IGNORE');
 assert.deepStrictEqual(unresolved.map(c => c.join(' > ')), [], 'trigger chains with no manifest sound and not on IGNORE');
 assert.deepStrictEqual(unreachable, [], 'manifest triggers no router chain produces');
+// ---- 5. beds, *_loop ids and music loops are flagged loop (a bed without it plays once, then silence) ----
+const mustLoop = s => s.group === 'ambience' || /_loop$/.test(s.id) || s.group === 'music';
+assert.deepStrictEqual(manifest.sounds.filter(s => mustLoop(s) && !s.loop).map(s => s.id), [], 'looping sounds without loop: true');
 console.log('audio-coverage OK');
