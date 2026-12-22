@@ -2,6 +2,8 @@
 'use strict';
 
 const assert = require('assert');
+const fs = require('fs');
+const path = require('path');
 const Story = require('../public/js/story.js');
 
 global.MANIFEST = {
@@ -153,6 +155,16 @@ assert.strictEqual(covered[0].fid, 4);
 assert.strictEqual(covered[1].fid, 0);
 assert.strictEqual(covered[2].fid, 3);
 assert.strictEqual(covered[3].fid, 5);
+// SCB-L19: a fighter the player chose for a CPU seat is kept; the untouched seats give way.
+const chosen = Story.coverOriginals([
+  { fid: 1, ctrl: 'local', name: 'VAMP' },
+  { fid: 6, ctrl: 'cpu', name: 'Picked', picked: true },
+  { fid: 2, ctrl: 'cpu', name: 'Red Kev' },
+  { fid: 5, ctrl: 'cpu', name: 'Dumpstar', picked: true },
+]);
+assert.deepStrictEqual(chosen.map(row => row.fid), [1, 6, 0, 5]);
+// SCB-L24: bosses have no danger stripes any more.
+assert.ok(!/stripe/i.test(fs.readFileSync(path.join(__dirname, '../public/js/story.js'), 'utf8')));
 
 const humans = [seat(0, 'local'), seat(1, 'local'), seat(5, 'cpu'), seat(4, 'cpu')];
 const barks = run({ humans: 2 });

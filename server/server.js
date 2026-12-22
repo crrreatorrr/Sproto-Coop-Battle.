@@ -72,6 +72,14 @@ const limits = {
   maxAbuse: 8,
   maxName: 12,
   maxUrl: 2048,
+  // A browser answers pings by itself, in a hidden tab too, so only a dead link stays silent this
+  // long. The host already reads a quiet guest as idle after a second.
+  pingMs: 5000,
+  deadMs: 25000,
+  // Unsent bytes for one client: above the first a snapshot is skipped (the next one replaces it),
+  // above the second the client is not reading at all and is dropped.
+  softBuffer: 256 * 1024,
+  hardBuffer: 2 * 1024 * 1024,
 };
 
 const rooms = new Map();
@@ -298,8 +306,35 @@ function newCode() {
 }
 
 const send = (ws, msg) => {
-  if (ws && ws.readyState === 1) ws.send(typeof msg === 'string' ? msg : JSON.stringify(msg));
+  if (!ws || ws.readyState !== 1) return;
+  if (ws.bufferedAmount > limits.hardBuffer) { ws.terminate(); return; }
+  ws.send(typeof msg === 'string' ? msg : JSON.stringify(msg));
 };
+
+// A slow guest skips snapshots instead of falling further behind. Their events go out with the
+// next one it gets, so it still hears a boss fall or a stage clear.
+const MAX_EVENTS = 64;
+function sendSnap(ws, out) {
+  if (ws.bufferedAmount > limits.softBuffer) {
+    ws.missedEv = (ws.missedEv || []).concat(out.ev).slice(-MAX_EVENTS);
+    return;
+  }
+  if (ws.missedEv) { out = Object.assign({}, out, { ev: ws.missedEv.concat(out.ev).slice(-MAX_EVENTS) }); ws.missedEv = null; }
+  send(ws, out);
+}
+
+// Heartbeat: a link that died without closing (Wi-Fi gone, laptop asleep) is dropped, which frees
+// its seat or tells its guests that the host left.
+let beatAt = 0;
+function beat(now) {
+  const slept = beatAt && now - beatAt > limits.pingMs * 3; // this process was suspended: nobody could answer
+  beatAt = now;
+  for (const ws of allSockets) {
+    if (slept) ws.seenAt = now;
+    if (now - ws.seenAt > limits.deadMs) ws.terminate();
+    else if (ws.readyState === 1) ws.ping();
+  }
+}
 
 function devOk(value) { return typeof value === 'string' && DEV_RE.test(value); }
 
@@ -358,7 +393,7 @@ function sanitizeHost(msg) {
     if (!msg.s || typeof msg.s !== 'object' || Array.isArray(msg.s)) return null;
     if (msg.slots != null && (!Array.isArray(msg.slots) || msg.slots.length !== 4)) return null;
     if (msg.ev != null && !Array.isArray(msg.ev)) return null;
-    const ev = (msg.ev || []).filter(item => typeof item === 'string' && item.length > 0 && item.length <= 24).slice(0, 64);
+    const ev = (msg.ev || []).filter(item => typeof item === 'string' && item.length > 0 && item.length <= 24).slice(0, MAX_EVENTS);
     return { t: 'snap', s: msg.s, ev, slots: msg.slots || null, practice: true, economy: 'none' };
   }
   return null;
@@ -392,6 +427,8 @@ wss.on('connection', (ws, req) => {
   ws.room = null;
   ws.isHost = false;
   ws.abuse = 0;
+  ws.seenAt = Date.now();
+  ws.on('pong', () => { ws.seenAt = Date.now(); });
   ws.on('error', () => {});
   ws.on('close', () => {
     allSockets.delete(ws);
@@ -410,6 +447,7 @@ wss.on('connection', (ws, req) => {
     }
   });
   ws.on('message', (raw, isBinary) => {
+    ws.seenAt = Date.now();
     if (isBinary) { ws.close(1008, 'binary'); return; }
     const text = typeof raw === 'string' ? raw : raw.toString('utf8');
     if (text.length > limits.maxPayload) { ws.close(1009, 'too big'); return; }
@@ -469,12 +507,13 @@ wss.on('connection', (ws, req) => {
       if (!allowSocket(ws, bucket, rate, burst)) return;
       const out = sanitizeHost(msg);
       if (!out) { noteAbuse(ws); return; }
+      const forward = out.t === 'snap' ? sendSnap : send;
       if (msg.to != null) {
         const target = msg.to;
         if (!Number.isInteger(target) || !room.guests.has(target)) { noteAbuse(ws); return; }
-        send(room.guests.get(target), out);
+        forward(room.guests.get(target), out);
       } else {
-        for (const guest of room.guests.values()) send(guest, out);
+        for (const guest of room.guests.values()) forward(guest, out);
       }
       return;
     }
@@ -491,6 +530,9 @@ wss.on('connection', (ws, req) => {
     send(room.host, out);
   });
 });
+
+const heart = setInterval(() => beat(Date.now()), limits.pingMs);
+heart.unref(); // the listening server keeps the process alive, not this
 
 function resetForTests() {
   for (const sock of allSockets) {
@@ -546,4 +588,5 @@ module.exports = {
   setLimitsForTests,
   restoreLimits,
   listen,
+  beat,
 };

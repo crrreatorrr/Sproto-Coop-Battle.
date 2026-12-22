@@ -18,6 +18,8 @@ const ALPHABET = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ';
 const BANNED_TYPES = { god: 1, stage: 1, state: 1, seed: 1, earn: 1, score: 1, pause: 1, snapshot: 1, result: 1 };
 const BANNED_KEYS = ['god', 'stage', 'state', 'seed', 'earn', 'score', 'pause', 'snapshot', 'result', 'hp', 'lives', 'ctrl'];
 const RECONNECT_LOOPS = 15 * 20;
+const LOOP_MS = 50;
+const MAX_MSGS_PER_TICK = 16; // CoopProto.MAX_MSGS_PER_TICK: per account and loop; a batch counts each item
 
 function loadGame() {
   if (global.CoopProtocol && global.Sim && global.MANIFEST) {
@@ -94,6 +96,7 @@ function createAuthorityMatch(opts) {
     accounts: {},
     present: {},
     inbox: {},
+    queue: [],
     out: [],
     ledgerWrites: 0,
     endReason: '',
@@ -293,6 +296,34 @@ function createAuthorityMatch(opts) {
 
   function command(presence) { return reject(presence, 'rejected'); }
 
+  // Nakama hands a match its messages at the start of the next loop, so INPUT and PING wait here
+  // and are read by ingest() against the tick of that loop, as coop_match.ts does.
+  function queue(presence, op, msg, rawLen) { state.queue.push({ presence: presence, op: op, msg: msg, rawLen: rawLen || 0 }); }
+  function ingest(now) {
+    const counts = {};
+    for (const row of state.queue.splice(0)) {
+      const who = row.presence.userId;
+      const batch = row.op === OP.INPUT && opts.features && row.msg && row.msg.t === 'inputs';
+      counts[who] = (counts[who] || 0) + 1;
+      if (counts[who] > MAX_MSGS_PER_TICK) { reject(row.presence, 'rate'); continue; }
+      if (row.op === OP.PING) {
+        emit(row.presence, OP.PONG, { t: 'pong', c: row.msg && row.msg.c, s: state.loop, rewards: 0 });
+        continue;
+      }
+      if (!batch) { input(row.presence, row.msg, now, row.rawLen); continue; }
+      if (Array.isArray(row.msg.batch) && row.msg.batch.length > 1) counts[who] += row.msg.batch.length - 1;
+      if (counts[who] > MAX_MSGS_PER_TICK) { reject(row.presence, 'rate'); continue; }
+      const split = CoopProtocol.splitInputBatch(row.msg);
+      if (!split.ok) {
+        if (opts.wire) opts.wire.batchRejects += 1;
+        reject(row.presence, split.reason || 'batch');
+        continue;
+      }
+      if (opts.wire) { opts.wire.batches += 1; opts.wire.batchItems += split.inputs.length; }
+      for (const item of split.inputs) input(row.presence, item, now, JSON.stringify(item).length);
+    }
+  }
+
   function leave(presence) {
     const account = state.accounts[presence.userId];
     const current = state.present[presence.userId];
@@ -354,7 +385,8 @@ function createAuthorityMatch(opts) {
 
   function loop(now) {
     state.loop++;
-    const clock = typeof now === 'number' ? now : state.loop * 50;
+    const clock = typeof now === 'number' ? now : state.loop * LOOP_MS;
+    ingest(clock);
     if (state.phase === 'lobby') tryStart();
     if (state.phase !== 'playing') return drain();
     let released = false;
@@ -384,6 +416,22 @@ function createAuthorityMatch(opts) {
         for (const id of Object.keys(bucket)) groups[n - tick - 1].push(bucket[id]);
         delete state.inbox[frame];
       } else if (n <= tick) delete state.inbox[frame];
+    }
+    // With one account per substep the hub steps the whole loop through stepLoop: one refused
+    // frame makes all three neutral. Several accounts on a substep are applied one by one.
+    if (groups.every(group => group.length < 2)) {
+      const triple = groups.map(group => group[0] || null);
+      const stepped = CoopProtocol.stepLoop(session, triple, clock);
+      if (!stepped.ok) {
+        for (const msg of triple) {
+          const who = msg && state.present[msg.accountId];
+          if (who) reject(who, stepped.reason);
+        }
+        if (!CoopProtocol.stepLoop(session, [null, null, null], clock).ok) throw new Error('sim');
+      }
+      if (session.state.events && session.state.events.length) session.state.events.length = 0;
+      if (session.loops % 2 === 0) emit(null, OP.SNAPSHOT, CoopProtocol.snapshotEnvelope(session));
+      return drain();
     }
     for (let step = 0; step < 3; step++) {
       const decoded = [];
@@ -434,7 +482,7 @@ function createAuthorityMatch(opts) {
     return { saved: saved, events: drain() };
   }
 
-  return { state: state, hello: hello, ready: ready, release: release, input: input, command: command, leave: leave, loop: loop, life: life, seatView: seatView, drain: drain, checkpoint: checkpoint, shutdown: shutdown, rosterAllows: rosterAllows };
+  return { state: state, hello: hello, ready: ready, release: release, input: input, queue: queue, command: command, leave: leave, loop: loop, life: life, seatView: seatView, drain: drain, checkpoint: checkpoint, shutdown: shutdown, rosterAllows: rosterAllows };
 }
 
 function createStandin(opts) {
@@ -458,9 +506,19 @@ function createStandin(opts) {
     const j = span ? (Math.random() * 2 - 1) * span : 0;
     return Math.max(0, base + j);
   }
-  function delay(fn) { setTimeout(fn, oneWay()); }
+  // A socket is one ordered stream per direction: jitter can hold a message back, never reorder it.
+  function lane() {
+    const waiting = [];
+    let last = 0;
+    return fn => {
+      const now = performance.now();
+      last = Math.max(last, now + oneWay());
+      waiting.push(fn);
+      setTimeout(() => waiting.shift()(), last - now);
+    };
+  }
   function send(ws, env) {
-    delay(() => { if (ws.readyState === 1) ws.send(JSON.stringify(env)); });
+    ws.down(() => { if (ws.readyState === 1) ws.send(JSON.stringify(env)); });
   }
   function presenceWire(p) { return { user_id: p.userId, session_id: p.sessionId, username: p.username }; }
   function snapshotFor(ws, envelope) {
@@ -531,7 +589,7 @@ function createStandin(opts) {
       }
       const names = {};
       names[presence.userId] = presence.username;
-      const match = createAuthorityMatch({ id: 'room-' + seq, privateRoom: true, code: code, names: names });
+      const match = createAuthorityMatch({ id: 'room-' + seq, privateRoom: true, code: code, names: names, features: features, wire: wire });
       matches.set(match.state.id, match);
       codes.set(code, { id: match.state.id, expires: Date.now() + 600000 });
       return { matchId: match.state.id, code: code, protocol: PROTOCOL, fingerprint: FINGERPRINT, rewards: 0, hostTakeover: 0, ttlS: 600 };
@@ -549,7 +607,7 @@ function createStandin(opts) {
       if (!saved) return { error: 'checkpoint_missing', message: 'No checkpoint' };
       if (!saved.accounts[presence.userId]) return { error: 'not_in_roster', message: 'Not a member of that run' };
       seq += 1;
-      const match = createAuthorityMatch({ id: 'resume-' + seq, privateRoom: true, seed: saved.seed, restore: saved });
+      const match = createAuthorityMatch({ id: 'resume-' + seq, privateRoom: true, seed: saved.seed, restore: saved, features: features, wire: wire });
       matches.set(match.state.id, match);
       checkpoints.set(savedMatchId(saved), saved);
       return { matchId: match.state.id, rewards: 0, hostTakeover: 0, protocol: PROTOCOL, fingerprint: FINGERPRINT };
@@ -570,7 +628,7 @@ function createStandin(opts) {
     const ids = batch.map(row => row.presence.userId);
     const names = {};
     batch.forEach(row => { names[row.presence.userId] = row.presence.username; });
-    const match = createAuthorityMatch({ id: 'queue-' + seq, privateRoom: false, roster: ids, names: names });
+    const match = createAuthorityMatch({ id: 'queue-' + seq, privateRoom: false, roster: ids, names: names, features: features, wire: wire });
     matches.set(match.state.id, match);
     batch.forEach(row => {
       const users = batch.map(item => ({ presence: presenceWire(item.presence), string_properties: item.props, numeric_properties: {} }));
@@ -606,6 +664,8 @@ function createStandin(opts) {
     if (!user.uid) { ws.close(4001, 'unauthorized'); return; }
     seq += 1;
     ws.presence = { userId: user.uid, sessionId: 'sess-' + seq, username: String(user.usn || user.uid).slice(0, 16), ws: ws };
+    ws.up = lane();
+    ws.down = lane();
     sockets.add(ws);
     ws.on('message', raw => {
       let env;
@@ -658,35 +718,21 @@ function createStandin(opts) {
         return;
       }
       if (env.match_data_send) {
-        const wait = oneWay();
-        setTimeout(() => {
+        ws.up(() => {
           const match = matches.get(String(env.match_data_send.match_id || ''));
           if (!match || ws.readyState !== 1) return;
           const op = Number(env.match_data_send.op_code || 0);
           let msg = {};
           try { msg = JSON.parse(Buffer.from(String(env.match_data_send.data || ''), 'base64').toString()); } catch (err) { msg = null; }
           const rawLen = msg ? JSON.stringify(msg).length : 99999;
-          if (op === OP.PING) {
-            match.state.out.push({ to: ws.presence, op: OP.PONG, body: { t: 'pong', c: msg && msg.c, s: match.state.loop, rewards: 0 } });
-          } else if (op === OP.COMMAND) match.command(ws.presence);
+          if (op === OP.PING || (op === OP.INPUT && msg)) match.queue(ws.presence, op, msg, rawLen);
+          else if (op === OP.COMMAND) match.command(ws.presence);
           else if (!msg) match.state.out.push({ to: ws.presence, op: OP.REJECT, body: { t: 'reject', reason: 'schema', rewards: 0, hostTakeover: 0 } });
           else if (op === OP.HELLO) match.hello(ws.presence, msg);
           else if (op === OP.READY) match.ready(ws.presence);
           else if (op === OP.RELEASE) match.release(ws.presence, msg);
-          else if (op === OP.INPUT && features && msg.t === 'inputs') {
-            const split = CoopProtocol.splitInputBatch(msg);
-            if (!split.ok) {
-              wire.batchRejects += 1;
-              match.state.out.push({ to: ws.presence, op: OP.REJECT, body: { t: 'reject', reason: split.reason || 'rejected', rewards: 0, hostTakeover: 0 } });
-            } else {
-              wire.batches += 1;
-              wire.batchItems += split.inputs.length;
-              const now = Date.now();
-              for (const item of split.inputs) match.input(ws.presence, item, now, JSON.stringify(item).length);
-            }
-          } else if (op === OP.INPUT) match.input(ws.presence, msg, Date.now(), rawLen);
           deliver(match, match.drain());
-        }, wait);
+        });
       }
     });
     ws.on('close', () => {
@@ -696,7 +742,19 @@ function createStandin(opts) {
     });
   });
   let paused = false;
-  const timer = setInterval(() => {
+  // Like Nakama's ticker: loops stay on a fixed 50 ms grid, and one that comes too late is skipped.
+  let timer = null;
+  let nextLoop = performance.now() + LOOP_MS;
+  function tick() {
+    const now = performance.now();
+    nextLoop += LOOP_MS * Math.max(1, Math.ceil((now - nextLoop) / LOOP_MS));
+    timer = setTimeout(tick, nextLoop - now);
+    if (timer.unref) timer.unref();
+    runLoops();
+  }
+  timer = setTimeout(tick, LOOP_MS);
+  if (timer.unref) timer.unref();
+  function runLoops() {
     // A Playwright round trip is long enough for a power pickup. Callers freeze
     // the loop while they sample life, so that pickup is not blamed on reconnect.
     if (paused) return;
@@ -706,8 +764,7 @@ function createStandin(opts) {
       const events = match.loop(Date.now());
       deliver(match, events);
     }
-  }, 50);
-  if (timer.unref) timer.unref();
+  }
   function shutdownMatch(id) {
     const match = matches.get(id);
     if (!match) return null;
@@ -720,7 +777,7 @@ function createStandin(opts) {
   return {
     latency: latency, matches: matches, ledgerWrites: ledgerWrites, checkpoints: checkpoints, wire: wire,
     listen: () => new Promise(resolve => server.listen(0, '127.0.0.1', () => resolve(server.address().port))),
-    close: () => new Promise(resolve => { clearInterval(timer); wss.close(); server.close(() => resolve()); }),
+    close: () => new Promise(resolve => { clearTimeout(timer); wss.close(); server.close(() => resolve()); }),
     drop: userId => new Promise(resolve => {
       let pending = 0;
       for (const ws of sockets) {
@@ -821,7 +878,7 @@ async function choose(page, item) {
 }
 
 async function main() {
-  const out = path.resolve(process.argv[2] || path.join(__dirname, 'artifacts'));
+  const out = path.resolve(process.argv[2] || path.join(__dirname, 'artifacts', 'run'));
   fs.mkdirSync(out, { recursive: true });
   const { chromium } = require('playwright');
   // The hub advertises features.inputBatch and snapshotDelta, so this run does too.
@@ -902,7 +959,6 @@ async function main() {
         sent: window.SprotoApp.authority.state.lastSentFrame,
         serverTick: window.SprotoApp.authority.state.serverTick,
         seq: window.SprotoApp.authority.state.seq,
-        bias: window.SprotoApp.authority.state.bias,
       };
     }, startX);
     moved.held = held;
@@ -1111,7 +1167,7 @@ async function gameLogin(base, label) {
 }
 
 async function runReal(nakama) {
-  const out = path.resolve(process.argv[2] && !process.argv[2].startsWith('--') ? process.argv[2] : path.join(__dirname, 'artifacts'));
+  const out = path.resolve(process.argv[2] && !process.argv[2].startsWith('--') ? process.argv[2] : path.join(__dirname, 'artifacts', 'run'));
   fs.mkdirSync(out, { recursive: true });
   const versionProbe = await gameLogin(nakama, 'probe');
   const version = await nakamaRpc(nakama, 'coop.version', {}, versionProbe.token);

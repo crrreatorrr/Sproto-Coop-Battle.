@@ -16,17 +16,34 @@
 const KEY = 'sproto-coop-progress-v1';
 const SETTINGS_KEY = 'sproto-coop-settings-v1';
 const STAGES = root.MANIFEST ? root.MANIFEST.bosses.length : 13;
+// A newer build may have more stages. Its saves keep their numbers here, up to this many, so that
+// playing this build for a while never cuts them down; no stage past STAGES can be reached here.
+const MAX_STAGES = 30;
 const int = (v, lo, hi, d) => (Number.isInteger(v) && v >= lo && v <= hi ? v : d);
-const ALL_CLEARS = (1 << STAGES) - 1;
 // Old saves only tracked the deepest stage reached and the best run.
-const legacyClears = data => data.best && data.best.victory ? (1 << Math.min(STAGES, data.best.stage)) - 1 : (1 << (data.unlocked - 1)) - 1;
-const weaponClears = data => int(data.weaponClears, 0, ALL_CLEARS, legacyClears(data));
+const legacyClears = data => data.best && data.best.victory ? (1 << Math.min(MAX_STAGES, data.best.stage)) - 1 : (1 << (data.unlocked - 1)) - 1;
+// Clearing a stage opens the next, so a cleared stage past the unlocked ones is not a real save.
+const weaponClears = data => int(data.weaponClears, 0, (1 << Math.max(STAGES, data.unlocked)) - 1, legacyClears(data));
 function withClears(data, cleared) {
   if (cleared === legacyClears(data)) delete data.weaponClears;
   else data.weaponClears = cleared;
   return data;
 }
 function blank() { return { unlocked: 1, best: null }; }
+// Tells the game once per page load that something could not be saved: 'full' (no space left) or
+// 'blocked' (no storage at all). A listener added later still hears it. The controller settings
+// and the sound settings report here too.
+let failure = null, told = false, onFail = null;
+function tellFail() {
+  if (!failure || told || !onFail) return;
+  told = true;
+  try { onFail(failure); } catch (err) { /* a notice never blocks saving */ }
+}
+function saveFailed(err) {
+  if (!failure) failure = err && (/quota/i.test(err.name + ' ' + err.message) || err.code === 22) ? 'full' : 'blocked';
+  tellFail();
+}
+function onSaveFailed(fn) { onFail = fn; tellFail(); }
 function defaultStore() { try { return root.localStorage || null; } catch (err) { return null; } }
 function readJson(store, key) {
   try { return store ? JSON.parse(store.getItem(key) || 'null') : null; } catch (err) { return null; }
@@ -36,13 +53,13 @@ function readJson(store, key) {
 function normalize(raw) {
   const out = blank();
   if (!raw || typeof raw !== 'object') return out;
-  out.unlocked = int(raw.unlocked, 1, STAGES, 1);
+  out.unlocked = int(raw.unlocked, 1, MAX_STAGES, 1);
   const b = raw.best;
   if (b && typeof b === 'object' && Number.isInteger(b.stage)) {
-    out.best = { stage: int(b.stage, 1, STAGES, 1), score: int(b.score, 0, 1e12, 0), ticks: int(b.ticks, 0, 1e9, 0), victory: b.victory === true };
+    out.best = { stage: int(b.stage, 1, MAX_STAGES, 1), score: int(b.score, 0, 1e12, 0), ticks: int(b.ticks, 0, 1e9, 0), victory: b.victory === true };
   }
   if (out.best && out.best.victory) out.unlocked = Math.max(out.unlocked, Math.min(STAGES, out.best.stage + 1));
-  return withClears(out, int(raw.weaponClears, 0, ALL_CLEARS, legacyClears(out)));
+  return withClears(out, weaponClears({ ...out, weaponClears: raw.weaponClears }));
 }
 // Orders two runs, positive when a is the better one: a win beats any loss, then the furthest
 // stage, then the higher score, then the faster run. Zero only when all four are equal, so the
@@ -112,7 +129,11 @@ function loadSettings(store) {
 }
 function saveSettings(settings, store) {
   const st = store === undefined ? defaultStore() : store;
-  try { if (st) st.setItem(SETTINGS_KEY, JSON.stringify({ freePlay: settings.freePlay === true })); return true; } catch (err) { return false; }
+  try {
+    if (st) st.setItem(SETTINGS_KEY, JSON.stringify({ freePlay: settings.freePlay === true }));
+    else saveFailed();
+    return true;
+  } catch (err) { saveFailed(err); return false; }
 }
 
 // The game's one progress store. Every change goes through update(). Before the hub SDK loads it
@@ -125,11 +146,12 @@ function createStore(opts) {
   const storage = opts.storage === undefined ? defaultStore() : opts.storage;
   const listeners = new Set();
   let sdkStore = null;
+  let syncedAs = null; // the player whose cloud save this tab has read and merged
   let pending = !!opts.hubVisit;
   let persistent = !!storage;
   const readDevice = () => normalize(readJson(storage, KEY));
   function writeDevice(value) {
-    try { if (!storage) throw new Error('no storage'); storage.setItem(KEY, JSON.stringify(value)); persistent = true; } catch (err) { persistent = false; }
+    try { if (!storage) throw new Error('no storage'); storage.setItem(KEY, JSON.stringify(value)); persistent = true; } catch (err) { persistent = false; saveFailed(err); }
   }
   let value = pending ? blank() : readDevice();
   const emit = () => { listeners.forEach(fn => { try { fn(); } catch (err) { /* a listener never blocks progress */ } }); };
@@ -140,7 +162,12 @@ function createStore(opts) {
     persistent: () => (sdkStore ? sdkStore.persistent() : persistent),
     sdkLoaded: () => !!sdkStore,
     update(advance) {
-      if (sdkStore) return sdkStore.update(advance);
+      if (sdkStore) {
+        const next = sdkStore.update(advance);
+        // An account's progress still reaches the cloud; the device has only this browser.
+        if (sdkStore.owner().kind === 'device' && (!storage || !sdkStore.persistent())) saveFailed(storage ? { name: 'QuotaExceededError' } : null);
+        return next;
+      }
       if (!pending) value = merge(value, readDevice());
       value = merge(value, normalize(advance(value)));
       if (!pending) writeDevice(value);
@@ -176,6 +203,19 @@ function createStore(opts) {
     // Only the SDK store can hold an account's progress: without it there is nothing to attach to.
     attach(sdk, playerId) { return sdkStore ? sdkStore.attach(sdk, playerId) : Promise.resolve(); },
     flush() { return sdkStore ? sdkStore.flush() : Promise.resolve(); },
+    // The page is going away (RETURN TO BAR, pagehide), too late for a round trip. An account's
+    // unsaved progress goes out as one keepalive save, but only once this tab has merged the
+    // cloud copy: before that it could write over more than it knows. It stays marked unsynced, so
+    // the next visit merges it again, which adds nothing twice. Progress held for a player who was
+    // never known stays with this browser, as after a visit without a session.
+    saveOnExit() {
+      const o = this.owner();
+      if (o.kind === 'pending') {
+        if (JSON.stringify(this.get()) !== JSON.stringify(blank())) this.release();
+        return false;
+      }
+      return !!(sdkStore && sdkStore.flushKeepalive && o.kind === 'account' && o.playerId === syncedAs && sdkStore.flushKeepalive());
+    },
     useSdk(HubSDK) {
       if (sdkStore || !HubSDK || typeof HubSDK.createProgressStore !== 'function') return !!sdkStore;
       const options = { key: KEY, model };
@@ -188,6 +228,7 @@ function createStore(opts) {
         next.update(() => earned); // while held, update only merges in memory
       }
       sdkStore = next;
+      next.subscribe(() => { if (next.sync() === 'synced') syncedAs = next.owner().playerId; });
       next.subscribe(emit);
       emit();
       return true;
@@ -206,7 +247,7 @@ function clock(ticks) {
   const s = Math.floor(ticks / 60);
   return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
 }
-const Progress = { KEY, SETTINGS_KEY, STAGES, blank, normalize, merge, model, compare, better, recordRun, clearStage, clearToast, serverTierToast, weaponTier, isOpen, loadSettings, saveSettings, createStore, summarize, clock };
+const Progress = { KEY, SETTINGS_KEY, STAGES, blank, normalize, merge, model, compare, better, recordRun, clearStage, clearToast, serverTierToast, weaponTier, isOpen, loadSettings, saveSettings, saveFailed, onSaveFailed, createStore, summarize, clock };
 root.Progress = Progress;
 if (typeof module !== 'undefined' && module.exports) module.exports = Progress;
 })(typeof window !== 'undefined' ? window : globalThis);

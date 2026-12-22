@@ -7,20 +7,38 @@ const keys = new Set();
 const tapped = new Set(); // keydowns since the last menu poll, so quick taps between frames still count
 const ignored = new Set(); // keys just bound in the controller settings: ignored until released
 let lastKind = 'keys'; // which device family the player used last, for on-screen prompts
+const typing = t => !!t && (/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName) || t.isContentEditable === true);
+const isBound = code => ['k1', 'k2'].some(dev => DEVICE_CODES[dev].includes(code));
+// A browser or system shortcut (Ctrl+P, Cmd+B), not a game key. Ctrl and the right Alt (AltGr also
+// sets ctrlKey on Windows) can be bound to an action; then holding one is play, not a shortcut.
+function isShortcut(e) {
+  if (/^(Control|Meta|OS)/.test(e.code || '')) return false;
+  return !!e.metaKey || (!!e.ctrlKey && !['ControlLeft', 'ControlRight', 'AltRight'].some(isBound));
+}
 function keyDown(e) {
   lastKind = 'keys';
-  if (e.target && (e.target.tagName === 'INPUT')) return;
+  if (typing(e.target) || isShortcut(e)) return;
   if (ignored.has(e.code)) { if (e.preventDefault) e.preventDefault(); return; }
-  keys.add(e.code); if (!e.repeat) tapped.add(e.code);
-  if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space', 'Slash'].includes(e.code) && e.preventDefault) e.preventDefault();
+  if (!e.repeat) { tapped.add(e.code); strike(e.code); }
+  keys.add(e.code);
+  // A key bound to an action keeps its browser default (Firefox quick find on ' and /) only on a
+  // focused button or link, or with Alt.
+  const free = !e.altKey && !(e.target && /^(BUTTON|A)$/.test(e.target.tagName)) && isBound(e.code);
+  if ((free || ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space', 'Slash'].includes(e.code)) && e.preventDefault) e.preventDefault();
 }
-function keyUp(e) { keys.delete(e.code); ignored.delete(e.code); }
+// macOS sends no keyup for a key released while Cmd is held, so nothing counts as held once Cmd is
+// up. A key that is still down comes back with its next auto-repeat.
+function keyUp(e) {
+  keys.delete(e.code); ignored.delete(e.code);
+  if (/^(Meta|OS)/.test(e.code || '')) letGo();
+}
+function letGo() { keys.clear(); tapped.clear(); for (const dev in struck) struck[dev].clear(); }
 // Drop a key that the controller settings just captured, so it does not also act as a menu press.
-function swallow(code) { keys.delete(code); tapped.delete(code); ignored.add(code); }
+function swallow(code) { keys.delete(code); tapped.delete(code); for (const dev in struck) struck[dev].delete(code); ignored.add(code); }
 if (typeof addEventListener === 'function') {
   addEventListener('keydown', keyDown);
   addEventListener('keyup', keyUp);
-  addEventListener('blur', () => keys.clear());
+  addEventListener('blur', letGo);
 }
 
 // Menu layouts: what each key means on the title, lobby, stage select and pause menu.
@@ -42,9 +60,32 @@ const DEVICE_CODES = {};
 const deviceCodes = () => { for (const dev in LAYOUTS) DEVICE_CODES[dev] = Array.from(new Set(codesOf(LAYOUTS[dev]).concat(codesOf(GAME_LAYOUTS[dev])))); };
 deviceCodes();
 
-function readKeys(layout) {
-  const o = {};
-  for (const k in layout) o[k] = layout[k].some(c => keys.has(c)) ? 1 : 0;
+// A press can start and end between two sim steps. While a side is in play (its read() is being
+// called), each press waits in struck until one read has reported it. If the key went up and down
+// again since a read that saw it down, one read reports it up first, so the sim gets a new edge.
+const struck = { k1: new Map(), k2: new Map() }; // code -> true: report it up once first
+const given = { k1: new Set(), k2: new Set() }; // codes the last read reported down
+const lastRead = { k1: null, k2: null }; // { at, frames }: the last read, and frames ended since
+const LIVE_MS = 120; // longer than two banked input bursts (50 ms)
+let clock = null; // the time of the last poll()
+// 144 Hz has frames without a sim step, 18 fps has several steps in one frame: both stay live.
+// Menus call no read(), so a menu press is never kept for play.
+function inPlay(dev) {
+  const r = lastRead[dev];
+  return !!r && !muted.has(dev) && (r.frames <= 1 || (clock !== null && r.at !== null && clock - r.at < LIVE_MS));
+}
+function strike(code) {
+  for (const dev in struck) if (DEVICE_CODES[dev].includes(code) && inPlay(dev)) struck[dev].set(code, given[dev].has(code) && !keys.has(code));
+}
+function readKeys(dev) {
+  const o = {}, layout = GAME_LAYOUTS[dev], wait = struck[dev], down = new Set();
+  lastRead[dev] = { at: clock, frames: 0 };
+  for (const c of new Set(codesOf(layout))) {
+    if (wait.get(c)) { wait.set(c, false); continue; }
+    if (wait.delete(c) || keys.has(c)) down.add(c);
+  }
+  given[dev] = down;
+  for (const k in layout) o[k] = layout[k].some(c => down.has(c)) ? 1 : 0;
   return o;
 }
 // ---------- gamepads ----------
@@ -58,6 +99,7 @@ const getPads = () => (typeof navigator !== 'undefined' && navigator.getGamepads
 let padPress = false; // a pad button went down this frame
 function poll(now) {
   const pads = getPads();
+  clock = now;
   padPress = false;
   for (let i = 0; i < PADS; i++) {
     const res = P.update(trackers[i], pads[i], now);
@@ -70,19 +112,30 @@ const EMPTY = { l: 0, r: 0, u: 0, d: 0, a: 0, j: 0, s: 0, p: 0, start: 0 };
 // Held gameplay bits for one device (the sim and the online input mask read this).
 function read(dev) {
   if (muted.has(dev)) return Object.assign({}, EMPTY);
-  if (GAME_LAYOUTS[dev]) return readKeys(GAME_LAYOUTS[dev]);
+  if (GAME_LAYOUTS[dev]) return readKeys(dev);
   if (isPad(dev)) return Object.assign({}, padGame[+dev.slice(2)] || EMPTY);
   return Object.assign({}, EMPTY);
 }
 // While a device drives the pause menu its gameplay bits read as idle.
-function setMuted(dev, on) { if (on) muted.add(dev); else muted.delete(dev); }
+function setMuted(dev, on) {
+  if (on) muted.add(dev); else muted.delete(dev);
+  if (struck[dev]) struck[dev].clear();
+}
 // Ignore whatever this pad holds now until it is released (after closing a menu, after joining).
-function latch(dev) { if (isPad(dev) && trackers[+dev.slice(2)]) P.latch(trackers[+dev.slice(2)]); }
+// On a keyboard only a press still waiting for play is dropped.
+function latch(dev) {
+  if (struck[dev]) struck[dev].clear();
+  else if (isPad(dev) && trackers[+dev.slice(2)]) P.latch(trackers[+dev.slice(2)]);
+}
 // End of frame: forget taps and settle keyboard edges for every layout, polled or not. A menu
 // action often returns before the other layout is polled; without this, that layout would report
 // the same held Enter as a fresh press on the next frame and skip a whole screen.
 function endFrame() {
   tapped.clear();
+  for (const dev in struck) {
+    if (lastRead[dev]) lastRead[dev].frames++;
+    if (!inPlay(dev)) struck[dev].clear();
+  }
   for (const dev in DEVICE_CODES) prevKeys[dev] = new Set(DEVICE_CODES[dev].filter(c => keys.has(c)));
 }
 function devices() {
@@ -125,20 +178,58 @@ const DZ = { min: 0.05, max: 0.5, step: 0.05 };
 const clone = o => JSON.parse(JSON.stringify(o));
 const uniq = list => Array.from(new Set(list));
 let config = null;
+let base = null; // what this tab last loaded or saved: save() writes only what differs from it
 function defaults() {
   return { keys: clone(DEFAULT_KEYS), pads: Array.from({ length: PADS }, () => clone(P.DEFAULT_MAP)), dz: Array(PADS).fill(P.CONFIG.leftDeadzone) };
 }
-// Anything malformed in storage falls back to that device's defaults.
+// Is `code` in use by an action other than this one? Both sides may share a START key.
+const taken = (c, action, code) => ['k1', 'k2'].some(d => ACTIONS.some(a => !(a === 'start' && action === 'start') && c.keys[d][a].includes(code)));
+// START has to work in battle, where Space jumps, and on a keyboard without a numpad.
+const goodStart = code => code !== 'Space' && !/^Numpad/.test(code);
+const SPARE = {
+  k1: ['KeyE', 'KeyQ', 'KeyT', 'KeyC', 'KeyV', 'KeyX', 'KeyZ', 'Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5'],
+  k2: ['KeyJ', 'KeyU', 'KeyI', 'KeyO', 'KeyY', 'BracketLeft', 'BracketRight', 'Backslash', 'Minus', 'Equal', 'Digit8', 'Digit0'],
+};
+// A free key for an action that has none: `first`, then its own defaults, its side's, a spare.
+function freeKey(c, dev, action, first) {
+  const own = DEFAULT_KEYS[dev], other = dev === 'k1' ? 'k2' : 'k1';
+  const list = [].concat(first || [], own[action], codesOf(own), SPARE[dev], SPARE[other]);
+  return list.find(k => !RESERVED.test(k) && !taken(c, action, k) && (action !== 'start' || goodStart(k))) || '';
+}
+// Adds a START key when a side has none that works everywhere (at the front with `main`).
+function keepStart(c, dev, first, main) {
+  const list = c.keys[dev].start;
+  if (list.some(goodStart)) return true;
+  const key = freeKey(c, dev, 'start', first);
+  if (!key) return false;
+  const rest = list.slice(0, MAX_KEYS - 1);
+  c.keys[dev].start = main ? [key].concat(rest) : rest.concat(key);
+  return true;
+}
+const MAX_KEYS = 6;
+// Anything malformed in storage falls back to that device's defaults. On the keyboard only the
+// actions without a usable key are repaired; every other binding is kept.
 function sanitize(raw) {
   const c = defaults();
   if (!raw || typeof raw !== 'object') return c;
-  const okList = (list, ok) => Array.isArray(list) && list.length > 0 && list.length <= 6 && list.every(ok);
-  for (const dev of ['k1', 'k2']) {
-    const src = raw.keys && raw.keys[dev];
-    if (src && ACTIONS.every(a => okList(src[a], k => typeof k === 'string' && /^\w{1,24}$/.test(k) && !RESERVED.test(k)))) {
-      for (const a of ACTIONS) c.keys[dev][a] = uniq(src[a]);
+  const okList = (list, ok) => Array.isArray(list) && list.length > 0 && list.length <= MAX_KEYS && list.every(ok);
+  const okKey = k => typeof k === 'string' && /^\w{1,24}$/.test(k) && !RESERVED.test(k);
+  const empty = [];
+  if (raw.keys && typeof raw.keys === 'object') for (const dev of ['k1', 'k2']) {
+    const src = raw.keys[dev] || {};
+    for (const a of ACTIONS) {
+      c.keys[dev][a] = Array.isArray(src[a]) ? uniq(src[a].filter(okKey)).slice(0, MAX_KEYS) : [];
+      if (!c.keys[dev][a].length) empty.push([dev, a]);
     }
   }
+  let whole = true;
+  for (const [dev, a] of empty) {
+    const own = DEFAULT_KEYS[dev][a].filter(k => !taken(c, a, k)), key = own.length ? '' : freeKey(c, dev, a);
+    c.keys[dev][a] = own.length ? own : key ? [key] : [];
+    if (!c.keys[dev][a].length) whole = false;
+  }
+  for (const dev of ['k1', 'k2']) if (!keepStart(c, dev)) whole = false;
+  if (!whole) c.keys = clone(DEFAULT_KEYS); // no key left to give: only a hand-edited save gets here
   for (let i = 0; i < PADS; i++) {
     const src = raw.pads && raw.pads[i];
     if (src && ACTIONS.every(a => okList(src[a], b => Number.isInteger(b) && b >= 0 && b < 16))) {
@@ -168,27 +259,55 @@ function load(store) {
     return sanitize(raw ? JSON.parse(raw) : null);
   } catch (err) { return defaults(); }
 }
+// Another tab may have saved since this one loaded: only the devices changed here (the keyboard,
+// or one pad and its dead zone) are written over the stored settings.
 function save(c, store) {
-  try { const s = store === undefined ? storage() : store; if (!s) return false; s.setItem(STORE_KEY, JSON.stringify(c)); return true; } catch (err) { return false; }
+  let why = null;
+  try {
+    const s = store === undefined ? storage() : store;
+    if (s) {
+      const raw = s.getItem(STORE_KEY), out = raw ? load(s) : clone(c);
+      const changed = pick => !base || JSON.stringify(pick(c)) !== JSON.stringify(pick(base));
+      if (changed(x => x.keys)) out.keys = clone(c.keys);
+      for (let i = 0; i < PADS; i++) {
+        if (changed(x => x.pads[i])) out.pads[i] = clone(c.pads[i]);
+        if (changed(x => x.dz[i])) out.dz[i] = c.dz[i];
+      }
+      s.setItem(STORE_KEY, JSON.stringify(out));
+      base = clone(c);
+      return true;
+    }
+  } catch (err) { why = err; }
+  if (store === undefined && root.Progress && root.Progress.saveFailed) root.Progress.saveFailed(why);
+  return false;
 }
 // Bind `code` as the main key of one action. Its other keys stay. A key may serve one action on
 // the whole keyboard (both layouts), except that both layouts may share a START key (Enter). A key
-// taken from another action is a swap: that action gets this one's old main key, unless the old
-// key is still in use elsewhere, in which case it is left unbound. `moved` lists what changed.
+// taken from another action is a swap: that action gets this one's old main key, or a free key when
+// the old one is still in use elsewhere, so no action is left without a key and each side keeps a
+// START that works in battle. `moved` lists what changed. With no free key left the bind is refused
+// (error 'nokey'), like a reserved key: `cfg` is then the unchanged config.
 function bindKey(cur, dev, action, code) {
   if (RESERVED.test(code)) return { cfg: cur, moved: [], error: 'reserved' };
   const c = clone(cur), list = c.keys[dev][action], old = list[0], moved = [];
   if (old === code) return { cfg: c, moved };
-  const used = k => ['k1', 'k2'].some(d => ACTIONS.some(a => c.keys[d][a].includes(k)));
   c.keys[dev][action] = [code].concat(list.slice(1).filter(k => k !== code));
   for (const d of ['k1', 'k2']) for (const a of ACTIONS) {
     if ((d === dev && a === action) || (a === 'start' && action === 'start')) continue;
     const l = c.keys[d][a], at = l.indexOf(code);
     if (at < 0) continue;
     l.splice(at, 1);
-    if (!l.length && !used(old)) l.push(old);
-    moved.push({ dev: d, action: a, to: l[0] || '' });
+    moved.push({ dev: d, action: a, to: '' });
   }
+  for (const m of moved) {
+    const l = c.keys[m.dev][m.action];
+    if (m.action === 'start') { if (!keepStart(c, m.dev, old, true)) return { cfg: cur, moved: [], error: 'nokey' }; }
+    else if (!l.length) l.push(freeKey(c, m.dev, m.action, old));
+    m.to = c.keys[m.dev][m.action][0];
+    if (!m.to) return { cfg: cur, moved: [], error: 'nokey' };
+  }
+  // START moved to Space or a numpad key keeps its old key beside it.
+  if (action === 'start' && !keepStart(c, dev, old)) return { cfg: cur, moved: [], error: 'nokey' };
   return { cfg: c, moved };
 }
 // The same for one pad's buttons (a button serves one action on that pad).
@@ -231,8 +350,10 @@ function rawEdge(i) {
   rawPrev[i] = tr.raw.slice();
   return hit;
 }
-const Controls = { ACTIONS, STORE_KEY, DZ, defaults, sanitize, load, save, apply, bindKey, bindPad, reset, keyLabel, padLabel, rawEdge, isReserved: code => RESERVED.test(code), get: () => clone(config), padPresent: i => !!(trackers[i] && trackers[i].present) };
-apply(load());
+// The key that is START in battle on one side, for on-screen prompts.
+const startLabel = dev => keyLabel((GAME_LAYOUTS[dev] || GAME_LAYOUTS.k1).start.find(goodStart));
+const Controls = { ACTIONS, STORE_KEY, DZ, defaults, sanitize, load, save, apply, bindKey, bindPad, reset, keyLabel, padLabel, startLabel, rawEdge, isReserved: code => RESERVED.test(code), get: () => clone(config), padPresent: i => !!(trackers[i] && trackers[i].present) };
+base = clone(apply(load()));
 
 const pack = i => (i.l) | (i.r << 1) | (i.u << 2) | (i.d << 3) | (i.a << 4) | (i.j << 5) | (i.s << 6) | ((i.p | 0) << 7);
 const unpack = n => ({ l: n & 1, r: (n >> 1) & 1, u: (n >> 2) & 1, d: (n >> 3) & 1, a: (n >> 4) & 1, j: (n >> 5) & 1, s: (n >> 6) & 1, p: (n >> 7) & 1 });
@@ -245,6 +366,9 @@ function sendGate(opts) {
   const heartbeat = opts.heartbeat == null ? 1000 / 15 : opts.heartbeat;
   let lastKey = null, lastAt = -Infinity, nextAt = -Infinity;
   return {
+    // False: due() would refuse any input now. Ask before Input.read(), so that a short press is
+    // not taken by a read whose result is never sent.
+    ready: now => now >= nextAt,
     due(key, now) {
       if (now < nextAt) return false;
       if (key === lastKey && now - lastAt < heartbeat) return false;
@@ -257,7 +381,7 @@ function sendGate(opts) {
     reset() { lastKey = null; lastAt = -Infinity; nextAt = -Infinity; },
   };
 }
-const Input = { poll, endFrame, read, devices, pressed, pack, unpack, sendGate, keys, DEVICE_NAMES, LAYOUTS, GAME_LAYOUTS, isPad, latch, setMuted, keyDown, keyUp, swallow, Controls, lastKind: () => lastKind, padPressed: () => padPress };
+const Input = { poll, endFrame, read, devices, pressed, pack, unpack, sendGate, keys, DEVICE_NAMES, LAYOUTS, GAME_LAYOUTS, isPad, latch, setMuted, keyDown, keyUp, isShortcut, swallow, Controls, lastKind: () => lastKind, padPressed: () => padPress };
 root.Input = Input;
 if (typeof module !== 'undefined' && module.exports) module.exports = Input;
 })(typeof window !== 'undefined' ? window : globalThis);

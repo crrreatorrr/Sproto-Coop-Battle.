@@ -66,6 +66,48 @@ assert.ok(!hub.includes('Rewards 0'));
 assert.ok(!hub.includes('rewards 0'));
 assert.ok(!main.includes('earnTickets') && !hub.includes('tickets.earn'));
 
+// SCB-M11, L20, L25: the crew board shows each seat's loadout in the run's seat colours, and settings
+// text fits inside its row.
+{
+  const vm = require('vm');
+  const world = { URL, performance, setTimeout, clearTimeout };
+  world.window = world.globalThis = world;
+  vm.createContext(world);
+  const load = file => vm.runInContext(fs.readFileSync(path.join(root, 'public/js/' + file + '.js'), 'utf8'), world);
+  for (const file of ['combat', 'manifest', 'sim']) load(file);
+  let words = [], rects = [], heads = [];
+  const g = { save() {}, restore() {}, beginPath() {}, measureText: s => ({ width: Array.from(s).length * parseFloat(g.font) }),
+    fillText: s => words.push(s), fillRect: (x, y, w, h) => rects.push({ x, y, w, h, fill: g.fillStyle }) };
+  world.Render = { FONT: 'x', img: () => null, ready: () => false, drawPortrait: (_g, fid) => heads.push(fid),
+    text: (_g, s, x, y, size) => words.push({ s, x, y, size }) };
+  world.Input = { DEVICE_NAMES: { k1: 'Keys WASD' }, isPad: () => false };
+  load('pier');
+  const board = classId => {
+    words = []; rects = []; heads = [];
+    const seat = fid => ({ fid, classId, weapon: 0, ctrl: 'cpu', dev: '' });
+    world.PierMenus.crew(g, { role: 'local', slots: [0, 1, 2, 5].map(seat) }, { canEditSeat: () => true, cpuSeat: () => true, nextDevice: () => null,
+      padUI: () => false, hit() {}, openRoster() {}, practiceTag: '' });
+    return words.filter(w => typeof w === 'string');
+  };
+  const fighter = board('fighter');
+  assert.deepStrictEqual(heads, [0, 1, 2, 5], 'a portrait for every seat');
+  assert.strictEqual(fighter.filter(s => s === 'FIGHTER').length, 4);
+  assert.ok(fighter.includes('KATANA') && fighter.includes('VAMP'));
+  for (const color of world.Sim.SLOT_COLORS) assert.ok(rects.some(r => r.fill === color && r.w > 60), 'seat colour ' + color);
+  assert.notDeepStrictEqual(board('mage'), fighter, 'changing the class changes the board');
+  for (const pads of [1, 4]) {
+    words = []; rects = [];
+    const rows = ['SOUND: ON', 'MASTER VOLUME: 100%', 'MUSIC VOLUME: 80%', 'AMBIENCE VOLUME: 100%', 'SFX VOLUME: 100%', 'UI VOLUME: 100%',
+      ...Array.from({ length: pads }, (_, i) => `GAMEPAD ${i + 1} DEAD ZONE: 20%`), 'FULL SCREEN: OFF', 'CONTROLLER SETTINGS', 'BACK'];
+    world.PierMenus.radio(g, { role: 'local', radio: {}, screen: 'title' }, { hit() {} }, 'SETTINGS', rows, 1, () => {}, () => {}, () => {});
+    for (const label of ['SOUND: ON', 'SFX VOLUME: 100%', 'DEVICE BINDINGS']) {
+      const text = words.find(w => w.s === label);
+      const inside = rects.filter(r => r.fill === '#0a1830' && r.w > 290 && r.w < 312 && r.y < text.y && r.y + r.h > text.y).pop();
+      assert.ok(inside.y <= text.y - text.size / 2 && inside.y + inside.h >= text.y + text.size / 2 && inside.h < 18, label + ' fits its row');
+    }
+  }
+}
+
 console.log('hud copy ok');
 
 async function shot() {

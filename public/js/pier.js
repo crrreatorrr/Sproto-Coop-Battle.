@@ -51,10 +51,18 @@
     g.fillStyle = fill;
     g.fillRect(x + 4, y + 3, w - 8, h - 7);
   }
+  // Low rows have no room for the thick frame: text would run through it.
+  function thinBox(g, x, y, w, h, fill, edge) {
+    g.fillStyle = edge;
+    g.fillRect(x, y, w, h);
+    g.fillStyle = fill;
+    g.fillRect(x + 1, y + 1, w - 2, h - 2);
+  }
   function button(g, ui, x, y, w, h, text, act, opts = {}) {
     const on = opts.on,
-      disabled = !act;
-    box(g, x, y, w, h, disabled ? '#3d4653' : on ? '#ffd24a' : opts.fill || '#463222', on ? '#fff2b1' : '#ca9950');
+      disabled = !act,
+      frame = h < 18 ? thinBox : box;
+    frame(g, x, y, w, h, disabled ? '#3d4653' : on ? '#ffd24a' : opts.fill || '#463222', on ? '#fff2b1' : '#ca9950');
     R.text(
       g,
       (on ? '› ' : '') + text,
@@ -63,7 +71,7 @@
       opts.size || 7,
       disabled ? '#a4abb8' : on ? ink : cream,
       'center',
-      w - 9
+      w - (h < 18 ? 4 : 9)
     );
     if (act) ui.hit(x, y, w, h, act, opts.hover, opts.label || text);
   }
@@ -213,17 +221,46 @@
               ? 'HOST'
               : 'PLAYER';
       const device = cpu ? 'AUTO' : root.Input.DEVICE_NAMES[seat.dev] || 'ONLINE';
-      R.text(g, 'P' + (i + 1), c, 165, 13, ink, 'center');
-      R.text(g, who, c, 184, 8, ink, 'center', 72);
-      R.text(g, String(device).toUpperCase(), c, 198, 6, ink, 'center', 70);
-      deviceIcon(g, cpu ? 'cpu' : root.Input.isPad(seat.dev) ? 'pad' : 'keys', c, 207);
+      // The painted tabs have their own colours; cover them with the ones the seats have in a run.
+      g.fillStyle = root.Sim.SLOT_COLORS[i];
+      g.fillRect(x + 2, 155, 74, 23);
+      g.fillRect(x + 3, 154, 72, 25);
+      // Dark text without R.text's dark shadow, which blurs it on a light ground.
+      const label = (s, tx, ty, size, align, width) => {
+        g.save();
+        g.font = size + 'px ' + R.FONT;
+        g.textAlign = align;
+        g.textBaseline = 'middle';
+        g.fillStyle = ink;
+        if (g.measureText(s).width > width) g.font = '5px ' + R.FONT;
+        if (g.measureText(s).width > width) {
+          const letters = Array.from(s);
+          while (letters.length && g.measureText(letters.join('') + '…').width > width) letters.pop();
+          s = letters.join('') + '…';
+        }
+        g.fillText(s, tx, ty);
+        g.restore();
+      };
+      const fighter = root.MANIFEST.fighters[seat.fid],
+        role = root.Sim.classOf(seat),
+        weapon = root.Sim.WEAPONS[root.Sim.weaponFor(role.id, seat.weapon)];
+      label('P' + (i + 1), x + 6, 167, 12, 'left', 26);
+      label(who, x + 73, 167, 6, 'right', 37);
+      label(String(device).toUpperCase(), c, 184, 6, 'center', 74);
+      deviceIcon(g, cpu ? 'cpu' : root.Input.isPad(seat.dev) ? 'pad' : 'keys', x + 55, 190);
+      if (fighter && seat.ctrl !== 'none') {
+        R.drawPortrait(g, seat.fid, x + 18, 203, 28);
+        label(role.name.toUpperCase(), x + 54, 213, 6, 'center', 44);
+        label(fighter.name, c, 222, 6, 'center', 74);
+        label(weapon.name.toUpperCase(), c, 230, 6, 'center', 74);
+      }
       if (editable)
-        button(g, ui, x + 2, 228, cpu ? 75 : 37, 18, 'EDIT', () => ui.openRoster(i), {
+        button(g, ui, x + 2, 235, cpu ? 75 : 37, 14, 'EDIT', () => ui.openRoster(i), {
           label: 'Edit loadout P' + (i + 1),
           size: 6
         });
       if (!cpu && editable)
-        button(g, ui, x + 39, 228, 39, 18, 'LEAVE', () => ui.release(i), {
+        button(g, ui, x + 40, 235, 37, 14, 'LEAVE', () => ui.release(i), {
           label: 'Release P' + (i + 1) + ' · ' + device,
           size: 6
         });
@@ -348,7 +385,7 @@
       .filter(
         ({ row }) => row !== 'BACK' && (settings || (!row.startsWith('FULL SCREEN') && row !== 'RETURN TO BAR'))
       );
-    const rh = Math.min(30, Math.floor(122 / entries.length));
+    const rh = Math.min(30, Math.floor(130 / entries.length));
     entries.forEach(({ row, i }, j) => {
       const text =
         row === 'CONTROLLER SETTINGS'
@@ -366,7 +403,7 @@
         hover: () => hover(i),
         label: row,
         fill: ink,
-        size: rh < 24 ? 7 : 9
+        size: rh < 12 ? 6 : rh < 24 ? 7 : 9
       });
       // A percentage row (volume, dead zone) also steps down / up from arrows at its ends.
       if (ui.nudge && /\d+%$/.test(row))

@@ -112,6 +112,42 @@ function fakeStore(initial) {
   assert.deepStrictEqual(P.loadSettings(broken), { freePlay: false });
 }
 
+// ---- SCB-L13: a save from a build with more stages keeps its numbers ----
+{
+  const newer = { unlocked: 15, best: { stage: 15, score: 9, ticks: 5, victory: true }, weaponClears: 0b101111111111111 };
+  const st = fakeStore(JSON.stringify(newer));
+  const s = P.createStore({ storage: st });
+  assert.deepStrictEqual(s.get(), newer);
+  s.update(d => P.clearStage(d, 1).data);
+  s.update(d => P.recordRun(d, { stage: 13, score: 99, ticks: 1, victory: true }, false).data);
+  assert.deepStrictEqual(JSON.parse(st.getItem(P.KEY)), newer, 'playing here does not cut it down');
+  assert.strictEqual(P.isOpen(s.get(), P.STAGES - 1, false), true);
+  assert.strictEqual(P.weaponTier(s.get()), 13, 'tiers stop at the ones this build has');
+  assert.strictEqual(P.clearStage(s.get(), P.STAGES).opened, false);
+  // A cleared stage far past the unlocked ones is still junk.
+  assert.strictEqual(P.normalize({ unlocked: 5, weaponClears: 1 << 20 }).weaponClears, undefined);
+}
+
+// ---- SCB-L17: one notice when nothing can be saved ----
+{
+  const file = require.resolve('../public/js/progress.js');
+  const fresh = () => { delete require.cache[file]; return require(file); };
+  const full = { getItem: () => null, setItem() { throw Object.assign(new Error('full'), { name: 'QuotaExceededError' }); }, removeItem() {} };
+  let A = fresh(), told = [];
+  A.onSaveFailed(why => told.push(why));
+  const s = A.createStore({ storage: full });
+  assert.deepStrictEqual(told, [], 'nothing was lost yet');
+  s.update(d => A.clearStage(d, 1).data);
+  s.update(d => A.clearStage(d, 2).data);
+  A.saveSettings({ freePlay: true }, full);
+  assert.deepStrictEqual(told, ['full'], 'said once');
+  A = fresh(); told = [];
+  A.createStore({ storage: null }).update(d => A.clearStage(d, 1).data);
+  A.onSaveFailed(why => told.push(why));
+  assert.deepStrictEqual(told, ['blocked'], 'a late listener still hears it');
+  fresh();
+}
+
 // ---- the end-of-run totals come straight from a render snapshot ----
 {
   const snap = { si: 4, t: 60 * 125, mode: 'gameover', players: [

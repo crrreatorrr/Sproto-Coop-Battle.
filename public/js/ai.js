@@ -6,6 +6,8 @@ function think(state, p) {
   // A block from the spin tap ends with Special and Down both up, or the tap becomes a one-tick block.
   if (p.st === 'block') p.in.d = 0;
 }
+// A human who has pressed something lately. Being down does not make them absent.
+const playing = o => (o.ctrl === 'local' || o.ctrl === 'remote') && (root.Sim.alive(o) || o.st === 'down') && (o.idle || 0) < root.Sim.IDLE_AFTER;
 function plan(state, p) {
   const S = root.Sim, inp = p.in;
   inp.l = inp.r = inp.u = inp.d = inp.a = inp.j = inp.s = inp.p = 0;
@@ -51,10 +53,8 @@ function plan(state, p) {
 
   if (state.cpuParty) {
     // A human who stopped playing can still be rescued. CPUs otherwise wait for
-    // a living human so they cannot clear waves while the party is unattended.
-    const nearbyHuman = state.players.some(o => (o.ctrl === 'local' || o.ctrl === 'remote') &&
-      S.alive(o) && (o.idle || 0) < S.IDLE_AFTER);
-    if (!nearbyHuman) return;
+    // a human who is playing so they cannot clear waves while the party is unattended.
+    if (!state.players.some(playing)) return;
   }
 
   if (role.id === 'healer' && p.abilityCd <= 1 && !p.prev.p && (p.st === 'idle' || p.st === 'walk')) {
@@ -82,7 +82,7 @@ function plan(state, p) {
     // playing: the screen follows the leader, and CPUs must not start the next wave under them.
     // Keep the old autonomous behavior for the all-CPU attract mode.
     let lead = -1e9;
-    for (const o of state.players) if (o !== p && o.ctrl !== 'cpu' && S.alive(o) && (o.idle || 0) < S.IDLE_AFTER && o.x > lead) lead = o.x;
+    for (const o of state.players) if (o !== p && playing(o) && o.x > lead) lead = o.x;
     const ahead = lead > -1e9 ? lead + 50 + p.slot * 18 : 1e9;
     // The crate is hit from its left, so that spot has to be on screen: the camera never goes back.
     const crate = state.items.find(i => i.kind === 'crate' && i.x > p.x - 20 && i.x - p.x < 160 && i.x < ahead + 40 && i.x - 30 > state.camX + 16);
@@ -143,7 +143,7 @@ function plan(state, p) {
   // Wait a little inside the screen edge, each seat at its own depth, rather than all on the rim.
   const rim = isBoss ? 16 : 34 + p.slot * 13;
   // Never line up inside a burning lane: stand just beside it instead.
-  let ty = foe.y + laneOff + (isBoss ? ai.jitter * 0.2 : 0);
+  let ty = S.clamp(foe.y + laneOff + (isBoss ? ai.jitter * 0.2 : 0), 0, S.DEPTH);
   for (const h of state.hazards || []) if (Math.abs(ty - h.y) < h.half + 4 && p.x > h.x0 - 30 && p.x < h.x1 + 30) ty = h.y + (p.y >= h.y && h.y < S.DEPTH - 24 || h.y < 24 ? 1 : -1) * (h.half + 7);
   const inPlace = go(S.clamp(foe.x + side * reach, state.camX + rim, state.camX + S.W - rim), ty, isBoss ? 14 : 6);
   if (inPlace || (Math.abs(foe.x - p.x) < reach + 6 && Math.abs(ty - p.y) < (isBoss ? 14 : 10))) {

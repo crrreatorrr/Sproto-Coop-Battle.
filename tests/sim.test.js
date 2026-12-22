@@ -999,3 +999,102 @@ function drive(g, me, seq) { for (const inp of seq) { me.in = { ...PN, ...inp };
   assert.strictEqual(cpu.st, 'special', 'the released tap is the spin attack');
   console.log('CPU spin tap ok');
 }
+
+// SCB-L2: God Mode advances a swing two ticks at a time; the Hammer and Spear finishers still fire, once each.
+{
+  for (const id of ['hammer', 'spear', 'halberd']) for (const god of [false, true]) for (const start of [0, 1]) {
+    const weapon = Sim.WEAPONS.findIndex(w => w.id === id);
+    const { g, me } = arena({ weapon });
+    g.god = god;
+    const far = foe(g, me.x + 130, 60, { hp: 1000, maxHp: 1000 });
+    Object.assign(me, { st: 'attack', t: start, combo: 3, launch: false, hitDone: new Set() });
+    const seen = new Set();
+    for (let i = 0; i < 40; i++) { drive(g, me, [{}]); for (const f of g.fx) if (f.kind === 'wave' || f.kind === 'thrust') seen.add(f.id); }
+    assert.strictEqual(seen.size, id === 'halberd' ? 0 : 1, id + ' finisher effects, god ' + god + ', from tick ' + start);
+    assert.strictEqual(far.hp < 1000, id !== 'halberd', id + ' finisher reaches down the lane, god ' + god);
+  }
+  console.log('finishers in God Mode ok');
+}
+
+// SCB-L3: six blocked shots break an elite's guard like six blocked swings: dazed, with the text.
+{
+  const weapon = Sim.WEAPONS.findIndex(w => w.id === 'shortbow');
+  const { g, me } = arena();
+  Sim.setClass(me, 'ranged'); me.weapon = weapon; me.inv = 99999;
+  const e = foe(g, me.x + 100, 60, { elite: true, guard: Sim.GUARD_HITS, guardT: 0, hp: 300, maxHp: 300 });
+  for (let i = 0; i < 900 && e.guard > 0; i++) { e.x = me.x + 100; e.y = 60; e.face = -1; e.cd = 999; drive(g, me, [{ a: i % 4 === 0 ? 1 : 0 }]); }
+  assert.strictEqual(e.guard, 0);
+  assert.strictEqual(e.hp, 300, 'the shot that breaks the guard is still blocked');
+  assert(e.st === 'hit' && e.stun >= 2, 'arrows that break a guard leave the elite dazed');
+  assert(g.fx.some(f => f.text === 'GUARD BREAK!'));
+  console.log('guard broken by arrows ok');
+}
+
+// SCB-L4: the screen waits for a downed Sproto instead of leaving it behind, without moving the body,
+// and goes on once it is revived or dead.
+{
+  for (const cpuParty of [false, true]) for (const revive of [false, true]) {
+    const g = Sim.create(Array.from({ length: Sim.SLOTS }, (_, i) => ({ fid: 0, weapon: 0, ctrl: i < 2 ? 'local' : Sim.EMPTY })), 5, 0, { cpuParty });
+    g.stage.waves = []; g.items = [];
+    const [me, body, ...others] = g.players;
+    for (const p of others) if (p.ctrl === 'cpu') Object.assign(p, { st: 'dead', dead: true });
+    Object.assign(me, { x: 200, y: 60 });
+    Object.assign(body, { st: 'down', hp: 0, x: 60, y: 60, downT: Sim.DOWN_TICKS, npcRevived: true, lives: 1 });
+    for (let i = 0; i < 260; i++) {
+      drive(g, me, [{ r: 1 }]);
+      assert.strictEqual(body.x, 60, 'a downed body is never dragged');
+      assert(body.x >= g.camX + 14, 'a downed body stays on screen');
+    }
+    assert(g.camX > 0, 'the screen still follows as far as it can');
+    if (revive) {
+      for (let i = 0; i < 330 && body.st === 'down'; i++) drive(g, me, [{ l: me.x > 66 ? 1 : 0 }]);
+      assert.strictEqual(body.st, 'idle', 'a teammate can walk back and revive it');
+    } else {
+      for (let i = 0; i < 360; i++) drive(g, me, [{ r: 1 }]);
+      assert.strictEqual(body.st, 'dead', 'nobody came: it dies on time');
+    }
+    const cam = g.camX;
+    for (let i = 0; i < 420; i++) drive(g, me, [{ r: 1 }]);
+    assert(g.camX > cam + 100, 'and the screen moves on');
+  }
+  console.log('downed body stays in view ok');
+}
+
+// SCB-L5: a boss that pushes a Sproto out of its body never pushes it past the screen edge.
+{
+  for (const side of [-1, 1]) {
+    const { g, me } = arena({ stage: 7 });
+    g.boss = { bi: 7, phase: 1, hp: 900, maxHp: 1000, x: side < 0 ? g.camX + 90 : g.camX + Sim.W - 90, y: 60, z: 0, face: -side, st: 'idle', t: 0, row: 0, w: 195, cycle: 0, flash: 0, tx: 0, ty: 0, hitCd: 0, adds: 0, arch: 3, addT: 0 };
+    me.x = side < 0 ? g.camX + 20 : g.camX + Sim.W - 20;
+    for (let i = 0; i < 60; i++) {
+      me.inv = 999;
+      drive(g, me, [{}]);
+      assert(me.x >= g.camX + 14 && me.x <= g.camX + Sim.W - 14, 'still on screen: ' + (me.x - g.camX));
+    }
+  }
+  console.log('boss push stays on screen ok');
+}
+
+// SCB-M5: wherever its stand-off falls, a Shadow Sproto keeps attacking a human who stands still, so a wave ends.
+{
+  const attacks = ({ px, weapon, offX, offY, dy, side }) => {
+    const { g, me } = arena();
+    const e = foe(g, px + side * 90, 60 + dy, { weapon, offX, offY, cd: 30, face: -side });
+    let late = 0, was = '';
+    for (let i = 0; i < 1500; i++) {
+      Object.assign(me, { x: g.camX + px, y: 60, inv: 9, st: 'idle' });
+      if (!i) e.x = g.camX + px + side * 90;
+      drive(g, me, [{}]);
+      if (i > 700 && e.st !== was && (e.st === 'attack' || e.st === 'ranged')) late++;
+      was = e.st;
+    }
+    return late;
+  };
+  for (const weapon of [0, 1, 2]) for (const offY of [-8, -7.5, 7.5, 8]) for (const dy of [-30, 30]) for (const offX of [-28, 28]) {
+    assert(attacks({ px: 320, weapon, offX, offY, dy, side: 1 }) > 0, 'melee ' + weapon + ' lane offset ' + offY + ' from ' + dy);
+  }
+  for (const weapon of [3, 4, 5, 6]) for (const offX of [-27.9, 0, 27.9]) for (let px = 14; px <= Sim.W - 14; px += 9) for (const side of [-1, 1]) {
+    assert(attacks({ px, weapon, offX, offY: 8, dy: 0, side }) > 0, 'ranged ' + weapon + ' human at ' + px + ' side ' + side + ' offX ' + offX);
+  }
+  console.log('no parked Shadow Sproto ok');
+}

@@ -165,7 +165,7 @@ function caseList() {
     { id: 'four-local-seed99-1800', kind: 'local', seed: 99, stage: 0, ticks: 1800, input: 'legacy-four' },
     { id: 'human-seed9-stage1', kind: 'local', seed: 9, stage: 0, ticks: 20000, input: 'policy', resumeAt: 2000 },
     // A second run of the same policy covers the four-human boss phase change.
-    { id: 'human-seed64-stage1', kind: 'local', seed: 64, stage: 0, ticks: 20000, input: 'policy' },
+    { id: 'human-seed98-stage1', kind: 'local', seed: 98, stage: 0, ticks: 20000, input: 'policy' },
     { id: 'solo-cpu-party', kind: 'mixed', seed: 3, stage: 0, ticks: 3800, input: 'policy', party: true, resumeAt: 2000 },
     { id: 'sprotel-marlin-weapons', kind: 'local', seed: 332, stage: 12, ticks: 1000, input: 'policy', barArena: true, marlinArena: true, resumeAt: 400 },
     { id: 'sprotel-bar-throws', kind: 'local', seed: 331, stage: 12, ticks: 1200, input: 'policy', barArena: true, resumeAt: 400 },

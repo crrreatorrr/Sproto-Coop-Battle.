@@ -103,7 +103,8 @@
       var part = String(token || '').split('.')[1];
       if (!part) return '';
       var pad = part.length % 4 === 0 ? '' : '===='.slice(part.length % 4);
-      var json = JSON.parse(atob(part.replace(/-/g, '+').replace(/_/g, '/') + pad));
+      var raw = atob(part.replace(/-/g, '+').replace(/_/g, '/') + pad); // one char per UTF-8 byte
+      var json = JSON.parse(new TextDecoder().decode(Uint8Array.from(raw, function (c) { return c.charCodeAt(0); })));
       return typeof json.usn === 'string' ? json.usn : '';
     } catch (err) {
       return '';
@@ -111,11 +112,12 @@
   }
 
   function browserStore(kind) {
-    var area = kind === 'local' ? root.localStorage : root.sessionStorage;
+    // With site data blocked, reading window.localStorage itself throws, so each call looks it up.
+    function area() { return kind === 'local' ? root.localStorage : root.sessionStorage; }
     return {
-      getItem: function (key) { try { return area.getItem(key); } catch (err) { return null; } },
-      setItem: function (key, value) { try { area.setItem(key, value); } catch (err) { /* private mode */ } },
-      removeItem: function (key) { try { area.removeItem(key); } catch (err) { /* private mode */ } },
+      getItem: function (key) { try { return area().getItem(key); } catch (err) { return null; } },
+      setItem: function (key, value) { try { area().setItem(key, value); } catch (err) { /* private mode */ } },
+      removeItem: function (key) { try { area().removeItem(key); } catch (err) { /* private mode */ } },
     };
   }
 
@@ -132,6 +134,16 @@
     });
   }
 
+  // null when the script has not loaded in time. A script that arrives later only defines HubSDK:
+  // this visit has gone on without the hub, and nothing opens a session with it.
+  var SDK_LOAD_MS = 10000;
+  function inTime(job, ms) {
+    return new Promise(function (resolve, reject) {
+      var timer = setTimeout(function () { resolve(null); }, ms);
+      job.then(function (value) { clearTimeout(timer); resolve(value); }, function (err) { clearTimeout(timer); reject(err); });
+    });
+  }
+
   function createSession(deps) {
     deps = deps || {};
     var loc = deps.location || root.location || { protocol: 'https:', hostname: '', hash: '', search: '' };
@@ -141,6 +153,7 @@
     var listeners = [];
     var pending = null;
     var progress = deps.progress || null;
+    var ticketHash = ''; // the fragment with the ticket, off the address bar until init reads it
     var state = {
       gameId: GAME_ID,
       kind: 'offline',
@@ -328,12 +341,20 @@
 
     function markNavigated() { state.navigated = true; }
 
+    function saveOnExit() {
+      try { if (progress && progress.saveOnExit) progress.saveOnExit(); } catch (err) { warnProgress(err); }
+    }
+    // Back from the back/forward cache: settle what the keepalive save sent.
+    function onPageShow(event) {
+      try { if (event && event.persisted && progress) progress.flush().then(null, warnProgress); } catch (err) { warnProgress(err); }
+    }
+
     function leave() {
       if (state.left) return;
       state.left = true;
       state.confirming = false;
       unlistenAll();
-      try { if (progress) progress.flush().then(null, warnProgress); } catch (err) { /* still leave */ }
+      saveOnExit(); // before exit() drops the session it is sent with
       try { if (deps.release) deps.release(); } catch (err) { /* still leave */ }
       try { if (sdk && sdk.exit) sdk.exit('return'); } catch (err) { /* still leave */ }
       if (!state.navigated) {
@@ -368,6 +389,8 @@
         serverUrl: config.serverUrl != null ? config.serverUrl : '',
         serverKey: serverKey,
         hubUrl: trustedHubPage(loc, config.hubUrl),
+        readHash: function () { return ticketHash || readHash(); },
+        writeHash: function (hash) { if (ticketHash) ticketHash = ''; else writeHash(hash); },
         assign: function () { markNavigated(); if (deps.assign) deps.assign(exitTarget()); },
       });
     }
@@ -379,6 +402,7 @@
     async function doConnect() {
       state.playable = true;
       var hadTicket = hashHasTicket(readHash());
+      var page = deps.events || root;
       if (!sdk) {
         if (!hadTicket && !savedSession()) {
           progressRelease();
@@ -387,8 +411,14 @@
           emit();
           return state;
         }
-        var HubSDK = deps.loadSdk ? await deps.loadSdk() : await loadClassicSdk();
+        listen(page, 'pagehide', saveOnExit);
+        listen(page, 'pageshow', onPageShow);
+        // The ticket leaves the address bar before anything that can hang. The SDK gets it once.
+        if (hadTicket) { ticketHash = readHash(); clearFragment(); }
+        var HubSDK = await inTime(deps.loadSdk ? deps.loadSdk() : loadClassicSdk(), deps.sdkLoadMs || SDK_LOAD_MS);
+        if (state.left) return state;
         if (!HubSDK) {
+          ticketHash = '';
           progressRelease();
           clearFragment();
           state.kind = hadTicket ? 'error' : 'offline';
@@ -402,6 +432,8 @@
         sdk = openSdk(HubSDK);
         progressUse(HubSDK);
       } else {
+        listen(page, 'pagehide', saveOnExit);
+        listen(page, 'pageshow', onPageShow);
         progressUse(deps.HubSDK || root.HubSDK);
       }
       var profile = null;
@@ -411,6 +443,7 @@
       } catch (err) {
         firstError = err;
       }
+      ticketHash = '';
       clearFragment();
       if (!profile && hadTicket) {
         try { profile = await sdk.init(GAME_ID); }
@@ -432,10 +465,9 @@
       }
       adoptLive(live, profile);
       state.ready = true;
-      var events = deps.events || root;
-      listen(events, 'storage', onStorage);
-      listen(events, 'visibilitychange', checkSession);
-      listen(events, 'focus', checkSession);
+      listen(page, 'storage', onStorage);
+      listen(page, 'visibilitychange', checkSession);
+      listen(page, 'focus', checkSession);
       return state;
     }
 
@@ -486,7 +518,7 @@
       if (pending) return pending;
       pending = doConnect().catch(function () {
         progressRelease();
-        clearFragment();
+        try { clearFragment(); } catch (err) { /* the address bar stays */ }
         state.kind = 'error';
         state.label = 'HUB ERROR';
         state.message = 'Hub unavailable';
@@ -530,8 +562,18 @@
     }
   }
 
+  // Never throws and never rejects: without the hub the game still has to start.
   function boot(hooks) {
     hooks = hooks || {};
+    function alone(err) {
+      try { if (root.console) root.console.warn('[hub] not available', (err && (err.code || err.message)) || String(err)); } catch (e) { /* no console */ }
+      try { if (hooks.progress) hooks.progress.release(); } catch (e) { /* progress stays in memory */ }
+      return null;
+    }
+    try { return Promise.resolve(openSession(hooks)).catch(alone); } catch (err) { return Promise.resolve(alone(err)); }
+  }
+
+  function openSession(hooks) {
     if (root.CoopHub && root.CoopHub.session) return root.CoopHub.session.connect();
     var session = createSession({
       location: root.location,

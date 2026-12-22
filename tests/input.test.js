@@ -181,3 +181,89 @@ console.log('input ok');
   assert.ok(g3.due('held', 1000), 'reset sends at once');
   console.log('guest send gate ok: ' + sent + ' sends at 144 Hz changing, ' + beats + ' idle');
 }
+
+// ---- SCB-M14: macOS sends no keyup under Cmd; browser shortcuts are not game keys ----
+{
+  I.keys.clear(); frame();
+  down('KeyD');
+  I.keyDown({ code: 'MetaLeft', metaKey: true, repeat: false, target: null });
+  up('MetaLeft'); // the keyup of D never came
+  assert.strictEqual(I.read('k1').r, 0, 'nothing stays held once Cmd is up');
+  for (const mod of ['ctrlKey', 'metaKey']) {
+    I.pressed('k1'); frame();
+    let stopped = false;
+    I.keyDown({ code: 'KeyF', [mod]: true, repeat: false, target: null, preventDefault() { stopped = true; } });
+    assert.strictEqual(I.read('k1').a, 0, mod + '+F does not attack');
+    assert.strictEqual(I.pressed('k1').ok, 0, 'or confirm');
+    assert.strictEqual(stopped, false, 'the browser keeps its shortcut');
+    up('KeyF');
+  }
+  // Ctrl bound to an action: holding it must not switch the other keys off.
+  const C = I.Controls;
+  C.apply(C.bindKey(C.defaults(), 'k1', 's', 'ControlLeft').cfg);
+  I.keyDown({ code: 'ControlLeft', ctrlKey: true, repeat: false, target: null });
+  I.keyDown({ code: 'KeyD', ctrlKey: true, repeat: false, target: null });
+  const p = I.read('k1');
+  assert.strictEqual(p.s, 1); assert.strictEqual(p.r, 1);
+  up('KeyD'); up('ControlLeft');
+  C.apply(C.defaults());
+}
+
+// ---- SCB-L15: bound keys do not reach the browser, except in fields, on buttons, with modifiers ----
+{
+  const hit = (code, extra) => { let n = 0; I.keyDown(Object.assign({ code, repeat: false, target: null, preventDefault() { n++; } }, extra)); up(code); return n; };
+  for (const code of ['Quote', 'Slash', 'KeyF', 'Numpad4', 'ArrowUp']) assert.strictEqual(hit(code), 1, code);
+  assert.strictEqual(hit('KeyM'), 0, 'not a bound key');
+  assert.strictEqual(hit('Quote', { ctrlKey: true }), 0);
+  assert.strictEqual(hit('KeyF', { altKey: true }), 0);
+  for (const target of [{ tagName: 'INPUT' }, { tagName: 'TEXTAREA' }, { tagName: 'DIV', isContentEditable: true }]) assert.strictEqual(hit('Quote', { target }), 0);
+  assert.strictEqual(hit('Enter', { target: { tagName: 'BUTTON' } }), 0, 'Enter still presses a focused button');
+}
+
+// ---- SCB-L14: a press shorter than a frame is one press in play, at any frame rate ----
+{
+  // One frame as main.js runs it: poll, menu edges, endFrame, then the fixed steps that are due.
+  const runAt = (fps, tapMs, taps) => {
+    let now = 5000, acc = 0, seen = 0, prev = 0, ev = [];
+    for (let i = 0; i < taps; i++) { const t = now + 400 + i * 137.3; ev.push([t, down], [t + tapMs, up]); }
+    const end = now + 400 + taps * 137.3 + 500;
+    for (const d of ['k1', 'k2']) I.read(d);
+    while (now < end) {
+      now += 1000 / fps;
+      while (ev.length && ev[0][0] <= now) ev.shift()[1]('KeyG');
+      I.poll(now); I.pressed('k1', 'game'); I.pressed('k2', 'game'); I.endFrame();
+      acc += 1000 / fps;
+      while (acc >= 1000 / 60) { acc -= 1000 / 60; const j = I.read('k1').j; if (j && !prev) seen++; prev = j; }
+    }
+    return seen;
+  };
+  for (const fps of [18, 30, 60, 144, 240]) for (const ms of [2, 8, 40, 70]) assert.strictEqual(runAt(fps, ms, 30), 30, ms + ' ms taps at ' + fps + ' fps');
+
+  // Up and down again between two steps: the sim sees it go up, then a new press.
+  down('KeyG'); assert.strictEqual(I.read('k1').j, 1);
+  up('KeyG'); down('KeyG');
+  assert.deepStrictEqual([I.read('k1').j, I.read('k1').j, I.read('k1').j], [0, 1, 1]);
+  up('KeyG'); assert.strictEqual(I.read('k1').j, 0);
+
+  // A press that waits does not outlive blur, muting, Cmd or a swallow.
+  const cancel = { mute() { I.setMuted('k1', true); I.setMuted('k1', false); }, cmd() { up('MetaLeft'); }, swallow() { I.swallow('KeyG'); up('KeyG'); }, latch() { I.latch('k1'); } };
+  for (const how in cancel) {
+    I.read('k1'); down('KeyG'); up('KeyG'); cancel[how]();
+    assert.strictEqual(I.read('k1').j, 0, how);
+  }
+  // Menus: no read() is running, so a press there never reaches the run that starts next.
+  let now = 90000;
+  for (let i = 0; i < 20; i++) { I.poll(now += 16); I.pressed('k1'); frame(); }
+  down('KeyG'); up('KeyG'); I.poll(now += 16); assert.strictEqual(I.pressed('k1').back, 1); frame();
+  assert.strictEqual(I.read('k1').j, 0, 'the menu press is not a jump');
+  // And one pressed just as play stops is dropped soon after.
+  down('KeyG'); up('KeyG');
+  for (let i = 0; i < 20; i++) { I.poll(now += 16); I.pressed('k1'); frame(); }
+  assert.strictEqual(I.read('k1').j, 0);
+  // The guest reads only when a send is due, so the relay never swallows a tap.
+  const gate = I.sendGate();
+  gate.due('a', 0);
+  assert.strictEqual(gate.ready(7), false);
+  assert.strictEqual(gate.ready(17), true);
+  console.log('short presses ok');
+}

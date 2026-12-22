@@ -11,6 +11,11 @@ const DETAIL_OWNERS = 5; // four seats and the fighter currently under the roste
 const DETAIL_CELL = 256;
 const NATIVE_PAGE_LIMIT = 10; // Two active animation pages for each of four seats and one preview.
 const ATTEMPTS = 3;
+// Failed art is asked for again after 5 s, then 10, 20, 40 and at most every 60 s.
+const RETRY_MS = 5000;
+const RETRY_MAX_MS = 60000;
+// The title waits for two small images (under 100 KB). Give up once neither has arrived for this long.
+const STALL_MS = 20000;
 const LOAD_SLOTS = 4;
 const DECODE_SLOTS = 2;
 const STAGE_EXTRA = 8;
@@ -48,6 +53,7 @@ function detailPaths(fighter) {
 }
 
 const NATIVE_PORTRAIT_SLOTS = 32;
+const PORTRAIT_PAGES = 4; // the crew board shows four seats, each perhaps from another page
 function nativePortraitPath(page) { return 'assets/fighters/portraits-native-' + page + '.webp'; }
 function nativePortraitPaths(manifest) {
   const first = manifest.fighters.findIndex(f => f.native);
@@ -326,6 +332,7 @@ function create(opts) {
   let peakLoad = 0;
   let peakDecode = 0;
   let clock = 0;
+  let startupAt = -Infinity;
   let stagePins = new Set(), transformPins = new Set(), actionPins = new Set();
   let stageIndex = -1, stageManifest;
   let pendingStageArt = [];
@@ -371,6 +378,7 @@ function create(opts) {
       if (rec.token !== token || rec.state !== 'loading') return;
       if (!(img.naturalWidth > 0)) { fail(); return; }
       rec.state = 'downloaded';
+      if (rec.pin === 'startup') startupAt = now();
       loadSlots = Math.max(0, loadSlots - 1);
       decodeQueue.push(rec);
       pump();
@@ -380,6 +388,19 @@ function create(opts) {
     try { img.src = resolve(rec.src, base); }
     catch (err) { fail(); return; }
     if (img.complete && img.naturalWidth > 0) ok();
+    if (rec.pin === 'startup' && rec.state === 'loading') {
+      const began = now();
+      const watch = function () {
+        if (rec.token !== token || rec.state !== 'loading') return;
+        const left = Math.max(began, startupAt) + STALL_MS - now();
+        if (left > 0) { schedule(watch, left); return; }
+        rec.attempts = maxAttempts; // straight to the error panel, whose RETRY starts a new request
+        img.onload = img.onerror = null;
+        try { img.src = ''; } catch (err) { /* fake images may reject an empty src */ }
+        fail();
+      };
+      schedule(watch, STALL_MS);
+    }
   }
 
   function startDecode(rec) {
@@ -415,7 +436,8 @@ function create(opts) {
     rec.attempts++;
     if (rec.attempts >= maxAttempts) {
       rec.state = 'error';
-      rec.retryAt = now() + 5000;
+      rec.retryAt = now() + Math.min(RETRY_MAX_MS, RETRY_MS * 2 ** rec.failures);
+      rec.failures++;
       const waiters = rec.waiters.splice(0);
       const err = new Error('asset failed: ' + rec.src);
       err.src = rec.src;
@@ -436,16 +458,18 @@ function create(opts) {
   function request(src, opts2) {
     opts2 = opts2 || {};
     clock++;
-    let rec = records.get(src);
-    if (rec && rec.state === 'error' && opts2.retry) {
+    let rec = records.get(src), failed = null;
+    if (rec && rec.state === 'error' && (opts2.retry || now() >= rec.retryAt)) {
       records.delete(src);
+      failed = rec;
       rec = null;
     }
     const priority = opts2.prefetch ? 1 : 0;
     if (!rec) {
       rec = {
         src: src, group: groupOf(src), state: 'queued', attempts: 0, token: 0,
-        waiters: [], pin: opts2.pin || '', used: clock, t0: now(), img: newImage(),
+        failures: failed && !opts2.retry ? failed.failures : 0,
+        waiters: [], pin: opts2.pin || failed?.pin || '', used: clock, t0: now(), img: newImage(),
         decoded: 0, priority: priority, ms: 0,
       };
       records.set(src, rec);
@@ -477,7 +501,7 @@ function create(opts) {
 
   function retainedImage(src, prefetch) {
     const rec = records.get(src);
-    return rec.state === 'error' && now() >= rec.retryAt ? image(src, { retry: true, prefetch }) : rec.img;
+    return rec.state === 'error' && now() >= rec.retryAt ? image(src, { prefetch }) : rec.img;
   }
 
   function fighterImage(owners, id, src) {
@@ -506,7 +530,7 @@ function create(opts) {
       portraitPages.set(src, true);
       return retainedImage(src, false);
     }
-    if (portraitPages.size === 2) {
+    if (portraitPages.size >= PORTRAIT_PAGES) {
       const oldest = portraitPages.keys().next().value;
       drop(records.get(oldest));
       portraitPages.delete(oldest);
@@ -622,8 +646,25 @@ function create(opts) {
     pump();
   }
 
-  function enterStage(index, manifest) {
+  // Ask again for art that failed: when its delay is over, or at once on entering a stage.
+  function retryFailed(entering) {
+    const failed = [], stageArt = ['stage', 'boss', 'shadow', 'transform', 'action'];
+    records.forEach(function (rec) {
+      if (rec.state !== 'error' || (!entering && now() < rec.retryAt)) return;
+      // Nothing to recover for a stage left behind.
+      if (stageArt.includes(rec.group) && ![stagePins, transformPins, actionPins].some(pins => pins.has(rec.src))) drop(rec);
+      else failed.push(rec);
+    });
+    const current = new Set(pendingStageArt);
+    for (const rec of failed) {
+      request(rec.src, { pin: rec.pin, retry: entering, prefetch: !current.has(rec.src) }).promise.catch(function () {});
+    }
+  }
+
+  // Called for every drawn frame. entering: a run starts or restarts here, even on the same stage.
+  function enterStage(index, manifest, entering) {
     if (index < 0 || index >= manifest.bosses.length) return;
+    entering = !!entering || stageIndex !== index;
     if (stageIndex !== index) { transformPins = new Set(); actionPins = new Set(); }
     stageIndex = index;
     stageManifest = manifest;
@@ -631,6 +672,7 @@ function create(opts) {
     pendingStageArt = current;
     const next = !transformPins.size && !actionPins.size && canPrefetchNext(manifest, index) ? stagePaths(manifest, index + 1) : [];
     stagePins = new Set(current.concat(next));
+    retryFailed(entering);
     for (let i = 0; i < current.length; i++) request(current[i], { pin: 'stage' }).promise.catch(function () {});
     for (let i = 0; i < next.length; i++) request(next[i], { pin: 'stage', prefetch: true }).promise.catch(function () {});
     evict();
@@ -713,6 +755,7 @@ root.AssetLoader = {
   nativePortraitPaths: nativePortraitPaths,
   nativePortraitPath: nativePortraitPath,
   NATIVE_PORTRAIT_SLOTS: NATIVE_PORTRAIT_SLOTS,
+  PORTRAIT_PAGES: PORTRAIT_PAGES,
   NATIVE_PAGE_LIMIT: NATIVE_PAGE_LIMIT,
   DETAIL_OWNERS: DETAIL_OWNERS,
   DETAIL_CELL: DETAIL_CELL,

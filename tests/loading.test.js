@@ -292,6 +292,119 @@ async function main() {
   }
   assert.strictEqual(withFx.loader.loaded(extraBank), null, 'old stage effect bank released');
   assert.strictEqual(withFx.loader.status().error, 0);
+  // SCB-H2: art that failed during a network drop is asked for again, with a growing delay, and at
+  // once when a stage is entered. An address that stays broken must not turn into a retry storm.
+  {
+    const api = loadApi();
+    const clock = { t: 0 }, wire = { down: true, only: null }, hits = new Map();
+    class Net {
+      constructor() { this.naturalWidth = 0; this.naturalHeight = 0; this.complete = false; }
+      set src(url) {
+        if (!url) return;
+        hits.set(url, (hits.get(url) || 0) + 1);
+        if (wire.down || (wire.only && url.includes(wire.only))) { this.onerror(); return; }
+        const [w, h] = sizeFor(url);
+        this.naturalWidth = w; this.naturalHeight = h; this.complete = true;
+        this.onload();
+      }
+      decode() { return Promise.resolve(); }
+    }
+    const net = api.AssetLoader.create({ Image: Net, attempts: 1, now: () => clock.t, schedule: () => {} });
+    const settle = async () => { for (let i = 0; i < 200; i++) await Promise.resolve(); };
+    const total = () => [...hits.values()].reduce((a, b) => a + b, 0);
+    const extras = api.AssetLoader.groups(api.manifest).ufo;
+    const M = api.manifest;
+    net.enterStage(0, M);
+    net.prefetch(extras);
+    await settle();
+    const files = net.status().error;
+    assert.ok(files > extras.length + 4, 'the drop hit stage, boss, Shadow and effect art');
+    const first = total();
+    for (let i = 0; i < 100; i++) net.enterStage(0, M);
+    assert.strictEqual(total(), first, 'drawing every frame does not ask again before the delay');
+    wire.down = false;
+    clock.t = 5000;
+    net.enterStage(0, M);
+    await settle();
+    assert.strictEqual(net.status().error, 0, 'everything comes back once the network does');
+    assert.strictEqual(net.status().ready, files);
+    assert.ok(net.status().resident.boss <= 8);
+
+    // One file that never exists: the gap between tries grows to a minute.
+    hits.clear();
+    wire.only = '02-back';
+    const lost = api.AssetLoader.create({ Image: Net, attempts: 1, now: () => clock.t, schedule: () => {} });
+    const start = clock.t;
+    for (; clock.t <= start + 600000; clock.t += 100) lost.enterStage(1, M);
+    await settle();
+    const tries = [...hits].find(([url]) => url.includes('02-back'))[1];
+    assert.ok(tries >= 5 && tries <= 15, 'tries in ten minutes: ' + tries);
+    assert.strictEqual(lost.status().error, 1);
+
+    // Leaving and coming back, or starting the same stage again, does not wait for the delay.
+    wire.only = null;
+    lost.enterStage(1, M, true);
+    await settle();
+    assert.strictEqual(lost.status().error, 0, 'a new run on the same stage asks at once');
+    wire.down = true;
+    lost.enterStage(5, M);
+    await settle();
+    assert.ok(lost.status().error > 0);
+    wire.down = false;
+    lost.enterStage(4, M);
+    await settle();
+    assert.strictEqual(lost.status().error, 0, 'entering another stage asks at once');
+    // Scenery kept from stages far behind is not fetched again.
+    wire.down = true;
+    lost.enterStage(8, M);
+    await settle();
+    wire.down = false;
+    hits.clear();
+    lost.enterStage(0, M);
+    clock.t += 100000;
+    lost.enterStage(0, M);
+    await settle();
+    assert.ok(![...hits.keys()].some(url => /stages\/(09|10)-/.test(url)), 'old stages stay unloaded');
+  }
+
+  // SCB-L9: a startup image that never answers gives up, but a slow start that moves on does not.
+  {
+    const api = loadApi();
+    const clock = { t: 0 }, timers = [], images = [];
+    class Hung {
+      constructor() { this.naturalWidth = 0; this.naturalHeight = 0; this.complete = false; }
+      set src(url) { if (url) images.push(this); }
+      decode() { return Promise.resolve(); }
+      done() { this.naturalWidth = this.naturalHeight = 4; this.complete = true; this.onload(); }
+    }
+    const boot = api.AssetLoader.create({ Image: Hung, now: () => clock.t, schedule: (fn, ms) => timers.push({ fn, at: clock.t + ms }) });
+    const until = t => {
+      for (;;) {
+        timers.sort((a, b) => a.at - b.at);
+        if (!timers.length || timers[0].at > t) break;
+        const next = timers.shift(); clock.t = next.at; next.fn();
+      }
+      clock.t = t;
+    };
+    let failed = null, ready = false;
+    const list = ['assets/menus/pier.webp', 'assets/menus/logo.webp'];
+    boot.preload(list).then(() => { ready = true; }, err => { failed = err; });
+    until(15000);
+    images[0].done();
+    until(34000);
+    await Promise.resolve(); await Promise.resolve();
+    assert.strictEqual(failed, null, 'another startup file arriving counts as progress');
+    until(36000);
+    for (let i = 0; i < 10; i++) await Promise.resolve();
+    assert.ok(failed && /asset failed/.test(failed.message), 'a hung startup image reaches the error panel');
+    assert.strictEqual(boot.debug().loadSlots, 0, 'the hung request gives its slot back');
+    // The panel's RETRY calls preload again.
+    boot.preload(list).then(() => { ready = true; });
+    assert.strictEqual(images.length, 3, 'only the hung file is requested again');
+    images[2].done();
+    for (let i = 0; i < 20; i++) await Promise.resolve();
+    assert.ok(ready, 'retry works');
+  }
   console.log('loading ok');
 }
 

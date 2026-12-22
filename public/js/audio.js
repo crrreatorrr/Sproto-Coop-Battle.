@@ -15,7 +15,13 @@ try {
 } catch (_) { /* defaults */ }
 function oops(kind, e) { if (!errs[kind]) { errs[kind] = 1; try { root.console?.warn('[audio] ' + kind, e); } catch (_) { /* none */ } } }
 const safe = (kind, fn) => function (a, b, c) { try { return fn(a, b, c); } catch (e) { oops(kind, e); } };
-function save(k, v) { try { store?.setItem(k, v); } catch (_) { /* session-only */ } }
+function save(k, v) { try { if (store) { store.setItem(k, v); return; } } catch (e) { root.Progress?.saveFailed?.(e); return; } root.Progress?.saveFailed?.(); }
+// Only the slider that moved is written over what is stored: another tab may have set the others.
+function saveVol(bus) {
+  let old = null;
+  try { old = JSON.parse(store?.getItem(volKey)); } catch (_) { /* unreadable: write ours */ }
+  save(volKey, JSON.stringify({ ...vol, ...(old && typeof old === 'object' ? old : {}), [bus]: vol[bus] }));
+}
 // r: ramp time in s (sliders and mute 0.03, no click); 0: jump. Sliders are linear; gain is v².
 function set(p, v, r) { if (r && p.setTargetAtTime) p.setTargetAtTime(v, ctx.currentTime, r / 3); else p.value = v; }
 const sq = k => vol[k] * vol[k];
@@ -28,7 +34,7 @@ function toggle() { muted = !muted; tempo(); apply(0.03); save(mutedKey, muted ?
 // 'master' | 'music' | 'sfx' | 'ui' | 'ambience': get, or set 0..1 (kept between visits).
 function volume(bus, v) {
   if (!vol.hasOwnProperty(bus)) return undefined;
-  if (v != null && Number.isFinite(+v)) { vol[bus] = unit(+v); apply(0.03); save(volKey, JSON.stringify(vol)); }
+  if (v != null && Number.isFinite(+v)) { vol[bus] = unit(+v); apply(0.03); saveVol(bus); }
   return vol[bus];
 }
 // master (slider x mute) -> limiter -> destination, over music / ambience / sfx / ui buses. The

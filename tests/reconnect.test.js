@@ -105,27 +105,26 @@ function playDelayed(oneWay) {
   const inbound = [];
   ctl.claim('k1');
   for (const ev of events) if (ev.op === OP.WELCOME || ev.op === OP.START || ev.op === OP.SEATS || ev.op === OP.SNAPSHOT) ctl.apply(ev.op, ev.body, clock);
-  ctl.apply(OP.PONG, { t: 'pong', c: clock - oneWay * 2, s: 1 }, clock);
   let accepted = 0;
   let rejected = 0;
   const reasons = {};
   for (let step = 0; step < 40; step++) {
     clock += 50;
-    const due = outbound.filter(row => row.at <= clock && !row.done);
-    for (const row of due) {
+    for (const row of outbound) {
+      if (row.done || row.at > clock) continue;
       row.done = true;
-      if (row.op === OP.INPUT) {
-        const before = match.state.out.length;
-        match.input(ada, row.body, clock, JSON.stringify(row.body).length);
-        const fresh = match.state.out.slice(before);
-        if (fresh.some(item => item.op === OP.REJECT)) {
-          rejected++;
-          reasons[fresh.find(item => item.op === OP.REJECT).body.reason] = (reasons[fresh.find(item => item.op === OP.REJECT).body.reason] || 0) + 1;
-        } else accepted++;
-      }
+      match.queue(ada, row.op, row.body, JSON.stringify(row.body).length);
+      if (row.op === OP.INPUT) accepted++;
     }
     events = match.loop(clock);
-    for (const ev of events) inbound.push({ at: clock + oneWay, op: ev.op, body: ev.body });
+    for (const ev of events) {
+      if (ev.op === OP.REJECT) {
+        rejected++;
+        accepted--;
+        reasons[ev.body.reason] = (reasons[ev.body.reason] || 0) + 1;
+      }
+      inbound.push({ at: clock + oneWay, op: ev.op, body: ev.body });
+    }
     for (const ev of inbound) {
       if (ev.done || ev.at > clock) continue;
       ev.done = true;
@@ -135,7 +134,7 @@ function playDelayed(oneWay) {
   }
   const slot = match.seatView().findIndex(seat => seat.device === 'k1');
   const x = match.state.session.state.players[slot].x;
-  return { accepted: accepted, rejected: rejected, reasons: reasons, x: Math.round(x), tick: match.state.session.state.t, bias: ctl.state.bias, rtt: ctl.state.rtt, lead: NetHub.leadTicks(ctl.state) };
+  return { accepted: accepted, rejected: rejected, reasons: reasons, x: Math.round(x), tick: match.state.session.state.t, rtt: ctl.state.rtt };
 }
 
 {
@@ -155,10 +154,11 @@ function playDelayed(oneWay) {
   state.serverTickAt = 1000;
   state.rtt = 200;
   state.lastSentFrame = 30;
+  // Tick 30 left the server 100 ms before it was seen, at 925. A message sent at 1000 lands at
+  // 1100, 25 ms before the step to tick 42, which takes only its own three frames.
+  state.serverTickAt = 1025;
   const frames = NetHub.planFrames(state, 1000);
-  assert.strictEqual(NetHub.leadTicks(state), Math.round(200 / (1000 / 60)) - 3);
-  assert.ok(frames[0] > 30);
-  assert.ok(frames.length <= 3);
+  assert.deepStrictEqual(frames, [40, 41, 42]);
   console.log('200 ms plan', frames);
 }
 
