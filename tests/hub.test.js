@@ -498,6 +498,20 @@ async function main() {
   assert.strictEqual(calls.event, 1);
   assert.strictEqual(calls.earn + calls.score, 0);
 
+  // A hub guest: Nakama names a device login with ten random letters. It is not an account name.
+  for (const [usn, kind, label] of [['QwErTyUiOp', 'guest', 'GUEST'], ['', 'guest', 'GUEST'], ['tenletters', 'account', 'tenletters'], ['ken_95', 'account', 'ken_95']]) {
+    const link = CoopHub.createSession({
+      sdk: Object.assign({}, fake, {
+        getSession: () => ({ token: jwt({ usn, uid: 'acct-g' }), playerId: 'acct-g', expiresAt: now + 1000 }),
+        getTicketBalance: async () => ({ balance: 0 }),
+      }),
+      location: { protocol: 'https:', hostname: 'play.example.com', search: '' }, config: { hubUrl: '' },
+      local: memory(), session: memory(), events: emitter(), release() {}, assign() {}, now: () => now, readHash: () => '', writeHash() {},
+    });
+    await link.connect();
+    assert.deepStrictEqual([link.state.kind, link.state.label, link.state.playerId], [kind, label, 'acct-g']);
+  }
+
   const asked = account.requestReturn(true);
   assert.strictEqual(asked.confirm, true);
   assert.strictEqual(account.state.confirmCount, 1);

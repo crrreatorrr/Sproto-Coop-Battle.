@@ -36,7 +36,7 @@ Nakama's HTTP key is not in this repo. The client server key is left empty excep
 - `#t=` is redeemed with `init('sproto-coop-battle')` and then removed with `history.replaceState`, including when redeem fails.
 - A second `init` after a failed ticket does not send the ticket again. It only resumes a saved session or stays standalone.
 - `getSession()` decides the chip. A standalone profile (device id, no session) is **Offline**, not an account.
-- A session token with a username (`usn`) is **Account**. A session without one is **Guest**.
+- A session token with a username (`usn`) is **Account**. A session without one, or with the ten random letters of both cases that Nakama gives a device login, is **Guest**. In a hub match every player sees such a player as Guest.
 - A saved session whose profile did not load (`serverTime === 0`) is **Hub error**, not connected.
 - Account swap, expiry, logout, and another tab taking the hub tab key clear the balance and the displayed identity. An in-flight balance for the previous player is dropped.
 - At most one `getTicketBalance` read is in flight. The number on screen is that result. There is no local cash balance.

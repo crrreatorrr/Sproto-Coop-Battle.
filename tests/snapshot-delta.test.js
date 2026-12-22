@@ -142,3 +142,29 @@ function drive(state, t) {
   assert.deepStrictEqual(view.snapshot, c.state);
   console.log('client applies deltas on their exact base only and waits for a full snapshot otherwise');
 }
+
+{
+  // A hub guest's Nakama name is ten random letters. Every player sees Guest, in the seats and in
+  // the snapshot, while deltas still build on what the server sent.
+  const raw = 'QwErTyUiOp', names = [raw, 'ada', 'tenletters', 'P4'], shown = ['Guest', 'ada', 'tenletters', 'P4'];
+  const sim = Sim.create(names.map((name, i) => ({ fid: i, weapon: i, ctrl: 'local', name })), 3, 0, { cpuParty: true });
+  const client = NetHub.createState();
+  const seats = names.map((name, slot) => ({ slot, accountId: 'a' + slot, device: 'k1', human: 1, ctrl: 'local', name }));
+  NetHub.applyMessage(client, NetHub.OP.WELCOME, { phase: 'playing', yours: [], seats }, 0);
+  assert.deepStrictEqual(NetHub.viewOf(client, 0).slots.map(s => s.label), shown);
+  assert.deepStrictEqual(NetHub.viewOf(client, 0).seats.map(s => s.name), shown);
+
+  const first = json(envelope(sim, 1));
+  NetHub.applyMessage(client, NetHub.OP.SNAPSHOT, first, 50);
+  for (let i = 0; i < 6; i++) Sim.step(sim);
+  const second = json(envelope(sim, 2));
+  second.state.fx.push({ id: 901, k: 'text', tx: raw + ' DIED' }, { id: 902, k: 'text', tx: 'ada DIED' }, { id: 903, k: 'text', tx: 'PARRY!' });
+  NetHub.applyMessage(client, NetHub.OP.SNAPSHOT, json(P.snapshotDelta(first, second).delta), 100);
+  assert.strictEqual(client.deltaMisses, 0);
+  assert.deepStrictEqual(client.snapshot, second.state, 'the delta base is what the server sent');
+  const view = NetHub.viewOf(client, 100);
+  assert.deepStrictEqual(view.snapshot.players.map(p => p.n), shown);
+  assert.deepStrictEqual(view.prevSnapshot.players.map(p => p.n), shown);
+  assert.deepStrictEqual(view.snapshot.fx.slice(-3).map(f => f.tx), ['Guest DIED', 'ada DIED', 'PARRY!']);
+  assert.ok(!JSON.stringify([view.snapshot, view.prevSnapshot, view.seats, view.slots]).includes(raw));
+}

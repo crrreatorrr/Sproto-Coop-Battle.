@@ -894,7 +894,7 @@ async function main() {
   try {
     browser = await chromium.launch({ headless: true, args: ['--no-sandbox', '--disable-dev-shm-usage'] });
     const host = await openPlayer(browser, staticServer.url, nakama, { id: 'acct-ada', name: 'ada' }, errs);
-    const guest = await openPlayer(browser, staticServer.url, nakama, { id: 'acct-bea', name: 'bea' }, errs);
+    const guest = await openPlayer(browser, staticServer.url, nakama, { id: 'acct-bea', name: 'QwErTyUiOp' }, errs); // a hub guest's Nakama name
     await choose(host, 'HUB ROOM');
     await host.waitForFunction(() => window.SprotoApp && window.SprotoApp.code && window.SprotoApp.code.length === 12, null, { timeout: 15000 });
     const code = await host.evaluate(() => window.SprotoApp.code);
@@ -939,6 +939,15 @@ async function main() {
     }, null, { timeout: 5000 });
     await guest.keyboard.up('KeyR');
     summary.bankedHeal = true;
+    // Both players see the hub guest as Guest, not by its random name.
+    for (const page of [host, guest]) {
+      const names = await page.evaluate(() => {
+        const view = window.SprotoApp.authority.view();
+        return [view.seats.find(s => s.accountId === 'acct-bea').name, view.slots[1].label, view.snapshot.players[1].n, view.snapshot.players[0].n];
+      });
+      if (names.join() !== 'Guest,Guest,Guest,ada') throw new Error('hub guest name shown: ' + names);
+    }
+    summary.hubGuestName = 'Guest';
     const startX = await host.evaluate(() => window.SprotoApp.authority.view().snapshot.players[0].x);
     await host.bringToFront();
     await host.keyboard.down('KeyD');
