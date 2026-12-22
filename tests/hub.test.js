@@ -69,7 +69,8 @@ function deferred() {
 
 // SCB-H5: the hub reads a match's messages once per 50 ms loop and takes only that loop's three
 // frames. The real controller plays against those rules (the stand-in match) in virtual time.
-// `keys(t)` is the held mask; returns seat 0's mask on every frame the server stepped.
+// `keys(t)` is the held mask; returns seat 0's mask on every frame the server stepped from o.from on.
+// o.hang / o.stall: [start, end] spans in which the page / the server does nothing. Messages wait.
 async function bankedRun(keys, o) {
   const { loadGame, createAuthorityMatch, OP } = require('./browser-hub-online.cjs');
   const { Sim } = loadGame();
@@ -80,10 +81,11 @@ async function bankedRun(keys, o) {
   const jobs = [], got = [], last = { up: 0, down: 0 };
   const at = (t, fn) => jobs.push({ t, n: serial++, fn });
   const random = () => { seed = (seed * 1103515245 + 12345) % 2147483648; return seed / 2147483648; };
+  const after = (spans, t) => (spans || []).reduce((when, [a, b]) => (when >= a && when < b ? b : when), t);
   const travel = (way, fn) => {
     const jitter = o.jitter ? (random() * 2 - 1) * o.jitter : 0;
     last[way] = Math.max(last[way], clock + Math.max(0, o.rtt / 2 + jitter)); // ordered, like a socket
-    at(last[way], fn);
+    at(after(way === 'down' ? o.hang : o.stall, last[way]), fn);
   };
   const flush = events => events.forEach(ev => {
     const body = JSON.stringify(ev.body);
@@ -116,7 +118,7 @@ async function bankedRun(keys, o) {
   at(300, () => ctl.ready());
   const realStep = Sim.step;
   Sim.step = state => {
-    if (clock >= 3000) got.push(pressBits(state.players[0].in));
+    if (clock >= (o.from || 3000)) got.push(pressBits(state.players[0].in));
     for (const player of state.players) player.hp = 100;
     return realStep(state);
   };
@@ -124,12 +126,14 @@ async function bankedRun(keys, o) {
     const size = match.state.queue.reduce((n, row) => n + (row.msg.batch ? row.msg.batch.length : 1), 0);
     most = Math.max(most, size);
     flush(match.loop(clock));
-    if (clock < o.end) at(clock + 50, loop);
+    let next = clock + 50; // a late loop is skipped, the rest stay on the 50 ms grid
+    while (next < after(o.stall, next)) next += 50;
+    if (clock < o.end) at(next, loop);
   };
   const pump = () => {
     if (o.onPump) o.onPump(clock, ctl, on => { silent = on; });
     ctl.pump(clock);
-    if (clock < o.end) at(clock + 1000 / (o.hz || 60), pump);
+    if (clock < o.end) at(after(o.hang, clock + 1000 / (o.hz || 60)), pump);
   };
   at(50 + (o.phase || 0), loop);
   at(1, pump);
@@ -167,6 +171,30 @@ async function bankedInput() {
     }
   }
   console.log('banked input: held keys and taps reach the hub loop');
+}
+
+// A page that hangs reads its waiting messages late, all at once. That once passed for a server that
+// had lost steps: every input then went out a step too late ("stale") for up to 3 seconds.
+async function bankedHang() {
+  const burst = [0, 230, 470, 690, 900].map((t, i) => [700 + t, 700 + t + 90 + i * 25]);
+  const cases = [
+    ['one page hang', { hang: [[2800, 3060]] }, 250],
+    ['a long page hang', { hang: [[2800, 3300]] }, 250],
+    ['page hangs while the fight starts', { hang: burst }, 250],
+    ['a server stall', { stall: [[2800, 3100]] }, 550],
+    ['page and server hang together', { hang: [[2600, 2725]], stall: [[2695, 2845]] }, 550],
+  ];
+  for (const [label, spans, most] of cases) {
+    for (const rtt of [4, 30, 120]) {
+      for (let phase = 0; phase < 50; phase += 10) {
+        const from = Math.max(...[].concat(spans.hang || [], spans.stall || []).map(span => span[1]));
+        const { got } = await bankedRun(() => 2, Object.assign({ rtt, phase, from, end: from + 3000 }, spans));
+        const lost = got.filter(mask => !(mask & 2)).length / 60 * 1000;
+        assert.ok(lost <= most, `${label}, rtt ${rtt}, phase ${phase}: a held key was lost for ${Math.round(lost)} ms after it`);
+      }
+    }
+  }
+  console.log('banked hang: a held key is back soon after the page or the server hangs');
 }
 
 // SCB-M23: a silent server shows up in view().stalledMs; a sleeping tab does not.
@@ -657,6 +685,7 @@ async function main() {
   bankedMalformed();
   await bankedStall();
   await bankedInput();
+  await bankedHang();
 
   const build = await import('../scripts/build.mjs');
   const assets = await import('../scripts/check-assets.mjs');
