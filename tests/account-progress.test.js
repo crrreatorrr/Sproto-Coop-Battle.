@@ -77,6 +77,143 @@ function store(storage, hubVisit) {
 function clear(s, stage) { return s.update(d => P.clearStage(d, stage).data); }
 function best(s, r) { return s.update(d => P.recordRun(d, r, false).data); }
 
+const at = hash => ({ protocol: 'https:', hostname: 'play.example.com', hash });
+function pageEvents() {
+  const map = new Map();
+  return {
+    addEventListener(type, fn) { map.set(type, (map.get(type) || []).concat(fn)); },
+    removeEventListener(type, fn) { map.set(type, (map.get(type) || []).filter(f => f !== fn)); },
+    fire(type, e) { (map.get(type) || []).forEach(fn => fn(e || {})); },
+  };
+}
+// A hub whose calls take time, as the live SDK answers: after exit() nothing is sent any more.
+function slowHub(cloud, playerId, ms) {
+  let active = true;
+  const log = [], wait = () => new Promise(r => setTimeout(r, ms)), api = cloud.as(playerId);
+  return {
+    log,
+    init: async () => ({ playerId, serverTime: 1 }),
+    getSession: () => (active ? { playerId, token: 'guest', expiresAt: 0 } : null),
+    getTicketBalance: async () => ({ balance: 0 }),
+    async loadSave() { if (!active) return { data: null, updatedAt: 0 }; log.push('load'); await wait(); return api.loadSave(); },
+    async writeSave(data, opts) {
+      if (!active) return { data: null, updatedAt: 0 };
+      log.push(opts && opts.keepalive ? 'keepalive' : 'save');
+      if (opts && opts.keepalive) return api.writeSave(data);
+      await wait(); return api.writeSave(data);
+    },
+    exit() { active = false; },
+  };
+}
+
+// ---- SCB-M7: a clear just before leaving reaches the cloud, once ----
+async function exits() {
+  const CoopHub = loadLink();
+  for (const how of ['leave', 'pagehide']) {
+    const cloud = cloudServer(), browser = memory(), events = pageEvents(), sdk = slowHub(cloud, 'player-x', 20);
+    cloud.saves.set('player-x', JSON.stringify({ unlocked: 3, best: null }));
+    const progress = P.createStore({ storage: browser, hubVisit: true });
+    const link = CoopHub.createSession({ sdk, HubSDK, progress, events, location: at(''), config: {}, local: memory(), session: memory(), readHash: () => '', writeHash() {}, assign() {} });
+    await link.connect();
+    // Before the cloud copy is known here, a blind save could write over it.
+    clear(progress, 1);
+    events.fire('pagehide');
+    assert.ok(!sdk.log.includes('keepalive'), how + ': no blind save');
+    while (progress.sync() !== 'synced') await new Promise(r => setTimeout(r, 5));
+    sdk.log.length = 0;
+    clear(progress, 6);
+    if (how === 'leave') { link.leave(); events.fire('pagehide'); } else events.fire('pagehide');
+    assert.deepStrictEqual(sdk.log, ['keepalive'], how + ': one save, no round trip');
+    await settle();
+    assert.strictEqual(JSON.parse(cloud.saves.get('player-x')).unlocked, 7, how + ': the clear is in the cloud');
+    // The next visit finds nothing to add.
+    const again = store(browser, true), writes = [];
+    const api = cloud.as('player-x');
+    await again.attach({ loadSave: api.loadSave, writeSave: d => { writes.push(d); return api.writeSave(d); } }, 'player-x');
+    assert.strictEqual(again.get().unlocked, 7);
+    assert.deepStrictEqual(writes, [], how + ': nothing is saved twice');
+  }
+}
+
+// ---- SCB-H1, M8, L11: boot without storage, a hanging SDK script, names ----
+async function boots() {
+  const CoopHub = loadLink();
+  // Site data blocked: reading the storage property itself throws.
+  const names = ['localStorage', 'sessionStorage', 'location'], before = names.map(n => Object.getOwnPropertyDescriptor(globalThis, n));
+  const put = (n, get) => Object.defineProperty(globalThis, n, { configurable: true, get });
+  const denied = () => { throw Object.assign(new Error('denied'), { name: 'SecurityError' }); };
+  try {
+    put('location', () => ({ protocol: 'https:', hostname: 'play.example.com', hash: '', pathname: '/', search: '' }));
+    for (const blocked of [['localStorage'], ['sessionStorage'], ['localStorage', 'sessionStorage']]) {
+      for (const n of ['localStorage', 'sessionStorage']) put(n, blocked.includes(n) ? denied : memory);
+      const link = loadLink();
+      const progress = P.createStore({ storage: null, hubVisit: link.visitStarting() });
+      const state = await link.boot({ progress });
+      assert.strictEqual(state.kind, 'offline', blocked + ' blocked');
+      assert.deepStrictEqual(own(progress), { kind: 'device' });
+    }
+    // Any other failure: boot resolves, held progress is released.
+    for (const n of ['localStorage', 'sessionStorage']) put(n, memory);
+    put('location', denied);
+    const held = P.createStore({ storage: null, hubVisit: true });
+    const warn = console.warn; console.warn = () => {};
+    try { assert.strictEqual(await loadLink().boot({ progress: held }), null); } finally { console.warn = warn; }
+    assert.deepStrictEqual(own(held), { kind: 'device' });
+  } finally {
+    names.forEach((n, i) => { if (before[i]) Object.defineProperty(globalThis, n, before[i]); else delete globalThis[n]; });
+  }
+
+  // The SDK script never answers: local play with the progress kept, no ticket in the address bar.
+  {
+    const browser = memory(), events = pageEvents(), hash = { value: '#t=abc&room=ABCD' };
+    const progress = P.createStore({ storage: browser, hubVisit: true });
+    let late, seen = null;
+    const link = CoopHub.createSession({
+      progress, events, sdkLoadMs: 30, loadSdk: () => { seen = hash.value; return new Promise(r => { late = r; }); },
+      location: at(hash.value), config: {}, local: memory(), session: memory(), readHash: () => hash.value, writeHash: h => { hash.value = h; },
+    });
+    clear(progress, 2);
+    await link.connect();
+    assert.strictEqual(seen, '#room=ABCD', 'the ticket is gone before the script loads');
+    assert.strictEqual(link.state.message, 'Hub unavailable');
+    assert.deepStrictEqual(own(progress), { kind: 'device' });
+    assert.strictEqual(JSON.parse(browser.getItem(P.KEY)).unlocked, 3);
+    late({ createHubSdk() { throw new Error('must not open a session late'); } });
+    await settle();
+    assert.strictEqual(link.sdk(), null);
+    assert.strictEqual(link.state.kind, 'error');
+  }
+  // Closed while the script still hangs: the clear stays in this browser.
+  {
+    const browser = memory(), events = pageEvents();
+    const progress = P.createStore({ storage: browser, hubVisit: true });
+    const link = CoopHub.createSession({ progress, events, sdkLoadMs: 50, loadSdk: () => new Promise(() => {}), location: at('#t=abc'), config: {}, local: memory(), session: memory(), readHash: () => '#t=abc', writeHash() {} });
+    const job = link.connect();
+    clear(progress, 4);
+    assert.strictEqual(browser.getItem(P.KEY), null, 'held while the player is not known');
+    events.fire('pagehide');
+    assert.strictEqual(JSON.parse(browser.getItem(P.KEY)).unlocked, 5);
+    await job;
+    assert.strictEqual(progress.get().unlocked, 5);
+  }
+  // The ticket still reaches the SDK (its own redeem code), and only once.
+  {
+    const hash = { value: '' }, session = memory(), local = memory();
+    hash.value = '#t=' + await HubSDK.mintMockTicket({ game: 'sproto-coop-battle', playerId: 'player-t' });
+    const reads = [];
+    const link = CoopHub.createSession({
+      loadSdk: async () => ({ createHubSdk: env => HubSDK.createHubSdk({ useMock: true, local, session, assign() {}, writeHash: env.writeHash, readHash: () => { const h = env.readHash(); reads.push(h); return h; } }) }),
+      location: at(hash.value), config: {}, local, session, events: pageEvents(), readHash: () => hash.value, writeHash: h => { hash.value = h; },
+    });
+    await link.connect();
+    assert.strictEqual(link.state.playerId, 'player-t');
+    assert.strictEqual(hash.value, '');
+    assert.ok(reads[0].includes('#t='), 'init got the ticket');
+  }
+  // Names are UTF-8.
+  for (const usn of ['José★', '健', 'ken']) assert.strictEqual(CoopHub.usernameFromToken('h.' + Buffer.from(JSON.stringify({ usn })).toString('base64url') + '.s'), usn);
+}
+
 async function main() {
   // ---- the model: merge keeps every unlock and the better run, in any order ----
   {
@@ -333,6 +470,8 @@ async function main() {
     assert.strictEqual(held.get().unlocked, 3);
   }
 
+  await exits();
+  await boots();
   console.log('account progress ok');
 }
 

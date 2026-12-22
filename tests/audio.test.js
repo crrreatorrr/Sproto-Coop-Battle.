@@ -101,6 +101,26 @@ assert.strictEqual(liveTimers(), 0, 'an unknown track is silence');
   win.AudioContext = FakeContext;
 }
 
+// ---- SCB-L16 / SCB-L17: a slider moved in another tab is kept; a full store is reported ----
+{
+  const file = require.resolve(path.join(__dirname, '..', 'public', 'js', 'audio.js'));
+  const saved = new Map(), KEY = 'sproto-coop-audio-v1', was = globalThis.window;
+  const tab = extra => {
+    globalThis.window = Object.assign({ localStorage: { getItem: k => (saved.has(k) ? saved.get(k) : null), setItem: (k, v) => saved.set(k, v) } }, extra);
+    delete require.cache[file]; require(file);
+    return globalThis.window.Audio2;
+  };
+  const one = tab(), two = tab();
+  one.volume('music', 0.2);
+  two.volume('sfx', 0.4);
+  assert.deepStrictEqual(JSON.parse(saved.get(KEY)), { master: 1, music: 0.2, sfx: 0.4, ui: 1, ambience: 1 });
+  let why = null;
+  const full = tab({ localStorage: { getItem: () => null, setItem() { throw new Error('QuotaExceededError'); } }, Progress: { saveFailed: e => { why = e; } } });
+  assert.strictEqual(full.volume('music', 0.5), 0.5, 'still set for this visit');
+  assert.ok(/Quota/.test(why.message));
+  globalThis.window = was;
+}
+
 // ---- the facade API: before a gesture nothing makes a context; without the engine it is synth ----
 {
   const vm = require('vm'), fs = require('fs');
