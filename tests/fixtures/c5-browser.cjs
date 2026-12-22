@@ -8,7 +8,7 @@ const path = require('path');
 const root = path.join(__dirname, '..', '..');
 
 function artifactDir(name) {
-  const dir = path.join(root, 'tests', 'artifacts', name || '');
+  const dir = path.join(root, 'tests', 'artifacts', 'run', name || ''); // not over the committed summaries
   fs.mkdirSync(dir, { recursive: true });
   return dir;
 }
