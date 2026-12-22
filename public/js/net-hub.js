@@ -207,40 +207,58 @@
   // Snapshots and pongs also leave at a step: their arrival times tie ticks to step numbers and
   // show at once when the server loses a step.
   function createTiming() {
-    return { phases: [], offsets: {}, offset: null, bounds: [], cutoff: null, fit: 1, loop: null, sends: 0 };
+    return { phases: [], level: null, last: null, snap: null, pong: null, low: null, high: null, offset: null, bounds: [], cutoff: null, fit: 1, loop: null, sends: 0 };
   }
   function median(list) {
     var sorted = list.slice().sort(function (a, b) { return a - b; });
     var mid = sorted.length >> 1;
     return sorted.length % 2 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
   }
-  // Adds one arrival phase. A few in a row far off the median (two on a steady link, five on a
-  // jittery one) mean the server lost a step, so every later step comes a whole LOOP_MS later.
-  function addPhase(state, value) {
+  // Adds the arrival of one server step (counted as tick / 3). A few in a row far off the usual
+  // phase (two on a steady link, five on a jittery one) mean the server lost a step, so every later
+  // step comes a whole LOOP_MS later. When this tab hangs, messages wait and are then read together:
+  // they are late too, but the server lost nothing. Steps leave LOOP_MS apart, so of steps read
+  // closer together than half of that only the newest counts.
+  function addPhase(state, step, now) {
     var timing = state.timing;
     var list = timing.phases;
-    list.push(value);
+    var last = timing.last;
+    if (last && step === last.step) return; // a pong and a snapshot from one step
+    if (last && step > last.step && now - last.at < (step - last.step) * LOOP_MS / 2) list.pop();
+    timing.last = { step: step, at: now };
+    list.push({ step: step, at: now - step * LOOP_MS });
     if (list.length > PHASE_SAMPLES) list.shift();
     var steady = timing.fit >= STEADY_FIT && timing.bounds.length >= 10;
     var need = steady ? 2 : 5;
-    if (list.length < need + 5) return;
-    var last = list.slice(-need);
-    var was = median(list.slice(0, -need));
-    var jump = median(last) - was;
+    // Right after a jump the list is short, so the level it jumped to stands in: a jump that was
+    // wrong is taken back as soon as steps arrive on time again.
+    if (list.length >= need + 3) timing.level = phaseOf(list.slice(0, -need));
+    if (timing.level == null || list.length < need) return;
+    var recent = list.slice(-need);
+    var was = timing.level;
+    var jump = phaseOf(recent) - was;
     if (Math.abs(jump) < 38) return;
-    for (var i = 0; i < need; i++) if (Math.abs(last[i] - was) < 25 || last[i] > was !== jump > 0) return;
-    list.splice(0, list.length - need);
+    if (steady && Math.abs(recent[0].at - recent[1].at) >= 25) return; // one of the two was held up here
+    for (var i = 0; i < need; i++) if (Math.abs(recent[i].at - was) < 25 || recent[i].at > was !== jump > 0) return;
+    var start = list.length - need; // where the run of late steps began
+    while (start > 0 && Math.abs(list[start - 1].at - was) >= 25 && list[start - 1].at > was === jump > 0) start -= 1;
+    list.splice(0, start);
     var lost = Math.round(jump / LOOP_MS) * LOOP_MS;
+    timing.level = was + lost; // what is corrected now, so that a remainder still shows
     if (steady) timing.bounds = timing.bounds.slice(-8);
-    for (i = 0; i < timing.bounds.length; i++) timing.bounds[i] += lost;
+    // Bounds measured since the jump already include it.
+    for (i = 0; i < timing.bounds.length; i++) {
+      if (timing.bounds[i].step - timing.offset < list[0].step) timing.bounds[i].at += lost;
+    }
     timing.loop = null;
     fitCutoff(timing);
   }
+  function phaseOf(list) { return median(list.map(function (row) { return row.at; })); }
   // Each bound says the cutoff lies in [bound, bound + LOOP_MS). The weighted median of all those
   // ends is the middle of the range they share, or the best balance when jitter makes them
   // disagree. Recent ones count more. `fit` is the share that agrees with the result.
   function fitCutoff(timing) {
-    var bounds = timing.bounds;
+    var bounds = timing.bounds.map(function (row) { return row.at; });
     var ends = [];
     var half = 0; // the ends weigh twice this together
     var i;
@@ -264,21 +282,45 @@
   function notePong(state, msg, now) {
     var timing = state.timing;
     if (typeof msg.s !== 'number' || !isFinite(msg.s)) return;
-    var phase = now - msg.s * LOOP_MS;
-    if (timing.phases.length) {
-      // How far the server's step number runs ahead of tick / 3: fixed for the run, so the most
-      // common answer stands.
-      var offset = Math.round((median(timing.phases) - phase) / LOOP_MS);
-      timing.offsets[offset] = (timing.offsets[offset] || 0) + 1;
-      if (timing.offset == null || timing.offsets[offset] > timing.offsets[timing.offset]) timing.offset = offset;
-      addPhase(state, phase + timing.offset * LOOP_MS);
+    if (timing.snap != null) {
+      boundOffset(timing, null, msg.s - timing.snap - 1);
+      if (timing.low !== timing.high && timing.phases.length) {
+        // Not settled yet: the arrival times pick one of the numbers the order allows.
+        var guess = Math.round((phaseOf(timing.phases) - now) / LOOP_MS) + msg.s;
+        timing.offset = Math.max(timing.low == null ? timing.high - 1 : timing.low, Math.min(timing.high, guess));
+      }
+      timing.pong = msg.s;
+      if (timing.offset != null && timing.low === timing.high) addPhase(state, msg.s - timing.offset, now);
     }
-    timing.bounds.push(msg.c - msg.s * LOOP_MS);
+    // Pings that waited for the same step (the server hung): only the last one is near the cutoff.
+    var newest = timing.bounds[timing.bounds.length - 1];
+    if (newest && newest.step === msg.s) timing.bounds.pop();
+    timing.bounds.push({ step: msg.s, at: msg.c - msg.s * LOOP_MS });
     if (timing.bounds.length > BOUND_SAMPLES) timing.bounds.shift();
     fitCutoff(timing);
   }
   function noteTick(state, tick, now) {
-    addPhase(state, now - Math.floor(tick / LOOP_FRAMES) * LOOP_MS);
+    var timing = state.timing;
+    var step = Math.floor(tick / LOOP_FRAMES);
+    if (timing.pong != null) boundOffset(timing, timing.pong - step, null);
+    timing.snap = step;
+    timing.pong = null;
+    addPhase(state, step, now);
+  }
+  // `offset` is how far the server's step number runs ahead of tick / 3: fixed for the run. It comes
+  // from the order of messages, never from their timing, which a hang on either side upsets: a pong
+  // read between the snapshots of steps j and k left in one of the steps j + 1 to k.
+  function boundOffset(timing, low, high) {
+    if (low != null) timing.low = timing.low == null ? low : Math.max(timing.low, low);
+    if (high != null) timing.high = timing.high == null ? high : Math.min(timing.high, high);
+    if (timing.low != null && timing.high != null && timing.low > timing.high) { // the numbering changed
+      timing.low = low;
+      timing.high = high;
+    }
+    if (timing.low !== timing.high) return;
+    var offset = timing.low;
+    if (offset !== timing.offset) timing.loop = null;
+    timing.offset = offset;
   }
   // The server step a message sent now would arrive for (counted as tick / 3 after that step), and
   // how long before its cutoff.

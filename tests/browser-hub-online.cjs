@@ -968,6 +968,7 @@ async function main() {
         sent: window.SprotoApp.authority.state.lastSentFrame,
         serverTick: window.SprotoApp.authority.state.serverTick,
         seq: window.SprotoApp.authority.state.seq,
+        timing: window.SprotoApp.authority.state.timing,
       };
     }, startX);
     moved.held = held;
