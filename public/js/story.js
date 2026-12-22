@@ -85,7 +85,7 @@ const POWER_LINES = {
 };
 const LANE_LINES = [
   line('vamp', 'Lanes. Move.'),
-  line('sheriff', 'Out of the stripe. Jump it.'),
+  line('sheriff', 'Out of the line of fire. Jump it.'),
 ];
 const ADD_LINES = [
   line('dumpstar', "Adds! I've got range."),
@@ -387,7 +387,8 @@ function coverOriginals(cfg) {
     if (have.has(id)) return;
     const idx = indexOf(id);
     if (idx < 0) return;
-    const seat = cfg.find(row => (row.ctrl === 'cpu' || row.ctrl === 'none') && need.indexOf(idOf(row.fid)) < 0);
+    // A CPU fighter the player chose stays, like a human's own pick; untouched seats give way.
+    const seat = cfg.find(row => (row.ctrl === 'cpu' || row.ctrl === 'none') && !row.picked && need.indexOf(idOf(row.fid)) < 0);
     if (!seat) return;
     have.delete(idOf(seat.fid));
     seat.fid = idx;

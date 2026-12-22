@@ -368,7 +368,7 @@ export function analyzeStreamedMedia(manifest, registry, files) {
     optional.set(src, file);
     portraitSizes.push(file.decodedBytes);
   }
-  const maxPortraitBytes = portraitSizes.slice(0,2).reduce((a,b) => a+b, 0);
+  const maxPortraitBytes = portraitSizes.slice(0, scope.AssetLoader.PORTRAIT_PAGES).reduce((a,b) => a+b, 0);
   const residentLimit = sizes => sizes.sort((a, b) => b - a)
     .slice(0, scope.AssetLoader.DETAIL_OWNERS).reduce((a, b) => a + b, 0);
   const maxNativePageBytes = nativeSizes.sort((a,b) => b-a).slice(0, scope.AssetLoader.NATIVE_PAGE_LIMIT).reduce((a,b) => a+b, 0);

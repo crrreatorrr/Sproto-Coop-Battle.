@@ -14,13 +14,14 @@ const DetailCells = root.AssetLoader.lru(32);
 function loader() { return root.AssetLoader.shared(); }
 function img(src) { return loader().image(src); }
 const ready = im => !!(im && im.complete && im.naturalWidth > 0);
-let ufoQueued = false, fxRequested = false;
+let ufoQueued = false, fxRequested = false, lastTick = 0;
 function preload(onProgress) {
   return loader().preload(root.AssetLoader.groups(M).startup, onProgress);
 }
-function enterStage(i) {
+// The game calls this when a run or a stage starts; drawWorld calls it for every frame (entering = false).
+function enterStage(i, entering = true) {
   const L = loader();
-  L.enterStage(i, M);
+  L.enterStage(i, M, entering);
   // UFO and combat art load after the title.
   if (!ufoQueued) {
     ufoQueued = true;
@@ -389,7 +390,8 @@ function drawSummary(g, sum, info) { if (root.RenderFx) root.RenderFx.drawSummar
 
 // Fetch the in-game renderer by the time the lobby preview is on screen.
 function drawWorld(g, snap, opts) {
-  enterStage(snap.si);
+  enterStage(snap.si, snap.t < lastTick); // a guest's new run shows as a clock that went back
+  lastTick = snap.t;
   if (root.RenderFx) return root.RenderFx.drawWorld(g, snap, opts);
   drawBackground(g, snap.si, snap.camX);
   // Keep basic silhouettes visible while the in-game script downloads or retries.

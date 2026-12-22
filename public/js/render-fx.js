@@ -12,9 +12,31 @@ const fxImg = k => img('assets/fx/' + k + '.png');
 // Legacy FX rows: lane/lob, spread, homing, impact. Optional phase.fx clips
 // add signature/special impacts and snapshot-aged hurt/death overlays.
 const BOSS_CELL = 220, BOSS_FX_CELL = 96, BOSS_FOOT = 206;
-const BOSS_WALK = [0, 1, 2, 1];
+// Column 0 of the walk row is the newer standing art that the authored clips and the phase change
+// use; the other cells are the older drawing. Mixing them made the boss flicker between two machines.
+const BOSS_WALK = [1, 2];
 const BOSS_SPRITE_SIZE = Math.round(BS * 256);
-const BOSS_SPRITE_FOOT = Math.round(BOSS_FOOT * BOSS_SPRITE_SIZE / BOSS_CELL);
+// The older cells were drawn smaller than the standing art. Per phase: the scale that gives them its
+// size, for [walk, charge and sweep rows, shot rows]. Measured from the sheets (visible area, 1 = same).
+const BOSS_ROW_SCALE = {
+  '01-marina-bront': [[1.08, 1.06], [1.06, 1]],
+  '02-last-light-vela': [[1, 1], [1.26, 1]],
+  '03-mudline-crapto': [[1.27, 1], [1.24, 1.1]],
+  '04-ranch-zephyr': [[1, 1], [1.07, 1]],
+  '05-neon-sproto102': [[1.2, 1.04], [1.22, 1.09]],
+  '06-circuit-rune': [[1.17, 1.08], [1.46, 1.38]],
+  '07-moonkeep-bigswole': [[1, 1.04], [1.1, 1]],
+  '08-crown-alpha777': [[1.21, 1.14], [1.16, 1]],
+  '09-hatchery-highsproto': [[1.24, 1.21], [1.26, 1.2]],
+  '10-verse-sprotosales': [[1.28, 1.13], [1.25, 1.23]],
+  '11-rooftop-sproto1668': [[1.08, 1.17], [1.3, 1.15]],
+  '12-codebreak-sproto3106': [[1, 1], [1.1, 1.09]],
+};
+function bossRowScale(b, row, col) {
+  const scale = BOSS_ROW_SCALE[M.bosses[b.bi].key]?.[b.ph];
+  if (!scale || row > 5 || (row === 0 && col === 0)) return 1;
+  return scale[row >= 1 && row <= 3 ? 1 : 0];
+}
 
 // Grip-centered equipment, right-facing shots and centered effects share this grid.
 // See tools/build-combat-sprites.py for the source art.
@@ -1050,7 +1072,9 @@ function bossPose(b, sx) {
   }
   if (b.st === 'sweep') return [b.ph, 5, t < S.SWEEP_WARN ? 0 : t < S.SWEEP_WARN + 6 ? 1 : 2];
   if (b.st === 'idle' && b.ar === 2 && b.su !== undefined) return [b.ph, 7, b.su < 12 ? 1 : 2];
-  return [b.ph, 0, b.st === 'dead' ? 0 : BOSS_WALK[Math.floor(t / 9) % BOSS_WALK.length]];
+  // Where an authored walk exists the standing art matches it, so hold that while its page loads.
+  const authored = root.CoopBossTransformations?.animations?.bosses?.[M.bosses[b.bi].key]?.phases?.[b.ph]?.actions?.walk;
+  return [b.ph, 0, b.st === 'dead' || authored ? 0 : BOSS_WALK[Math.floor(t / 9) % BOSS_WALK.length]];
 }
 
 const ease = x => x * x * (3 - 2 * x);
@@ -1098,9 +1122,9 @@ function drawTransformDischarge(g, b, sx, sy, width, color, keys) {
   g.restore();
 }
 
-function drawBossCel(g, b, sx, sy, sprite, row, col) {
-  const phase = M.bosses[b.bi].phases[b.ph], C = phase.actorCell || BOSS_CELL, size = BOSS_SPRITE_SIZE;
-  const foot = phase.actorFoot ? Math.round(phase.actorFoot * size / C) : BOSS_SPRITE_FOOT;
+function drawBossCel(g, b, sx, sy, sprite, row, col, scale = 1) {
+  const phase = M.bosses[b.bi].phases[b.ph], C = phase.actorCell || BOSS_CELL, size = Math.round(BOSS_SPRITE_SIZE * scale);
+  const foot = Math.round((phase.actorFoot || BOSS_FOOT) * size / C);
   g.save();
   g.imageSmoothingEnabled = false;
   if (b.st === 'dead') g.globalAlpha = b.t % 6 < 3 ? 0.5 : 1;
@@ -1108,6 +1132,31 @@ function drawBossCel(g, b, sx, sy, sprite, row, col) {
   if (b.fc > 0) g.scale(-1, 1);
   if (b.fl > 0 && canFilter()) g.filter = 'brightness(0.92) sepia(0.4) saturate(1.3)';
   g.drawImage(sprite, col * C, row * C, C, C, -Math.round(size / 2), -foot, size, size);
+  g.restore();
+}
+
+// A plain machine in the boss's colour, for while its sheet is missing: it must never fight unseen.
+function drawBossStandIn(g, b, sx, sy) {
+  const body = M.bosses[b.bi].phases[b.ph].body;
+  const w = Math.round((body[2] - body[0]) * BS), h = Math.round((body[3] - body[1]) * BS);
+  const color = S.bossExtraAttack(b.bi, 'special').color, ol = '#14121c';
+  const part = (x, y, pw, ph, fill) => {
+    x = Math.round(x); y = Math.round(y); pw = Math.round(pw); ph = Math.round(ph);
+    g.fillStyle = ol; g.fillRect(x - 2, y - 2, pw + 4, ph + 4);
+    g.fillStyle = fill; g.fillRect(x, y, pw, ph);
+  };
+  g.save();
+  if (b.st === 'dead') g.globalAlpha = b.t % 6 < 3 ? 0.5 : 1;
+  g.translate(Math.round(sx), Math.round(sy));
+  if (b.fc > 0) g.scale(-1, 1);
+  part(-w * .34, -h * .36, w * .2, h * .36, '#565b70');
+  part(w * .14, -h * .36, w * .2, h * .36, '#565b70');
+  part(-w * .4, -h * .9, w * .8, h * .56, b.fl > 0 ? '#fff' : '#7d839c');
+  part(-w * .4, -h * .44, w * .8, h * .08, color);
+  part(-w * .26, -h * .8, w * .34, h * .26, '#24304a');
+  part(-w * .2, -h * .7, w * .08, h * .06, '#fff');
+  part(-w * .06, -h * .7, w * .08, h * .06, '#fff');
+  part(-w * .66, -h * .58, w * .36, h * .1, color);
   g.restore();
 }
 
@@ -1119,7 +1168,7 @@ function drawBossTransform(g, b, sx, sy) {
     const [phase, row, col] = frame ? morph.poses[frame.key] : [b.t < 240 ? 0 : 1, 0, 0];
     const placed = root.AssetLoader.bossActorFrame(M, b.bi, phase, row);
     const sheet = img(placed.src);
-    if (!ready(sheet)) return;
+    if (!ready(sheet)) return drawBossStandIn(g, { ...b, ph: phase }, sx, sy);
     const sheets = phases.map(p => [img(p.sheet), img(root.AssetLoader.lowerBossActorPath(p))]);
     const folded = morph?.generate(0, frame, sheets);
     const progress = ease(S.clamp((b.t - 28) / 414, 0, 1));
@@ -1137,6 +1186,7 @@ function drawBossTransform(g, b, sx, sy) {
     if (!authored?.draw(g, boss.key, b.t, sx, sy, b.fc, BOSS_SPRITE_SIZE)) {
       const sheet = img(phases[0].sheet);
       if (ready(sheet)) drawBossCel(g, b, sx, sy, sheet, 0, 0);
+      else drawBossStandIn(g, b, sx, sy);
     }
     return;
   }
@@ -1144,7 +1194,7 @@ function drawBossTransform(g, b, sx, sy) {
   const frame = morph?.pose(b.t);
   const [phase, row, col] = frame ? morph.poses[frame.key] : [b.t < 258 ? 0 : 1, 0, 0];
   const sheet = img(phases[phase].sheet);
-  if (!ready(sheet)) return;
+  if (!ready(sheet)) return drawBossStandIn(g, { ...b, ph: phase }, sx, sy);
   const folded = morph?.generate(b.bi, frame, phases.map(p => img(p.sheet)));
   const first = morph?.keyTicks[0] ?? 28, last = morph?.keyTicks.at(-1) ?? 442;
   const p = ease(S.clamp((b.t - first) / (last - first), 0, 1));
@@ -1170,8 +1220,9 @@ function drawBoss(g, b, camX) {
     filter: b.fl > 0 && canFilter() ? 'brightness(0.92) sepia(0.4) saturate(1.3)' : undefined,
   });
   if (!played) {
-    if (!ready(sheet)) return;
-    drawBossCel(g, b, sx + shake, sy + (b.st === 'dead' ? b.t * 0.15 : 0), sheet, frame ? frame.row : row, col);
+    const y = sy + (b.st === 'dead' ? b.t * 0.15 : 0);
+    if (ready(sheet)) drawBossCel(g, b, sx + shake, y, sheet, frame ? frame.row : row, col, bossRowScale(b, row, col));
+    else drawBossStandIn(g, b, sx + shake, y);
   }
   for (const choice of root.CoopBossFxSelection?.overlays(b) || []) {
     // bossHit has no phase, and generic death booms have no boss identity.
@@ -1309,7 +1360,7 @@ function drawBanner(g, snap) {
   if (b && b.st === 'transform') {
     g.save();
     g.globalAlpha = a;
-    text(g, name, W / 2, 59, 12, S.bossExtraAttack(b.bi, 'special').color, 'center', W - 24);
+    text(g, name, W / 2, snap.god ? 78 : 59, 12, S.bossExtraAttack(b.bi, 'special').color, 'center', W - 24);
     g.restore();
     return;
   }

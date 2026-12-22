@@ -522,7 +522,7 @@ async function verifyBossPlayback(page) {
           actorContext.drawImage(image,...args); actorContext.restore();
         }
         calls.push({
-          asset, source: source || args.slice(0, 4), facing: Math.sign(matrix.a), alpha: ctx.globalAlpha,
+          asset, source: source || args.slice(0, 4), dest: args.slice(4), facing: Math.sign(matrix.a), alpha: ctx.globalAlpha,
           image: asset === null ? image : undefined,
         });
       }
@@ -550,6 +550,10 @@ async function verifyBossPlayback(page) {
       check(keys(actual) === keys(wanted), label + ' drew ' + JSON.stringify(actual) +
         ' expected ' + JSON.stringify(wanted));
     };
+    // Column 0 of the walk row is the standing art. It matches only the authored walk clips, so a phase
+    // without one walks on columns 1 and 2 of the older drawing instead of flickering between the two.
+    const hasWalk = (bi, ph) =>
+      !!CoopBossTransformations.animations?.bosses?.[MANIFEST.bosses[bi].key]?.phases?.[ph]?.actions?.walk;
     const checkDraw = (snap, wanted, label) => checkDrawCalls(draw(snap), wanted, label);
     const panelsPerSheet = 4, panelWidth = 152, panelHeight = 166;
     const contactSheets = Array.from({ length: Math.ceil(MANIFEST.bosses.length / panelsPerSheet) }, () => {
@@ -653,7 +657,12 @@ async function verifyBossPlayback(page) {
             }
           }
           if (facing === -1) drawReviewFrame(frame, tick, pilot);
-          if (tick === 0 || tick === duration - 1) {
+          if (tick === 0 && !hasWalk(frame.boss.bi, 0)) {
+            // No phase-one idle frame uses the standing cell here: compare its placement with phase two's.
+            const placed = JSON.stringify(actual[0].dest);
+            const standing = draw({ ...frame, boss: { ...frame.boss, st: 'idle', ph: 1, t: 0 } });
+            check(standing.length === 1 && placed === JSON.stringify(standing[0].dest), caption + ' is not placed like the standing art');
+          } else if (tick === 0 || tick === duration - 1) {
             const transformed = actorPixels(frame);
             draw({ ...frame, boss: { ...frame.boss, st: 'idle', ph: Number(tick > 0), t: 0 } });
             const actorPixelsIdle = actorPixels(frame);
@@ -727,7 +736,12 @@ async function verifyBossPlayback(page) {
             // Compare the actor layer: the authored path intentionally uses the
             // phase-two ground shadow throughout, while P1 idle has its own.
             const transformed = actorContext.getImageData(0,0,256,256).data;
-            draw({ ...frame, boss: { ...frame.boss, st: 'idle', ph: Number(tick > 0), t: 0 } });
+            if (tick === 0 && !hasWalk(frame.boss.bi, 0)) {
+              // Phase one walks on the older drawing, so draw its standing cell through the legacy change.
+              delete CoopBossTransformations.clips[key];
+              try { checkDraw(frame, [expected(firstSheet, ACTOR, 0, 0, -facing)], caption + ' standing cell'); }
+              finally { CoopBossTransformations.clips[key] = clip; }
+            } else draw({ ...frame, boss: { ...frame.boss, st: 'idle', ph: Number(tick > 0), t: 0 } });
             const standing = actorContext.getImageData(0,0,256,256).data;
             check(transformed.every((byte,i) => byte === standing[i]),caption + ' differs from exact standing endpoint');
           }
@@ -999,9 +1013,11 @@ async function verifyBossPlayback(page) {
           const b = { ...status, ...state };
           checkDraw({ ...snap, boss: b }, [expected(sheet, ACTOR, row, col, -b.fc)], label + ' ' + caption);
         };
-        pose({ st: 'idle', t: 0 }, 0, 0, 'idle');
-        pose({ st: 'idle', t: 0, fc: 1 }, 0, 0, 'idle right');
-        pose({ st: 'enter', t: 9, fc: 1 }, 0, 1, 'walk right');
+        const walk = hasWalk(bi, ph);
+        pose({ st: 'idle', t: 0 }, 0, walk ? 0 : 1, 'idle');
+        pose({ st: 'idle', t: 0, fc: 1 }, 0, walk ? 0 : 1, 'idle right');
+        pose({ st: 'enter', t: 9, fc: 1 }, 0, walk ? 0 : 2, 'walk right');
+        pose({ st: 'idle', t: 18 }, 0, walk ? 0 : 1, 'walk repeats without the standing cell');
         for (const [row, attack] of [[1, 'lane or lob'], [2, 'spread'], [3, 'homing']]) {
           const firing = { st: 'fire', row, mi: Number(row === 3) };
           pose({ ...firing, t: 4 }, row, 0, attack + ' wind-up');
