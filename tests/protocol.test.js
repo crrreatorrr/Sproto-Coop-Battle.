@@ -367,4 +367,42 @@ function input(session, seq, generation, mask, extra) {
   console.log('a seat that was out for the kill is not eligible for that boss');
 }
 
+// SCB-L6: the size limits are bytes, so text outside ASCII counts at its UTF-8 size.
+{
+  const session = banked(141);
+  seat(session, 2, 'k1');
+  const padded = text => input(session, 1, 1, 1, { note: text });
+  const room = CoopProtocol.LIMITS.maxInputBytes - Buffer.byteLength(JSON.stringify(padded('')));
+  for (const [char, bytes] of [['a', 1], ['\u00e9', 2], ['\u6f22', 3], ['\ud83d\ude00', 4]]) {
+    const fits = padded(char.repeat(Math.floor(room / bytes)));
+    assert.ok(Buffer.byteLength(JSON.stringify(fits)) <= CoopProtocol.LIMITS.maxInputBytes);
+    const over = padded(char.repeat(Math.floor(room / bytes) + 1));
+    assert.ok(Buffer.byteLength(JSON.stringify(over)) > CoopProtocol.LIMITS.maxInputBytes);
+    assert.strictEqual(CoopProtocol.acceptInput(session, over, 10).reason, 'oversized', bytes + '-byte characters over the limit');
+    session.seq = {};
+    assert.strictEqual(CoopProtocol.acceptInput(session, fits, 10).ok, true, bytes + '-byte characters inside the limit');
+  }
+  assert.strictEqual(CoopProtocol.splitInputBatch({ t: 'inputs', batch: [padded('\u6f22'.repeat(700))] }).reason, 'oversized');
+  console.log('payload limits count UTF-8 bytes');
+}
+
+// SCB-L7: a seat never goes back to an older connection of its account, on any of its seats.
+{
+  const session = banked(43);
+  seat(session, 0, 'k1', 5);
+  const claim = (slot, device, generation) => CoopProtocol.assignSeat(session, { slot, accountId: 'ken', device, generation });
+  const before = JSON.stringify(session.seats);
+  assert.deepStrictEqual(claim(0, 'k1', 2), { ok: false, reason: 'owner' });
+  assert.deepStrictEqual(claim(1, 'k2', 4), { ok: false, reason: 'owner' }, 'nor through a second device');
+  assert.strictEqual(JSON.stringify(session.seats), before, 'a refused claim changes no seat');
+  assert.strictEqual(claim(0, 'k1', 5).ok, true, 'the same connection may ask again');
+  assert.strictEqual(claim(1, 'k2', 6).ok, true, 'a newer one takes over');
+  assert.deepStrictEqual(session.seats.slice(0, 2).map(s => s.generation), [6, 6]);
+  assert.strictEqual(CoopProtocol.assignSeat(session, { slot: 2, accountId: 'bea', device: 'k1', generation: 1 }).ok, true, 'other accounts count separately');
+  // A released seat has no owner, so a new match-long count may start again.
+  for (const slot of [0, 1]) assert.strictEqual(CoopProtocol.releaseSeat(session, { slot, accountId: 'ken', generation: 6 }).ok, true);
+  assert.strictEqual(claim(0, 'k1', 1).ok, true);
+  console.log('a seat refuses an older connection generation');
+}
+
 console.log('protocol ok');

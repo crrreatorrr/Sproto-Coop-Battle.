@@ -146,6 +146,11 @@ function assignSeat(session, req, earnedTier) {
     const other = session.seats[i];
     if (i !== req.slot && other.human && other.accountId === req.accountId && other.device === req.device) return fail('device');
   }
+  // Only a newer connection takes over. A late claim from an older one must not take the account back.
+  for (let i = 0; i < session.seats.length; i++) {
+    const other = session.seats[i];
+    if (other.human && other.accountId === req.accountId && other.generation > req.generation) return fail('owner');
+  }
   const player = session.state.players[req.slot];
   const newOwner = !seat.human;
   const before = lifeFacts(session.state);
@@ -257,8 +262,20 @@ function releaseSeat(session, req) {
   return { ok: true, seat: seat, lives: player.lives, hp: player.hp, powers: player.powers.slice() };
 }
 
+// UTF-8 size of a message, counted by hand: goja has no TextEncoder.
 function payloadBytes(msg) {
-  try { return JSON.stringify(msg).length; } catch (err) { return LIMITS.maxPayloadBytes + 1; }
+  let bytes;
+  try {
+    const text = JSON.stringify(msg);
+    bytes = text.length;
+    if (bytes > LIMITS.maxPayloadBytes) return bytes; // over every limit already
+    for (let i = 0; i < text.length; i++) {
+      const c = text.charCodeAt(i);
+      // A surrogate pair is 4 bytes in 2 units, so each half adds 1.
+      if (c > 127) bytes += c > 2047 && (c < 0xd800 || c > 0xdfff) ? 2 : 1;
+    }
+  } catch (err) { return LIMITS.maxPayloadBytes + 1; }
+  return bytes;
 }
 function takeToken(session, accountId, now) {
   if (!Number.isFinite(now)) return fail('nan');
