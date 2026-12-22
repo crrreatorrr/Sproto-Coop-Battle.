@@ -155,7 +155,7 @@ The five **pinned** files are hashed into `build/coop-sim.pin.json`, which the h
 
 There are two kinds of online play:
 
-- **Practice relay** (`npm start`): host-authoritative. Guests send packed input bits every frame. The host simulates at 60 Hz and sends snapshots at 30 Hz, which guests interpolate between. A snapshot is usually 1.5–3.5 KB of JSON (about 2 KB typical), with busy moments near 4 KB. It never pays Tickets. When the hub opened the page, clearing stage 1 in local or relay play earns the hub's Marina Anchor Relic (God Mode counts); see `docs/coop-hub.md`.
+- **Practice relay** (`npm start`): host-authoritative. Guests send packed input bits every frame. The host simulates at 60 Hz and sends snapshots at 30 Hz, which guests interpolate between. A snapshot is usually 1.5–3.5 KB of JSON (about 2 KB typical), with busy moments near 4 KB. It never pays Tickets. When the hub opened the page, clearing stage 1 in local or relay play earns the hub's Marina Anchor Relic (God Mode counts); see `docs/coop-hub.md`. A host whose tab is hidden keeps simulating from a worker's timer. The host reads a guest that has been silent for a second as idle, and the relay drops a client that has not answered a ping for 25 seconds, which hands its seat to the CPU. A guest checks every lobby and snapshot (`net.js`) and ignores malformed ones; it banks a stage clear or a best run only for a stage it was seen to play for at least 15 seconds with the boss up.
 - **Banked** (from the hub's Bar cabinet): the hub's Nakama match `sproto_coop` runs the pinned sim at 60 Hz in a 20 Hz loop and sends snapshots at 10 Hz. Verified boss clears pay Tickets on the server, and a stage 1 clear grants the Marina Anchor there. See `docs/coop-online.md`.
 
 ## Tests

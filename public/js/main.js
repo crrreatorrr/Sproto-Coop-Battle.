@@ -19,7 +19,7 @@ const app = {
   screen: 'loading', role: 'local', net: null, myId: 0, code: '', msg: '', msgT: 0,
   slots: [], sim: null, snap: null, prevSnap: null, snapAt: 0, snapGap: 33,
   roster: null,
-  menu: 0, stageSel: 0, remoteIn: {}, guestNames: {}, lobbyDirty: true, paused: false, acc: 0, last: 0, sendTick: 0, pendingEv: [], t: 0,
+  menu: 0, stageSel: 0, remote: Net.remoteInputs(), guestNames: {}, lobbyDirty: true, paused: false, acc: 0, last: 0, sendTick: 0, pendingEv: [], t: 0,
   hub: { kind: 'offline', label: 'OFFLINE', balance: null, confirming: false, message: '' },
   pauseMenu: null, // pause menu while open: { dev: pad id or 'keys', sel, held }
   joinCursor: 0,
@@ -45,7 +45,12 @@ app.slots = defaultSlots();
 // LOCAL / HOST / JOIN keep their original indexes. Hub items sit between them and the Bar return.
 const MENU = (window.SPROTO_OFFLINE ? ['LOCAL PLAY'] : ['LOCAL PLAY', 'HOST ONLINE', 'JOIN ONLINE']).concat(['HUB QUICK', 'HUB ROOM', 'JOIN HUB', 'RETURN TO BAR']);
 const fname = fid => M.fighters[fid].name;
-function toast(s) { app.msg = s; app.msgT = 240; }
+// msgT counts 60ths of a second, whatever the screen's refresh rate.
+function toast(s) { app.msg = s; app.msgT = 240; say(s); }
+// Canvas text a screen reader should hear: messages, briefing pages and cutscene cards.
+const liveText = document.getElementById('live');
+function say(s) { if (liveText && liveText.textContent !== s) liveText.textContent = s; }
+const calm = window.matchMedia ? matchMedia('(prefers-reduced-motion: reduce)') : { matches: false };
 // All sound goes through snd (false when Audio2 lacks the method) and menu reads through aud: a
 // throw never reaches a step or a frame, and gameplay never branches on either. sfx: Audio2.ui names.
 function snd(fn, ...args) { try { if (!A[fn]) return false; A[fn](...args); } catch (err) { /* sound only */ } return true; }
@@ -81,7 +86,9 @@ function closeBrief(cancel) {
   const done = app.briefAfter;
   app.brief = null;
   app.briefAfter = null;
-  if (cancel) { sfx('back'); app.screen = app.role === 'banked' ? 'lobby' : 'stages'; return; }
+  // Back to the screen the briefing covered: the run may still have to load, or fail to and be retried.
+  app.screen = app.role === 'banked' ? 'lobby' : 'stages';
+  if (cancel) { sfx('back'); return; }
   app.briefSeen = true;
   if (done) done();
 }
@@ -257,6 +264,13 @@ const cpuSeat = s => s.ctrl === 'cpu' || s.ctrl === 'none';
 function slotOf(owner, dev) { return app.slots.findIndex(s => !cpuSeat(s) && s.owner === owner && s.dev === dev); }
 function claimSlot(ctrl, owner, dev) {
   if (slotOf(owner, dev) >= 0) return -1;
+  // In a local run a new device first takes over the seat of a pad that went away.
+  const lost = app.sim && app.role === 'local' ? app.slots.findIndex(s => s.ctrl === 'local' && padGone(s.dev)) : -1;
+  if (lost >= 0) {
+    Object.assign(app.slots[lost], { dev, label: I.DEVICE_NAMES[dev] });
+    sfx('join'); toast(`${I.DEVICE_NAMES[dev]} took over P${lost + 1}`);
+    return lost;
+  }
   let i = app.slots.findIndex((seat, index) => cpuSeat(seat) && (!app.sim || S.alive(app.sim.players[index])));
   if (i < 0) i = app.slots.findIndex(cpuSeat);
   if (i < 0) return -1;
@@ -287,6 +301,7 @@ function releaseCrewSeat(i) {
   else releaseSlot(i);
 }
 
+const padGone = dev => I.isPad(dev) && I.devices().indexOf(dev) < 0;
 function releaseSlot(i) {
   Object.assign(app.slots[i], { ctrl: 'cpu', owner: 0, dev: '', label: '' });
   if (app.sim) S.seatOut(app.sim, i);
@@ -310,7 +325,7 @@ function canEditSeat(s) {
 }
 function applyLobbyPick(i, key, value, tier) {
   const s = app.slots[i];
-  if (key === 'fid' && playableFids().includes(value)) s.fid = value;
+  if (key === 'fid' && playableFids().includes(value)) { s.fid = value; s.picked = cpuSeat(s); } // the story cast keeps a CPU fighter the player chose
   else if (key === 'classId' && S.CLASSES.some(role => role.id === value)) {
     s.classId = value;
     s.weapon = S.weaponFor(value, s.weapon, tier);
@@ -352,31 +367,49 @@ function pickLobby(i, key, d) {
 }
 
 // ---------- networking ----------
+// One relay connection at a time. A connection that was left can still close, fail or deliver a
+// message a round trip later, so its events count only while it is the current one.
+function openLink(on) {
+  dropLink();
+  const mine = fn => (...args) => { if (app.net === link) fn(...args); };
+  const link = Net.connect({ open: mine(on.open), message: mine(on.message), error: mine(on.error), close: mine(on.close) });
+  app.net = link;
+}
+function dropLink() {
+  const link = app.net;
+  app.net = null; app.code = ''; app.hostChoosing = null; app.remote.clear();
+  if (link) link.close();
+}
+// The connection is of no use: back to the title with the reason.
+function linkFailed(why) {
+  dropLink();
+  app.role = 'local'; app.screen = 'title'; app.snap = null; app.slots = defaultSlots();
+  closePauseMenu();
+  toast(why); sfx('error');
+}
 function hostOnline() {
-  app.msg = 'Connecting…'; app.msgT = 9999;
-  app.net = Net.connect({
+  openLink({
     open: n => n.send({ t: 'host' }),
     message: onHostMessage,
-    error: e => { toast(e); sfx('error'); app.screen = 'title'; },
+    error: linkFailed,
     close: () => {
-      if (app.role === 'host') {
-        toast('Disconnected from server — playing locally'); sfx('disconnect');
-        // No guest can reach this host any more: hand their seats to the CPU instead of replaying
-        // the last input each guest sent forever.
-        app.slots.forEach((s, i) => { if (s.ctrl === 'remote') releaseSlot(i); });
-        app.remoteIn = {}; app.code = ''; // the room is gone with the server
-      }
-      app.role = 'local'; app.net = null;
+      toast('Disconnected from server — playing locally'); sfx('disconnect');
+      // No guest can reach this host any more: hand their seats to the CPU.
+      app.slots.forEach((s, i) => { if (s.ctrl === 'remote') releaseSlot(i); });
+      dropLink(); // the room is gone with the server
+      app.role = 'local';
     },
   });
+  app.msg = 'Connecting…'; app.msgT = 9999;
   app.role = 'host'; app.screen = 'lobby'; app.slots = defaultSlots();
 }
 function onHostMessage(m) {
   if (m.t === 'room') { app.code = m.code; app.myId = m.id; toast('Room ' + m.code + ' — share this code'); sfx('connect'); app.lobbyDirty = true; }
-  else if (m.t === 'peer') { app.guestNames[m.id] = m.name; app.remoteIn[m.id] = {}; toast(m.name + ' connected'); sfx('connect'); app.lobbyDirty = true; }
-  else if (m.t === 'left') { app.slots.forEach((s, i) => { if (s.ctrl === 'remote' && s.owner === m.id) releaseSlot(i); }); delete app.remoteIn[m.id]; toast((app.guestNames[m.id] || 'Guest') + ' left'); sfx('disconnect'); }
+  else if (m.t === 'error') linkFailed(m.error); // no room was opened
+  else if (m.t === 'peer') { app.guestNames[m.id] = m.name; toast(m.name + ' connected'); sfx('connect'); app.lobbyDirty = true; }
+  else if (m.t === 'left') { app.slots.forEach((s, i) => { if (s.ctrl === 'remote' && s.owner === m.id) releaseSlot(i); }); app.remote.drop(m.id); toast((app.guestNames[m.id] || 'Guest') + ' left'); sfx('disconnect'); }
   else if (m.t === 'want') claimSlot('remote', m.from, String(m.dev));
-  else if (m.t === 'leave') { const i = slotOf(m.from, String(m.dev)); if (i >= 0 && app.screen === 'lobby') { releaseSlot(i); sfx('leave'); } }
+  else if (m.t === 'leave') { const i = slotOf(m.from, String(m.dev)); if (i >= 0 && (app.screen === 'lobby' || app.screen === 'game')) { releaseSlot(i); sfx('leave'); } }
   else if (m.t === 'pick') {
     const i = slotOf(m.from, String(m.dev));
     if (i >= 0 && app.screen === 'lobby') {
@@ -384,38 +417,59 @@ function onHostMessage(m) {
       else cycle(i, m.key, m.d, m.tier || 1);
     }
   }
-  else if (m.t === 'in') { app.remoteIn[m.from] = m.inp || {}; }
+  else if (m.t === 'in') app.remote.set(m.from, m.inp, performance.now());
   else if (m.t === 'god' && app.sim) S.toggleGod(app.sim);
 }
 function joinOnline(code, name) {
-  app.net = Net.connect({
+  openLink({
     open: n => n.send({ t: 'join', code, name }),
     message: onGuestMessage,
-    error: e => { toast(e); sfx('error'); app.screen = 'title'; },
-    close: () => { if (app.role === 'guest') { toast('Connection closed'); sfx('disconnect'); app.role = 'local'; app.screen = 'title'; app.snap = null; } app.net = null; },
+    error: linkFailed,
+    close: () => { linkFailed('Connection closed'); },
   });
   app.role = 'guest'; app.screen = 'lobby'; app.code = code; app.slots = defaultSlots(); app.msg = 'Joining ' + code + '…'; app.msgT = 9999;
+  app.snap = app.prevSnap = null; app.played = null;
 }
+const KNOWN = { fighters: M.fighters.length, bosses: M.bosses.length, weapons: S.WEAPONS.length, foeWeapons: S.ENEMY_WEAPONS.length };
 function onGuestMessage(m) {
   if (m.t === 'joined') { app.myId = m.id; toast('Joined room ' + m.code + ' — press ATTACK to take a slot'); sfx('connect'); }
-  else if (m.t === 'error') { toast(m.error); sfx('error'); app.role = 'local'; app.screen = 'title'; app.net && app.net.close(); }
+  else if (m.t === 'error') linkFailed(m.error);
   else if (m.t === 'lobby') {
+    if (!Net.slotsOk(m.slots, KNOWN)) return;
     app.slots = m.slots; app.screen = 'lobby'; app.hostChoosing = m.choosing ? m.sel : null;
     if (m.choosing) app.roster = null;
   }
   else if (m.t === 'snap') {
+    if (!Net.snapshotOk(m.s, KNOWN) || (m.slots && !Net.slotsOk(m.slots, KNOWN))) return;
     app.prevSnap = app.snap; app.snap = m.s; const now = performance.now();
     app.snapGap = app.snapAt ? Math.min(100, Math.max(16, now - app.snapAt)) : 33; app.snapAt = now;
     if (app.screen !== 'game') app.runId = newRunId();
     app.slots = m.slots || app.slots; app.screen = 'game';
-    for (const e of m.ev || []) { snd('event', e, m.s); if (e === 'bossdown' && m.s) latchKill(m.s.si, m.s.players); if (e === 'clear' && m.s) stageClear(m.s.si, m.s.god === 1, m.s.players); }
-    if (m.s) noteStory(m.s);
+    noteGuestPlay(m.s, now);
+    for (const e of m.ev || []) { snd('event', e, m.s); if (e === 'bossdown') latchKill(m.s.si, m.s.players); if (e === 'clear' && guestEarned(m.s.si)) stageClear(m.s.si, m.s.god === 1, m.s.players); }
+    noteStory(m.s);
+    if (document.hidden) noteProgress(m.s, mySeats()); // no frame will draw this one
   }
 }
+// A guest's clears and best run are read off snapshots another player's browser sends. They count
+// only for a stage this guest was seen to play: a standing seat here for a while, with its boss up.
+const GUEST_PLAY_MS = 15000, MAX_STAGE_SCORE = 1e6;
+function noteGuestPlay(s, now) {
+  let p = app.played;
+  if (!p || p.run !== app.runId || p.si !== s.si) p = app.played = { run: app.runId, si: s.si, ms: 0, at: now, boss: false };
+  if (s.mode === 'play' && mySeats().some(i => s.players[i].st !== 'dead')) {
+    p.ms += Math.min(200, now - p.at);
+    if (s.boss && s.boss.hp > 0) p.boss = true;
+  }
+  p.at = now;
+}
+const guestPlayed = si => !!app.played && app.played.run === app.runId && app.played.si === si && app.played.ms >= GUEST_PLAY_MS;
+const guestEarned = si => guestPlayed(si) && app.played.boss;
+const guestRunCounts = sum => (sum.victory ? guestEarned(sum.stage - 1) : guestPlayed(sum.stage - 1)) && sum.score <= MAX_STAGE_SCORE * sum.stage;
 function broadcastLobby() {
   if (app.role !== 'host' || !app.net || !app.net.open) return;
-  app.net.send({ t: 'lobby', slots: app.slots, code: app.code, choosing: app.screen === 'stages', sel: app.stageSel });
-  app.lobbyDirty = false;
+  app.net.send({ t: 'lobby', slots: app.slots, code: app.code, choosing: app.screen !== 'lobby', sel: app.stageSel });
+  app.lobbyDirty = false; app.lobbySentAt = performance.now();
 }
 
 // ---------- game start / step ----------
@@ -424,13 +478,14 @@ function startGame() {
     if (app.startPending) return;
     const { role, screen } = app;
     app.startPending = true;
+    toast('Loading CPU players…');
     loadGameScript('ai', 'SproAI').then(() => {
-      app.startPending = false;
+      app.startPending = false; app.msgT = 0;
       if (app.role === role && app.screen === screen) startGame();
-    }, () => { app.startPending = false; toast('Could not load CPU players. Try again.'); });
+    }, () => { app.startPending = false; toast('Could not load CPU players. Try again.'); sfx('error'); });
     return;
   }
-  const cfg = app.slots.map(s => ({ fid: s.fid, weapon: s.weapon, classId: s.classId, ctrl: s.ctrl, owner: s.owner, name: fname(s.fid) }));
+  const cfg = app.slots.map(s => ({ fid: s.fid, weapon: s.weapon, classId: s.classId, ctrl: s.ctrl, owner: s.owner, name: fname(s.fid), picked: s.picked }));
   if (window.Story && storyQuery().story && app.role !== 'banked') window.Story.coverOriginals(cfg);
   app.sim = S.create(cfg, (Math.random() * 2 ** 31) | 0, app.stageSel, { cpuParty: true });
   app.runId = newRunId();
@@ -439,12 +494,15 @@ function startGame() {
   app.screen = 'game'; app.paused = false; app.acc = 0;
   R.enterStage(app.sim.stageIdx); // C2: current stage + next, not the old eager pair
 }
+const IDLE = I.unpack(0);
 function hostStep() {
-  const sim = app.sim;
+  const sim = app.sim, now = performance.now();
+  // The bar question or another tab in front: this device's players stand still, the match goes on.
+  const away = app.hub.confirming || document.hidden;
   for (let i = 0; i < S.SLOTS; i++) {
     const s = app.slots[i], p = sim.players[i];
-    if (s.ctrl === 'local') p.in = I.read(s.dev);
-    else if (s.ctrl === 'remote') p.in = I.unpack(((app.remoteIn[s.owner] || {})[s.dev]) | 0);
+    if (s.ctrl === 'local') p.in = away ? Object.assign({}, IDLE) : I.read(s.dev);
+    else if (s.ctrl === 'remote') p.in = I.unpack(app.remote.read(s.owner, s.dev, now));
   }
   S.step(sim);
   // Boss sheets load through Render.enterStage (drawWorld calls it every frame), which pins the
@@ -458,7 +516,84 @@ function hostStep() {
   } else if (app.role !== 'host') app.pendingEv.length = 0;
 }
 
+// ---------- hosting from a hidden tab ----------
+// A hidden tab gets no animation frames, and its own timers slow to one a second or less. Guests
+// depend on the host's simulation, so while the host is hidden a worker's timer, which keeps its
+// pace, drives the match and the lobby. Without workers the page's own timer does it, in bursts.
+const HIDDEN_BEAT_MS = 1000 / 60;
+const hiddenBeat = C.frameLoop(hiddenStep, crash, () => {});
+let stopBeat = null;
+function hiddenStep(now) {
+  const dt = Math.min(1100, now - (app.last || now)); app.last = now;
+  if (app.role !== 'host') { syncHiddenHost(); return true; }
+  let judged = true;
+  if (app.screen === 'game' && app.sim) {
+    judged = C.fixedSteps(app, STEP, dt, hostStep) > 0;
+    if (judged) noteProgress(S.snapshot(app.sim), mySeats());
+  } else if (app.lobbyDirty || now - app.lobbySentAt > 1000) broadcastLobby();
+  return judged;
+}
+function syncHiddenHost() {
+  const need = document.hidden && app.role === 'host';
+  if (!need && stopBeat) { stopBeat(); stopBeat = null; }
+  if (!need || stopBeat) return;
+  app.last = performance.now();
+  const beat = () => { if (document.hidden) hiddenBeat(performance.now()); };
+  const ownTimer = () => { const id = setInterval(beat, HIDDEN_BEAT_MS); stopBeat = () => clearInterval(id); };
+  try {
+    const url = URL.createObjectURL(new Blob(['setInterval(() => postMessage(0), ' + HIDDEN_BEAT_MS + ')'], { type: 'text/javascript' }));
+    const worker = new Worker(url);
+    worker.onmessage = beat;
+    worker.onerror = () => { worker.terminate(); if (stopBeat) ownTimer(); };
+    stopBeat = () => { worker.terminate(); URL.revokeObjectURL(url); };
+  } catch (err) { ownTimer(); }
+}
+document.addEventListener('visibilitychange', () => {
+  syncHiddenHost();
+  // A guest's frames stop too: let go of its keys now, so the Sproto does not walk on.
+  if (document.hidden && app.role === 'guest' && app.net && app.screen === 'game') sendGuestInput(performance.now(), true);
+});
+
 // ---------- per-frame device handling ----------
+// A pad that goes away in a run (flat battery, sleep, unplugged) while it holds a seat. Local play
+// pauses; online the seat goes to the CPU. Either way any device can take the seat back.
+const lostPads = new Set();
+function watchPads() {
+  if (app.screen !== 'game') { lostPads.clear(); return; }
+  const account = app.role === 'banked' && app.authority ? app.authority.accountId() : null;
+  const mine = app.role === 'banked' ? s => s.owner === account : mySeat();
+  app.slots.forEach((s, i) => {
+    if (cpuSeat(s) || !mine(s) || !padGone(s.dev)) { lostPads.delete(s.dev); return; }
+    if (lostPads.has(s.dev)) return;
+    lostPads.add(s.dev);
+    const name = devName(s.dev);
+    crumb('pad_lost', { role: app.role });
+    if (app.role === 'local') {
+      if (!runLive()) return;
+      if (!app.pauseMenu) openPauseMenu('keys');
+      if (app.pauseMenu) app.pauseMenu.lost = name;
+    } else if (app.role === 'banked') toast(name + ' disconnected'); // the server keeps the seat, and its rewards, for the player
+    else {
+      if (app.role === 'guest') { if (app.net) app.net.send({ t: 'leave', dev: s.dev }); } else releaseSlot(i);
+      toast(name + ' disconnected. The CPU has P' + (i + 1));
+    }
+  });
+}
+// The pad that opened the pause menu went away: keep the pause, and let the next device drive it.
+function orphanPauseMenu() {
+  const m = app.pauseMenu;
+  m.lost = devName(m.dev);
+  I.setMuted(m.dev, false);
+  m.dev = 'keys';
+  for (const d of KEY_DEVS) I.setMuted(d, true);
+  app.controls = null; app.radio = null;
+}
+function takePauseMenu(d) {
+  const m = app.pauseMenu;
+  for (const k of KEY_DEVS) I.setMuted(k, false);
+  I.setMuted(d, true);
+  m.dev = d;
+}
 function runLive() {
   if (app.screen !== 'game') return false;
   const mode = app.role === 'guest' ? (app.snap && app.snap.mode) : (app.sim && app.sim.mode);
@@ -490,7 +625,7 @@ function requestHubReturn(live) {
 }
 function releaseForHub() {
   if (app.authority) { try { app.authority.leave(); } catch (err) { /* already leaving */ } app.authority = null; }
-  if (app.net) { try { app.net.close(); } catch (err) { /* already closed */ } app.net = null; }
+  dropLink();
   // release() closes sound without opening a context first; older facades: ensure() and close it.
   if (!snd('release')) try {
     const ctx = aud('ensure');
@@ -520,8 +655,10 @@ function startHub(item, dev) {
   const job = item === 'HUB QUICK' ? ctl.quickQueue() : item === 'HUB ROOM' ? ctl.createRoom() : Promise.resolve();
   if (item === 'JOIN HUB') { showJoin('hub'); return; }
   job.catch(err => {
+    // The player left this room, and may have opened another one since.
+    if (app.role !== 'banked' || (app.authority && app.authority !== ctl)) return;
     toast((err && err.message) || 'Hub match failed'); sfx('error');
-    if (app.role === 'banked' && (!app.authority || !app.authority.view().matchId)) {
+    if (!app.authority || !app.authority.view().matchId) {
       app.role = 'local';
       app.screen = 'title';
       if (app.authority === ctl) ctl.leave(); // close the realtime socket the failed call opened
@@ -581,9 +718,11 @@ function localDevicesInput() {
     return;
   }
   const owner = app.role === 'guest' ? app.myId : app.role === 'banked' && app.authority ? app.authority.accountId() : 0;
+  // In a run these boxes read the battle keys: Space is a jump there, so it cancels like Jump does.
+  const ask = app.screen === 'game' ? 'game' : 'menu';
   if (app.hub.confirming) {
     for (const d of devs) {
-      const p = I.pressed(d);
+      const p = I.pressed(d, ask);
       if (p.ok || p.start) { requestHubReturn(true); return; }
       if (p.back) { cancelHubReturn(); return; }
     }
@@ -591,14 +730,15 @@ function localDevicesInput() {
   }
   if (app.confirmMain) {
     for (const d of devs) {
-      const p = I.pressed(d);
+      const p = I.pressed(d, ask);
       if (p.ok || p.start) { toMainMenu(true); return; }
       if (p.back) { app.confirmMain = false; sfx('back'); return; }
     }
     return;
   }
   const menu = app.pauseMenu;
-  if (menu && (app.screen !== menu.screen || (menu.dev !== 'keys' && devs.indexOf(menu.dev) < 0))) closePauseMenu();
+  if (menu && app.screen !== menu.screen) closePauseMenu();
+  else if (menu && menu.dev !== 'keys' && devs.indexOf(menu.dev) < 0) { if (app.paused) orphanPauseMenu(); else closePauseMenu(); }
   if (app.controls && app.screen !== app.controls.screen) app.controls = null;
   if (app.controls) { controlsInput(devs); return; }
   if (app.radio && (app.screen!==app.radio.screen || (app.radio.dev!=='keys' && !devs.includes(app.radio.dev)))) app.radio=null;
@@ -616,6 +756,7 @@ function localDevicesInput() {
     if (keysMenu && !I.isPad(d)) continue; // the keyboard already spent this frame on the menu
     const p = I.pressed(d, ctx);
     const i = slotOf(owner, d);
+    if (app.pauseMenu && app.pauseMenu.lost && app.pauseMenu.dev === 'keys' && I.isPad(d) && Object.values(p).some(Boolean)) takePauseMenu(d);
     if (app.pauseMenu && app.pauseMenu.dev === d) { pauseMenuInput(p, false); continue; }
     if (I.isPad(d) && p.view && MENU_SCREENS.indexOf(app.screen) >= 0) { openPauseMenu(d); return; }
     if (app.screen === 'title') {
@@ -713,8 +854,8 @@ function localDevicesInput() {
 // Lobby -> title (Esc on a keyboard, B on a pad that holds no slot).
 function leaveLobby() {
   if (app.role === 'banked' && app.authority) { app.authority.leave(); app.authority = null; }
-  if (app.net) app.net.close();
-  app.net = null; app.role = 'local'; app.screen = 'title';
+  dropLink();
+  app.role = 'local'; app.screen = 'title';
   sfx('back');
 }
 
@@ -937,6 +1078,7 @@ function controlsInput(devs) {
 function controlsKey(e) {
   const c = app.controls;
   if (!c || !c.cap) return false;
+  if (I.isShortcut(e)) return true; // Cmd+T must not bind T
   if (e.preventDefault) e.preventDefault();
   if (e.repeat) return true;
   const d = CTRL_TABS[c.tab];
@@ -944,7 +1086,7 @@ function controlsKey(e) {
   if (e.code === 'Escape') { c.cap = null; c.msg = 'NOT CHANGED'; sfx('back'); return true; }
   if (I.isPad(d)) return true; // waiting for a pad button
   const r = CC.bindKey(CC.get(), d, c.cap.action, e.code);
-  if (r.error) { c.msg = CC.keyLabel(e.code) + ' IS RESERVED (MENUS, SOUND, BAR, FEEDBACK, GOD MODE). PICK ANOTHER KEY'; sfx('error'); return true; }
+  if (r.error) { c.msg = r.error === 'nokey' ? 'NO FREE KEY IS LEFT FOR THE ACTION THAT USES ' + CC.keyLabel(e.code) + '. PICK ANOTHER KEY' : CC.keyLabel(e.code) + ' IS RESERVED (MENUS, SOUND, BAR, FEEDBACK, GOD MODE). PICK ANOTHER KEY'; sfx('error'); return true; }
   bound(r, d, c.cap.action, e.code);
   return true;
 }
@@ -1026,7 +1168,7 @@ function chooseMenu(k, dev) {
   if (item === 'RETURN TO BAR') { requestHubReturn(false); return; }
   if (item === 'CONTROLLER SETTINGS') { openControls('any', dev); return; }
   if (item && item.startsWith('FULL SCREEN')) { toggleFullscreen(); return; }
-  if (item === 'LOCAL PLAY') { app.role = 'local'; app.screen = 'lobby'; app.slots = defaultSlots(); claimSlot('local', 0, dev); noteLobby(); }
+  if (item === 'LOCAL PLAY') { dropLink(); app.role = 'local'; app.screen = 'lobby'; app.slots = defaultSlots(); claimSlot('local', 0, dev); noteLobby(); }
   else if (item === 'HOST ONLINE') { hostOnline(); claimSlot('local', 0, dev); noteLobby(); }
   else if (item === 'JOIN ONLINE') showJoin('practice');
   else if (item === 'HUB QUICK' || item === 'HUB ROOM' || item === 'JOIN HUB') startHub(item, dev);
@@ -1082,10 +1224,20 @@ document.getElementById('cancelJoin').addEventListener('click', () => {
   if (app.joinKind === 'hub' && app.role === 'banked') { if (app.authority) app.authority.leave(); app.authority = null; app.role = 'local'; }
 });
 // Esc backs out of the dialog. The page key handler skips text fields, so it is caught here.
+// Tab stays inside it and wraps, and Enter on a button must not also press a menu item behind it.
 joinBox.addEventListener('keydown', e => {
-  if (e.code !== 'Escape') return;
-  e.preventDefault();
-  document.getElementById('cancelJoin').click();
+  if (e.code === 'Escape') {
+    e.preventDefault();
+    document.getElementById('cancelJoin').click();
+  } else if (e.code === 'Tab') {
+    const stops = Array.from(joinBox.querySelectorAll('input, button')), at = stops.indexOf(document.activeElement);
+    e.preventDefault();
+    stops[(at + (e.shiftKey ? stops.length - 1 : 1)) % stops.length].focus();
+  } else if ((e.code === 'Enter' || e.code === 'Space') && e.target.tagName === 'BUTTON') {
+    e.preventDefault();
+    I.swallow(e.code);
+    if (!e.repeat) e.target.click();
+  }
 });
 // Give the keyboard back to the game once the dialog closes.
 function hideJoin() {
@@ -1111,7 +1263,11 @@ function fsKey(e) {
 }
 function onKeyDown(e) {
   if (e.target && e.target.tagName === 'INPUT') return;
-  if (controlsKey(e) || fsKey(e)) return;
+  app.keySeen = true;
+  if (app.screen === 'join') return; // the dialog handles its own keys
+  if (controlsKey(e)) return;
+  if (I.isShortcut(e)) return; // a browser shortcut (Ctrl+P, Cmd+B), not a game key
+  if (fsKey(e)) return;
   // In browser full screen Esc belongs to the browser: it leaves full screen and does nothing else.
   if (e.code === 'Escape' && (document.fullscreenElement || performance.now() - fsLeftAt < 500)) return;
   if (app.controls) { if (e.code === 'Escape' && !e.repeat) closeControls(); if (e.code === 'Tab') e.preventDefault(); return; }
@@ -1237,6 +1393,29 @@ function lerpSnap(a, b, k) {
   return R.interpolateSnapshot(a, b, k);
 }
 // Sound views, reused every frame: Audio2 reads them at once and keeps nothing but `mine`.
+// Seats played on this device.
+const mySeats = () => { const mine = mySeat(); return app.slots.map((s, i) => (mine(s) ? i : -1)).filter(i => i >= 0); };
+// The end-of-run record and the clear of a stage, once each, from the snapshot being shown.
+function noteProgress(snap, mine) {
+  const over = snap.mode === 'gameover' || snap.mode === 'victory';
+  if (snap.god) app.godSeen = true;
+  if (!over) app.summary = null;
+  else if (!app.summary) {
+    const sum = P.summarize(snap), god = app.godSeen || !mine.length || (app.role === 'guest' && !guestRunCounts(sum)); // watching or God Mode: not a record
+    let res = P.recordRun(app.progress.get(), sum, god);
+    if (res.newBest) { app.progress.update(d => (res = P.recordRun(d, sum, god)).data); sfx('new_best'); }
+    app.summary = { sum, res };
+  }
+  // One completed stage advances the account's weapon access for every class.
+  if (snap.mode === 'clear' && !app.godSeen && (app.role !== 'guest' || guestEarned(snap.si)) && mine.some(i => snap.players[i] && snap.players[i].st !== 'dead')) {
+    const clear = P.clearStage(app.progress.get(), snap.si + 1);
+    if (clear.opened || clear.recorded) {
+      const next = app.progress.update(d => P.clearStage(d, snap.si + 1).data);
+      const line = P.clearToast(clear, next, app.role === 'banked');
+      if (line) { toast(line); sfx('unlock'); }
+    }
+  }
+}
 const LIVE_SOUND = { events: true }, BANKED_SOUND = { events: false };
 const GAME_VIEW = { screen: 'game', mode: '', paused: false, snap: null, mine: null, cut: false, finale: false }, MENU_VIEW = { screen: '', paused: false };
 function drawGame() {
@@ -1251,11 +1430,11 @@ function drawGame() {
     if (!app.snap) return;
     snap = lerpSnap(app.prevSnap, app.snap, (performance.now() - app.snapAt) / app.snapGap);
   } else snap = S.snapshot(app.sim);
+  if (calm.matches && snap.sk) snap = Object.assign({}, snap, { sk: 0 }); // no screen shake
   app.view = snap;
   noteRun(snap);
   // Seats played on this device get a marker so they can be found in a crowd.
-  const mine = [];
-  app.slots.forEach((sl, i) => { if (app.role === 'guest' ? sl.ctrl === 'remote' && sl.owner === app.myId : sl.ctrl === 'local') mine.push(i); });
+  const mine = mySeats();
   // End of run: stage reached, time, per-player totals and this browser's best run.
   const over = snap.mode === 'gameover' || snap.mode === 'victory';
   const cut = app.story && app.story.cutscene && !app.story.cutscene.done;
@@ -1264,23 +1443,7 @@ function drawGame() {
   const v = GAME_VIEW;
   v.mode = snap.mode; v.paused = !!(app.paused || app.pauseMenu || app.radio || app.controls); v.snap = snap; v.mine = mine; v.cut = !!cut; v.finale = !!cut && snap.mode === 'victory';
   snd('scene', v);
-  if (snap.god) app.godSeen = true;
-  if (!over) app.summary = null;
-  else if (!app.summary) {
-    const sum = P.summarize(snap), god = app.godSeen || !mine.length; // watching or God Mode: not a record
-    let res = P.recordRun(app.progress.get(), sum, god);
-    if (res.newBest) { app.progress.update(d => (res = P.recordRun(d, sum, god)).data); sfx('new_best'); }
-    app.summary = { sum, res };
-  }
-  // One completed stage advances the account's weapon access for every class.
-  if (snap.mode === 'clear' && !app.godSeen && mine.some(i => snap.players[i] && snap.players[i].st !== 'dead')) {
-    const clear = P.clearStage(app.progress.get(), snap.si + 1);
-    if (clear.opened || clear.recorded) {
-      const next = app.progress.update(d => P.clearStage(d, snap.si + 1).data);
-      const line = P.clearToast(clear, next, app.role === 'banked');
-      if (line) { toast(line); sfx('unlock'); }
-    }
-  }
+  noteProgress(snap, mine);
   // Banked weapon tiers are the server's: name a raise when this account's seat reports one.
   if (app.role === 'banked' && app.authority) {
     const own = app.slots.find(row => !cpuSeat(row) && row.owner && row.owner === app.authority.accountId());
@@ -1295,29 +1458,33 @@ function drawGame() {
     let why = String((snap.banner && snap.banner.sub) || '').replace(' · press START', '');
     if (snap.mode === 'gameover' && app.story && app.story.sting) why = (why ? why + ' · ' : '') + app.story.sting;
     const menuKey = (padUI() ? 'VIEW' : 'ESC') + ': MENU';
-    const prompt = app.role === 'guest' ? 'WAITING FOR THE HOST · ' + menuKey : app.role === 'banked' ? menuKey : (padUI() ? 'START' : 'ENTER') + ': BACK TO THE LOBBY · ' + menuKey;
+    const prompt = app.role === 'guest' ? 'WAITING FOR THE HOST · ' + menuKey : app.role === 'banked' ? menuKey : (padUI() ? 'START' : I.Controls.startLabel('k1')) + ': BACK TO THE LOBBY · ' + menuKey;
     R.drawSummary(g, app.summary.sum, { why, prompt, local: mine, best: app.summary.res.best, newBest: app.summary.res.newBest, god: app.godSeen, blink: Math.floor(app.t / 30) % 2 });
   }
   if (app.role === 'banked' && banked) {
     T(g, banked.payout || bankedPayLine(), S.W / 2, 46, 6, '#ffd23d', 'center'); // under the player panels
-    const note = banked.background ? 'TAB IN BACKGROUND — MATCH CONTINUES' : banked.held ? 'YOUR INPUTS ARE HELD — MATCH CONTINUES' : banked.phase === 'reconnecting' ? (banked.restarting ? 'SERVER RESTARTING — RECONNECTING' + (banked.resumeMs > 0 ? ' IN ' + Math.ceil(banked.resumeMs / 1000) + 's' : '…') : 'RECONNECTING ' + Math.ceil((banked.reconnectMs || 0) / 1000) + 's — NOT A LOCAL HOST') : '';
-    if (note) { g.fillStyle = 'rgba(0,0,0,.55)'; g.fillRect(0, 64, S.W, 16); T(g, note, S.W / 2, 72, 6, '#ffd23d', 'center'); }
+    const note = banked.background ? 'TAB IN BACKGROUND — MATCH CONTINUES' : banked.held ? 'YOUR INPUTS ARE HELD — MATCH CONTINUES' : banked.phase === 'reconnecting' ? (banked.restarting ? 'SERVER RESTARTING — RECONNECTING' + (banked.resumeMs > 0 ? ' IN ' + Math.ceil(banked.resumeMs / 1000) + 's' : '…') : 'RECONNECTING ' + Math.ceil((banked.reconnectMs || 0) / 1000) + 's — NOT A LOCAL HOST') : banked.stalledMs > 0 ? 'NO SIGNAL FROM THE SERVER. WAITING ' + Math.floor(banked.stalledMs / 1000) + 's' : '';
+    if (note) drawNote(note);
     if (banked.offerPractice) T(g, 'START BEGINS A NEW PRACTICE RUN', S.W / 2, 88, 6, '#fff', 'center');
   } else if (app.paused && !app.pauseMenu) { g.fillStyle = 'rgba(0,0,0,.5)'; g.fillRect(0, 0, S.W, S.H); T(g, 'PAUSED', S.W / 2, S.H / 2, 20, '#fff', 'center'); }
+  if (app.role === 'guest' && performance.now() - app.snapAt > STALL_MS) drawNote('NO SIGNAL FROM THE HOST. WAITING ' + Math.floor((performance.now() - app.snapAt) / 1000) + 's');
   const free = app.slots.some(cpuSeat);
   if (free && !over && Math.floor(app.t / 40) % 2) T(g, padUI() ? 'PRESS A TO JOIN' : 'PRESS ATTACK TO JOIN', S.W / 2, S.H - 30, 6, '#7aff8a', 'center');
   if (app.code) T(g, 'ROOM ' + app.code, S.W - 6, S.H - 6, 6, '#7aff8a', 'right');
 }
 
+// A strip under the player panels for the state of the connection.
+const STALL_MS = 1500;
+function drawNote(note) { g.fillStyle = 'rgba(0,0,0,.75)'; g.fillRect(0, 64, S.W, 16); T(g, note, S.W / 2, 72, 6, '#ffd23d', 'center'); }
 function drawCallout(line) {
   const rows = wrapStory(line.text, 7, S.W - 40);
-  const h = 12 + (line.cap ? 12 : 0) + (line.name ? 12 : 0) + rows.length * 12;
-  const y = 96;
+  // Between the player panels and the stage banner (from y 138), clear of the boss's head.
+  const head = [line.cap, line.name && line.name.toUpperCase()].filter(Boolean).join('  ·  ');
+  const h = 12 + (head ? 12 : 0) + rows.length * 12, y = 66;
   g.fillStyle = 'rgba(8,6,16,.92)'; g.fillRect(12, y, S.W - 24, h);
   g.fillStyle = line.color || '#ffd23d'; g.fillRect(12, y, 3, h);
   let yy = y + 11;
-  if (line.cap) { T(g, line.cap, 24, yy, 6, '#ffd23d', 'left', S.W - 40); yy += 12; }
-  if (line.name) { T(g, line.name.toUpperCase(), 24, yy, 6, line.color || '#fff', 'left', S.W - 40); yy += 12; }
+  if (head) { T(g, head, 24, yy, 6, line.color || '#ffd23d', 'left', S.W - 40); yy += 12; }
   rows.forEach(row => { T(g, row, 24, yy, 7, '#fff', 'left', S.W - 40); yy += 12; });
 }
 function drawStoryFx(snap, over, cut) {
@@ -1325,7 +1492,7 @@ function drawStoryFx(snap, over, cut) {
 }
 function drawStoryFxNow(snap, over, cut) {
   const seen = app.storyView;
-  if (seen && seen.flicker) { g.fillStyle = 'rgba(255,250,240,.22)'; g.fillRect(0, 0, S.W, S.H); }
+  if (seen && seen.flicker && !calm.matches) { g.fillStyle = 'rgba(255,250,240,.22)'; g.fillRect(0, 0, S.W, S.H); }
   if (seen && seen.orbit && !cut) {
     g.fillStyle = 'rgba(4,6,18,.78)'; g.fillRect(0, 0, S.W, S.H);
     T(g, 'A PRESS. A LEDGER.', S.W / 2, S.H / 2 - 8, 10, '#d2c4ff', 'center');
@@ -1337,7 +1504,8 @@ function drawStoryFxNow(snap, over, cut) {
 function drawCutscene() {
   const card = window.Story && window.Story.card(app.story);
   if (!card) return;
-  g.fillStyle = 'rgba(6,5,16,.94)'; g.fillRect(24, 28, S.W - 48, S.H - 56);
+  say((card.name ? card.name + ': ' : '') + card.text);
+  g.fillStyle = '#0a0816'; g.fillRect(0, 0, S.W, S.H); // the whole view, so no player panel shows cut in half
   g.fillStyle = '#ffd23d'; g.fillRect(24, 28, S.W - 48, 3);
   const rows = wrapStory(card.text, 8, S.W - 80);
   let y = 58;
@@ -1349,16 +1517,19 @@ function drawCutscene() {
       g.fillStyle = card.choiceAt === index ? '#ffd23d' : '#241c38';
       g.fillRect(x, 250, 120, 22);
       T(g, label, x + 60, 261, 7, card.choiceAt === index ? '#1a1208' : '#fff', 'center');
-      hit(x, 250, 120, 22, () => { app.story.cutscene.choice = index; window.Story.cutsceneAdvance(app.story, 'next'); });
+      hit(x, 250, 120, 22, () => { app.story.cutscene.choice = index; window.Story.cutsceneAdvance(app.story, 'next'); }, null, label);
     });
     T(g, 'LEFT / RIGHT CHOOSES  ·  ATTACK CONFIRMS', S.W / 2, 292, 6, '#c8c6e0', 'center');
   }
-  T(g, card.choice ? 'START SKIPS TO THE REVEAL' : 'ATTACK NEXT  ·  START SKIPS TO THE REVEAL', S.W / 2, S.H - 46, 6, '#ffd23d', 'center');
+  else hit(200, 286, 240, 40, () => { sfx('story'); window.Story.cutsceneAdvance(app.story, 'next'); }, null, 'Next');
+  hit(24, 330, S.W - 48, 24, () => { sfx('story'); window.Story.cutsceneAdvance(app.story, 'skip'); }, null, card.choice ? 'Finish' : 'Skip ahead');
+  T(g, card.choice ? 'START ENDS THE SCENE' : 'ATTACK NEXT  ·  START SKIPS ' + (card.revealed ? 'AHEAD' : 'TO THE REVEAL'), S.W / 2, S.H - 46, 6, '#ffd23d', 'center');
 }
 function drawBrief() {
   const brief = app.brief;
   if (!brief) return;
   const row = brief.rows[brief.index];
+  if (row) say((row.name ? row.name + ': ' : '') + row.text);
   g.fillStyle = '#100c1c'; g.fillRect(0, 0, S.W, S.H);
   g.fillStyle = '#ffd23d'; g.fillRect(0, 0, S.W, 3);
   T(g, 'THE BAR IS CLOSED', S.W / 2, 36, 12, '#ffd23d', 'center');
@@ -1367,7 +1538,11 @@ function drawBrief() {
   wrapStory(row ? row.text : '', 8, S.W - 80).forEach((text, i) => T(g, text, S.W / 2, 140 + i * 18, 8, '#fff', 'center', S.W - 80));
   T(g, (brief.index + 1) + ' / ' + brief.rows.length, S.W / 2, 250, 7, '#c8c6e0', 'center');
   T(g, padUI() ? 'A NEXT  ·  START SKIPS  ·  B BACK' : 'ATTACK NEXT  ·  ENTER SKIPS  ·  ESC BACK', S.W / 2, 300, 7, '#ffd23d', 'center');
-  hit(200, 270, 240, 36, () => { window.Story.advanceBrief(app.brief, 'next'); if (app.brief && app.brief.done) closeBrief(false); });
+  const go = how => { window.Story.advanceBrief(app.brief, how); if (app.brief && app.brief.done) closeBrief(false); };
+  // Over the words of the line above.
+  hit(165, 270, 110, 42, () => go('next'), null, 'Next');
+  hit(275, 270, 110, 42, () => go('skip'), null, 'Skip briefing');
+  hit(385, 270, 90, 42, () => closeBrief(true), null, 'Back');
 }
 function drawPauseMenu() {
   const m = app.pauseMenu,
@@ -1378,7 +1553,7 @@ function drawPauseMenu() {
     g,
     app,
     { hit },
-    m.screen === 'game' && app.role === 'local' ? 'PAUSED' : 'CREW RADIO',
+    m.lost ? m.lost + ' LOST' : m.screen === 'game' && app.role === 'local' ? 'PAUSED' : 'CREW RADIO',
     items,
     m.sel,
     (i) => {
@@ -1488,6 +1663,7 @@ function frameStep(now) {
   // Gamepad-only players: try to start sound on a pad press, and say once if the browser wants a key or click.
   if (I.padPressed() && !app.soundHinted && aud('padNeedsGesture') && !aud('isMuted')) { app.soundHinted = true; toast('SOUND IS OFF UNTIL A KEY PRESS OR CLICK'); }
   noteRole();
+  if (!app.frozen) watchPads();
   if (app.screen === 'lobby') {
     if (!window.PartyPicker && !app.partyLoading) {
       app.partyLoading = true;
@@ -1509,18 +1685,16 @@ function frameStep(now) {
   // which a fixed step ran cleanly does, so a step that always throws still trips the panel at
   // 120/144 Hz. A throwing step drops the backlog instead of rerunning on a half-applied tick.
   let judged = true;
-  if (app.screen === 'game' && app.role !== 'guest' && app.role !== 'banked' && app.sim && !app.paused && !app.frozen && !app.hub.confirming) {
+  if (app.screen === 'game' && app.role !== 'guest' && app.role !== 'banked' && app.sim && !app.paused && !app.frozen && !(app.hub.confirming && app.role === 'local')) {
     judged = C.fixedSteps(app, STEP, dt, hostStep) > 0 || dt === 0;
   }
   if (app.role === 'banked' && app.authority) {
     app.authority.setBackground(document.visibilityState === 'hidden');
     app.authority.pump(now);
   }
-  if (app.role === 'guest' && app.net && app.net.open && app.screen === 'game' && !app.hub.confirming) {
-    const inp = {}; for (const s of app.slots) if (s.ctrl === 'remote' && s.owner === app.myId) inp[s.dev] = I.pack(I.read(s.dev));
-    if (guestSend.due(JSON.stringify(inp), now)) app.net.send({ t: 'in', inp });
-  } else guestSend.reset();
-  if ((app.screen === 'lobby' || app.screen === 'stages') && app.role === 'host' && (app.lobbyDirty || app.t % 60 === 0)) broadcastLobby();
+  if (app.role === 'guest' && app.net && app.net.open && app.screen === 'game') sendGuestInput(now, app.hub.confirming || app.frozen);
+  else guestSend.reset();
+  if (HOST_SETUP.indexOf(app.screen) >= 0 && app.role === 'host' && (app.lobbyDirty || now - app.lobbySentAt > 1000)) broadcastLobby();
 
   hits.length = 0;
   const density = cv.width / S.W;
@@ -1544,20 +1718,25 @@ function frameStep(now) {
   if (app.radio) drawRadioSettings();
   if (app.controls) drawControls();
   if (app.confirmMain) drawConfirm('LEAVE THE RUN FOR THE MAIN MENU?', () => toMainMenu(true), () => { app.confirmMain = false; sfx('back'); });
-  if (app.msgT > 0) {
-    app.msgT--;
+  // Touch menus work, but a fight needs keys or a pad: say so on every screen before and in a run.
+  const touch = app.msgT <= 0 && touchOnly();
+  if (app.msgT > 0 || touch) {
+    app.msgT -= dt * 60 / 1000;
     if (!app.radio && !app.controls && !app.pauseMenu && !app.roster) {
       // The title menu fills the lower screen, so its messages go above the Sprotos instead of
       // over a menu item.
       const my = app.screen === 'title' ? 93 : app.screen==='lobby' ? 46 : S.H - 52;
-      g.fillStyle = 'rgba(0,0,0,.7)'; g.fillRect(0, my, S.W, 16);
-      T(g, app.msg, S.W / 2, my + 8, 6, '#fff', 'center');
+      g.fillStyle = 'rgba(0,0,0,.7)'; g.fillRect(0, my, S.W, touch ? 20 : 16);
+      if (touch) { say(TOUCH_NOTE); T(g, TOUCH_NOTE, S.W / 2, my + 10, 10, '#ffd23d', 'center', S.W - 16); }
+      else T(g, app.msg, S.W / 2, my + 8, 6, '#fff', 'center');
     }
   }
   if (app.hub.confirming) drawConfirm('RETURN TO THE BAR?', () => requestHubReturn(true), cancelHubReturn);
   syncActions();
   return judged;
 }
+const TOUCH_NOTE = 'YOU NEED A KEYBOARD OR GAMEPAD TO PLAY';
+const touchOnly = () => !app.keySeen && !!window.matchMedia && matchMedia('(pointer: coarse)').matches && !matchMedia('(any-pointer: fine)').matches && !I.devices().some(I.isPad);
 function bankedPayLine() {
   const view = app.authority && app.authority.view && app.authority.view();
   if (window.NetHub && window.NetHub.payoutCopy) return window.NetHub.payoutCopy(view && view.receipt);
@@ -1586,7 +1765,16 @@ function cancelHubReturn() {
   app.hub.confirming = false;
   sfx('back');
 }
+const HOST_SETUP = ['lobby', 'stages', 'brief'];
 const guestSend = I.sendGate();
+// idle: this guest is looking at something else, so its Sprotos stand still.
+function sendGuestInput(now, idle) {
+  // Reading takes a short press, so read only when the result can go out.
+  if (!guestSend.ready(now) && !document.hidden) return;
+  const inp = {};
+  for (const s of app.slots) if (s.ctrl === 'remote' && s.owner === app.myId) inp[s.dev] = idle ? 0 : I.pack(I.read(s.dev));
+  if (guestSend.due(JSON.stringify(inp), now) || document.hidden) app.net.send({ t: 'in', inp });
+}
 const frame = C.frameLoop(frameStep, crash);
 requestAnimationFrame(frame);
 // The font is self-hosted; still never let a slow or failed font load hold the title screen.
@@ -1596,15 +1784,18 @@ const fontReady = document.fonts
   : Promise.resolve();
 // C2 load boundary: title waits on lobby art; a failed critical file stays on this screen until retry.
 const launchOptions = new URLSearchParams(location.search);
-const gameScripts = new Map();
+const gameScripts = new Map(), SCRIPT_WAIT_MS = 15000, scriptTries = {};
 function loadGameScript(file, api) {
   if (window[api]) return Promise.resolve();
   if (gameScripts.has(file)) return gameScripts.get(file);
   const job = new Promise((resolve, reject) => {
     const script = document.createElement('script');
-    script.src = window.AssetLoader.resolve('js/' + file + '.js', document.baseURI);
-    script.onload = () => { if (window[api]) resolve(); else script.onerror(); };
-    script.onerror = () => { script.remove(); gameScripts.delete(file); reject(new Error('could not load ' + file)); };
+    // A retry asks under a new address, or the browser would wait on the first request with it.
+    const src = window.AssetLoader.resolve('js/' + file + '.js', document.baseURI), tries = scriptTries[file] = (scriptTries[file] || 0) + 1;
+    script.src = tries > 1 ? src + (src.includes('?') ? '&' : '?') + 'retry=' + (tries - 1) : src;
+    const timer = setTimeout(() => script.onerror(), SCRIPT_WAIT_MS); // a request that hangs counts as failed
+    script.onload = () => { clearTimeout(timer); if (window[api]) resolve(); else script.onerror(); };
+    script.onerror = () => { clearTimeout(timer); script.remove(); gameScripts.delete(file); reject(new Error('could not load ' + file)); };
     document.head.appendChild(script);
   });
   gameScripts.set(file, job);
@@ -1626,6 +1817,7 @@ function bootAssets() {
   });
 }
 C.setRetry(bootAssets);
+P.onSaveFailed(why => { toast(why === 'full' ? 'Browser storage is full. Progress and settings will not be kept.' : 'This browser blocks storage. Progress and settings will not be kept.'); sfx('error'); });
 const hubJob = window.CoopHub ? window.CoopHub.boot({ release: releaseForHub, onChange: syncHub, progress: app.progress }) : null;
 // Another tab saved this player's progress (or this browser's): take it in. Settings stay per tab
 // until reload; only progress has to agree across tabs.

@@ -31,7 +31,7 @@ function remoteInputs() {
       let guest = guests.get(id);
       if (!guest) guests.set(id, guest = { at: now, devs: {} });
       guest.at = now;
-      for (const dev in guest.devs) if (!inp || !(dev in inp)) delete guest.devs[dev];
+      for (const dev in guest.devs) if (!inp || !(dev in inp)) guest.devs[dev].bits = 0; // let go; an unread press still counts
       for (const dev in inp || {}) {
         const bits = inp[dev] | 0, d = guest.devs[dev] || (guest.devs[dev] = { bits: 0, fresh: 0, out: 0 });
         d.fresh |= bits & ~d.bits;
@@ -69,18 +69,19 @@ function plain(v, key, depth) {
 }
 const placed = o => isObj(o) && typeof o.x === 'number' && typeof o.y === 'number';
 const text = v => v === undefined || v === null || typeof v === 'string';
-// known: { fighters, bosses } counts from the manifest.
+// known: how many { fighters, bosses, weapons, foeWeapons } this build has.
 function snapshotOk(s, known) {
   if (!isObj(s) || !plain(s, '', 0)) return false;
+  const byBoss = o => (o.bi == null || index(o.bi, known.bosses)) && (o.ph == null || index(o.ph, 2));
   const fid = o => index(o.f, known.fighters), list = (v, ok) => Array.isArray(v) && v.every(ok);
   if (typeof s.mode !== 'string' || !index(s.si, known.bosses) || typeof s.t !== 'number' || typeof s.camX !== 'number' || typeof s.len !== 'number') return false;
-  if (!list(s.players, p => placed(p) && fid(p) && index(p.s, 4) && typeof p.st === 'string' && text(p.n) && Array.isArray(p.pw)) || s.players.length !== 4) return false;
-  if (!list(s.enemies, e => placed(e) && fid(e) && typeof e.st === 'string')) return false;
-  if (!list(s.projs, p => placed(p) && typeof p.k === 'string' && (p.f == null || fid(p)) && (p.bi == null || index(p.bi, known.bosses)))) return false;
-  if (!list(s.items, i => placed(i) && typeof i.k === 'string') || !list(s.fx, f => placed(f) && typeof f.k === 'string' && text(f.tx))) return false;
-  if (!list(s.hz, h => isObj(h) && ['y', 'x0', 'x1', 't', 'l', 'hf'].every(k => typeof h[k] === 'number') && Math.abs(h.x1 - h.x0) <= 5000)) return false;
+  if (!list(s.players, p => placed(p) && fid(p) && index(p.s, 4) && index(p.w, known.weapons) && typeof p.st === 'string' && text(p.n) && Array.isArray(p.pw)) || s.players.length !== 4) return false;
+  if (!list(s.enemies, e => placed(e) && fid(e) && index(e.w, known.foeWeapons) && typeof e.st === 'string')) return false;
+  if (!list(s.projs, p => placed(p) && typeof p.k === 'string' && (p.f == null || fid(p)) && byBoss(p))) return false;
+  if (!list(s.items, i => placed(i) && typeof i.k === 'string') || !list(s.fx, f => placed(f) && typeof f.k === 'string' && text(f.tx) && byBoss(f))) return false;
+  if (!list(s.hz, h => isObj(h) && ['y', 'x0', 'x1', 't', 'l', 'hf'].every(k => typeof h[k] === 'number') && Math.abs(h.x1 - h.x0) <= 5000 && h.hf >= 4 && h.hf <= 200)) return false;
   if (s.banner != null && !(isObj(s.banner) && text(s.banner.text) && text(s.banner.sub))) return false;
-  return s.boss == null || (placed(s.boss) && index(s.boss.bi, known.bosses) && typeof s.boss.st === 'string');
+  return s.boss == null || (placed(s.boss) && index(s.boss.bi, known.bosses) && index(s.boss.ph, 2) && typeof s.boss.st === 'string');
 }
 function slotsOk(slots, known) {
   return Array.isArray(slots) && slots.length === 4 && slots.every(s => isObj(s) && plain(s, '', 1) && index(s.fid, known.fighters)

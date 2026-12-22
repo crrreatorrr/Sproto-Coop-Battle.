@@ -7,7 +7,7 @@ const S = require('../public/js/sim.js');
 require('../public/js/ai.js');
 const Net = require('../public/js/net.js');
 const manifest = globalThis.MANIFEST;
-const KNOWN = { fighters: manifest.fighters.length, bosses: manifest.bosses.length };
+const KNOWN = { fighters: manifest.fighters.length, bosses: manifest.bosses.length, weapons: S.WEAPONS.length, foeWeapons: S.ENEMY_WEAPONS.length };
 
 // ---- guest inputs on the host ----
 {
@@ -25,6 +25,10 @@ const KNOWN = { fighters: manifest.fighters.length, bosses: manifest.bosses.leng
   R.set(5, { k1: A }, 2100); assert.strictEqual(R.read(5, 'k1', 2101), A);
   R.set(5, { k1: 0 }, 2102); R.set(5, { k1: A }, 2103);
   assert.deepStrictEqual([1, 2, 3].map(() => R.read(5, 'k1', 2104)), [0, A, A]);
+  // The release may also be a message that no longer names the device.
+  R.set(5, {}, 2150); R.read(5, 'k1', 2151);
+  R.set(5, { k1: A }, 2160); R.set(5, {}, 2161);
+  assert.deepStrictEqual([1, 2].map(() => R.read(5, 'k1', 2162)), [A, 0]);
   R.set(5, { k2: A }, 2200);
   assert.strictEqual(R.read(5, 'k1', 2201), 0, 'a device the guest no longer plays is idle');
   R.drop(5); assert.strictEqual(R.read(5, 'k2', 2201), 0);
@@ -65,6 +69,11 @@ bad('fighter 9999', s => { s.players[1].f = 9999; });
 bad('null enemies', s => { s.enemies = Array(5000).fill(null); });
 bad('endless hazard', s => { s.hz = [{ id: 1, y: 10, x0: 0, x1: 1e12, t: 10, l: 60, hf: 10 }]; });
 bad('huge number', s => { s.camX = 1e15; });
+bad('player weapon 99', s => { s.players[1].w = 99; });
+bad('boss phase 5', s => { s.boss.ph = 5; });
+bad('an effect of boss 99', s => { s.fx = [{ id: 1, k: 'boom', x: 1, y: 1, z: 0, t: 1, bi: 99, ph: 0 }]; });
+bad('enemy weapon 99', s => { s.enemies = [{ id: 1, f: 0, w: 99, x: 1, y: 1, z: 0, fc: 1, st: 'idle', t: 0, hp: 1, mh: 1, d: 0 }]; });
+bad('a hazard drawn in steps of nothing', s => { s.hz = [{ id: 1, y: 10, x0: 0, x1: 100, t: 10, l: 60, hf: 0 }]; });
 bad('long text', s => { s.players[0].n = 'W'.repeat(30000); });
 const row = { fid: 0, weapon: 0, classId: 'fighter', ctrl: 'cpu', owner: 0, dev: '', label: '' };
 assert.ok(Net.slotsOk([row, row, row, { ...row, ctrl: 'remote', owner: 9, dev: 'k1', label: 'Guest · Keys WASD' }], KNOWN));
