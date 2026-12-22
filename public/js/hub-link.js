@@ -111,6 +111,11 @@
     }
   }
 
+  // Nakama names a device login, which is what a hub guest is, with ten random letters of both
+  // cases. The hub gives an account no capitals, so a name like that is a guest. About one guest in
+  // a thousand gets ten small letters and still shows that name. net-hub.js has the same rule.
+  function isGuestName(name) { return /^[A-Za-z]{10}$/.test(name) && /[A-Z]/.test(name); }
+
   function browserStore(kind) {
     // With site data blocked, reading window.localStorage itself throws, so each call looks it up.
     function area() { return kind === 'local' ? root.localStorage : root.sessionStorage; }
@@ -277,6 +282,7 @@
         return;
       }
       var username = usernameFromToken(live.token);
+      if (isGuestName(username)) username = '';
       state.generation += 1;
       state.balanceJob = null;
       state.balance = null;

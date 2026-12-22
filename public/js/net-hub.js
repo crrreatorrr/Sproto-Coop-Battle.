@@ -79,6 +79,24 @@
     for (var i = 0; i < code.length; i++) if (ALPHABET.indexOf(code.charAt(i)) < 0) return '';
     return code;
   }
+  // The server names a seat after its Nakama username. A hub guest's is ten random letters of both
+  // cases, which no account can have (hub-link.js isGuestName), so every player sees Guest instead.
+  function shownName(name) {
+    return /^[A-Za-z]{10}$/.test(name) && /[A-Z]/.test(name) ? 'Guest' : name;
+  }
+  // The snapshot to draw. The one the server sent stays as it is, because deltas build on it.
+  function shownSnapshot(render) {
+    var guests = render.players.filter(function (p) { return p && shownName(p.n) !== p.n; });
+    if (!guests.length) return render;
+    return Object.assign({}, render, {
+      players: render.players.map(function (p) { return guests.indexOf(p) < 0 ? p : Object.assign({}, p, { n: 'Guest' }); }),
+      // 'NAME DIED' and 'NAME IS BACK' are written by the server.
+      fx: Array.isArray(render.fx) ? render.fx.map(function (f) {
+        var by = f && typeof f.tx === 'string' && guests.find(function (p) { return f.tx.indexOf(p.n + ' ') === 0; });
+        return by ? Object.assign({}, f, { tx: 'Guest' + f.tx.slice(by.n.length) }) : f;
+      }) : render.fx,
+    });
+  }
   function copySeat(seat) {
     return {
       slot: seat.slot | 0,
@@ -93,7 +111,7 @@
       weapon: seat.weapon | 0,
       classId: seat.classId || 'fighter',
       weaponTier: seat.weaponTier | 0 || 1,
-      name: seat.name || '',
+      name: shownName(seat.name || ''),
     };
   }
   function createState() {
@@ -130,7 +148,8 @@
       playableFids: playableFids(),
       picks: {},
       cpuPicks: {},
-      snapshot: null,
+      snapshot: null, // as the server sent it
+      shown: null, // the same with guests named Guest, for the screen
       snapshotLoop: null,
       snapshotTick: null,
       snapshotMatch: '',
@@ -466,8 +485,9 @@
     state.snapshotLoop = typeof envelope.loop === 'number' ? envelope.loop : null;
     state.snapshotTick = typeof envelope.tick === 'number' ? envelope.tick : null;
     state.snapshotMatch = typeof envelope.matchId === 'string' ? envelope.matchId : '';
-    state.prevSnapshot = state.snapshot;
+    state.prevSnapshot = state.shown;
     state.snapshot = render;
+    state.shown = shownSnapshot(render);
     state.snapGap = state.snapAt ? Math.min(200, Math.max(16, now - state.snapAt)) : 100;
     state.snapAt = now;
     if (typeof envelope.tick === 'number') {
@@ -659,7 +679,7 @@
       slots: slotsOf(state),
       playableFids: state.playableFids,
       canEditCpu: canEditCpu(state),
-      snapshot: state.snapshot,
+      snapshot: state.shown,
       prevSnapshot: state.prevSnapshot,
       snapAt: state.snapAt,
       snapGap: state.snapGap,
