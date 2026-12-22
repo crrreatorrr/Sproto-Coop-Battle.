@@ -193,4 +193,22 @@ function enemy(game, distance, depth = 0) {
   assert.ok(scimitar.damage < mace.damage);
 }
 
+{ // The first unlock is no step down: held on one foe, the Scimitar keeps up with the Katana.
+  const damage = id => {
+    const game = match(['fighter'], [Sim.WEAPONS.findIndex(w => w.id === id)]);
+    const player = game.players[0], target = enemy(game, 30);
+    target.hp = target.maxHp = 1e6;
+    const at = [player.x, player.y];
+    for (let i = 0; i < 1800; i++) {
+      Object.assign(player, { x: at[0], y: at[1], face: 1, inv: 9 });
+      Object.assign(target, { x: at[0] + 30, y: at[1], z: 0, vx: 0, vy: 0, vz: 0, st: 'idle', t: 0, cd: 1e9 });
+      player.in = { l: 0, r: 0, u: 0, d: 0, a: i % 3 ? 0 : 1, j: 0, s: 0, p: 0 };
+      Sim.step(game);
+    }
+    return 1e6 - target.hp;
+  };
+  const ratio = damage('scimitar') / damage('katana');
+  assert.ok(ratio > 0.95 && ratio < 1.1, 'Scimitar against Katana damage: ' + ratio.toFixed(2));
+}
+
 console.log('class combat, 52 weapon tiers, deterministic shots, and authoritative co-op healing ok');

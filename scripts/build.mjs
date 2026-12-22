@@ -10,7 +10,7 @@ import { inventory, loadAssetLoader, loadManifest, scanTree, walkFiles } from '.
 
 const SDK_REL = 'vendor/hub-sdk/dist/hub-sdk.iife.js';
 const SDK_PIN = 'vendor/hub-sdk/SOURCE.pin.json';
-const SDK_IIFE_SHA256 = '019543fa747ab0ee238cb38a414e06d94fff396782fe2217733cd4f82d28fc3c';
+const SDK_IIFE_SHA256 = '20816f2b4334afbe63f46001575270cd7f8ce20c89f5bd84369d98b6343fe9d2';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const pub = path.join(root, 'public');
@@ -89,8 +89,8 @@ export function assertSdkPin() {
   const hash = crypto.createHash('sha256').update(bytes).digest('hex');
   const text = bytes.toString('utf8');
   const problems = [];
-  if (pin.package !== '@metaverse/hub-sdk' || pin.version !== '0.12.0' || pin.global !== 'HubSDK' || pin.format !== 'iife') {
-    problems.push('SOURCE.pin.json is not @metaverse/hub-sdk 0.12.0 IIFE global HubSDK');
+  if (pin.package !== '@metaverse/hub-sdk' || pin.version !== '0.16.1' || pin.global !== 'HubSDK' || pin.format !== 'iife') {
+    problems.push('SOURCE.pin.json is not @metaverse/hub-sdk 0.16.1 IIFE global HubSDK');
   }
   if (pin.iifeSha256 !== SDK_IIFE_SHA256 || hash !== SDK_IIFE_SHA256) problems.push('iife sha256 does not match the pinned build');
   if (!text.includes('sproto-coop-battle') || !text.includes('Not a CDN import')) problems.push('iife is not the pinned classic build');

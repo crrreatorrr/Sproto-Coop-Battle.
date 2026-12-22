@@ -604,6 +604,7 @@ function syncHub(state) {
   app.hub.label = state.label;
   app.hub.balance = state.balance;
   app.hub.confirming = !!state.confirming;
+  if (state.message && state.message !== app.hub.message) toast(state.message);
   app.hub.message = state.message || '';
   if (app.authority) app.authority.setConfirming(!!state.confirming);
   if (app._hubPlayer && state.playerId && app._hubPlayer !== state.playerId && app.role === 'banked') {
@@ -1452,7 +1453,8 @@ function drawGame() {
     if (line) { toast(line); sfx('unlock'); }
     if (tier) app.bankedTier = tier;
   } else app.bankedTier = 0;
-  R.drawWorld(g, snap, { local: mine, noBanner: over });
+  // The orbit card stands in for the STAGE CLEAR! banner, which shows once the card is gone.
+  R.drawWorld(g, snap, { local: mine, noBanner: over || !!(app.storyView && app.storyView.orbit) });
   drawStoryFx(snap, over, cut);
   if (over && !cut) {
     let why = String((snap.banner && snap.banner.sub) || '').replace(' · press START', '');

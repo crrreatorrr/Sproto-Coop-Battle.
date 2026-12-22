@@ -13,7 +13,7 @@ Game id: `sproto-coop-battle`. Entry remains the Bar cabinet. This phase does no
 | Bundle sha256 | `10804e5e4519e17074d4944b856f724fe8e54937af871f2019b6238f15e36f2c` |
 | Hub match | `sproto_coop` (H2-C merge `469a69a52b029b6b7b431187ea779b988af56a89`) |
 | Loop | 20 Hz, 3 substeps, snapshot every 2nd loop (10 Hz) |
-| SDK | `@metaverse/hub-sdk` 0.12.0, IIFE `019543fa747ab0ee238cb38a414e06d94fff396782fe2217733cd4f82d28fc3c` |
+| SDK | `@metaverse/hub-sdk` 0.16.1, IIFE `20816f2b4334afbe63f46001575270cd7f8ce20c89f5bd84369d98b6343fe9d2` |
 
 `public/js/net-protocol.js`, `sim.js`, `ai.js`, and `manifest.js` were not edited, so the C3 pin still matches the vendored hub bundle. `coop.version` on that hub commit returns `enabled: true` (`CoopMatch.ENABLED`). This environment did not call a deployed Nakama. The source on hub main is the check.
 

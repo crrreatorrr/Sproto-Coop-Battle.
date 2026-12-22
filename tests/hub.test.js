@@ -11,8 +11,8 @@ const { spawnSync } = require('child_process');
 const root = path.join(__dirname, '..');
 const IIFE = path.join(root, 'vendor/hub-sdk/dist/hub-sdk.iife.js');
 const PIN = path.join(root, 'vendor/hub-sdk/SOURCE.pin.json');
-const EXPECTED = '019543fa747ab0ee238cb38a414e06d94fff396782fe2217733cd4f82d28fc3c';
-const SIM = '9e67a9bdc3c46e94a79d00c9c1ed4b7b71a3e0e007419cfe4100a1b34b05d53b';
+const EXPECTED = '20816f2b4334afbe63f46001575270cd7f8ce20c89f5bd84369d98b6343fe9d2';
+const SIM = 'adfd6cd0d817a44f23c86f3560d0f94bd3aaceeb9225c1a54af7ad789d2324de';
 
 function memory() {
   const map = new Map();
@@ -268,7 +268,7 @@ async function main() {
   const pin = JSON.parse(fs.readFileSync(PIN, 'utf8'));
   const iife = fs.readFileSync(IIFE);
   const hash = crypto.createHash('sha256').update(iife).digest('hex');
-  assert.strictEqual(pin.version, '0.12.0');
+  assert.strictEqual(pin.version, '0.16.1');
   assert.strictEqual(pin.global, 'HubSDK');
   assert.strictEqual(pin.iifeSha256, EXPECTED);
   assert.strictEqual(hash, EXPECTED);
@@ -401,7 +401,9 @@ async function main() {
   });
   await replay.connect();
   assert.strictEqual(first.hash.value.includes('t='), false);
-  assert.strictEqual(replay.state.ticketError, 'ticket_used');
+  // A used ticket goes on with the visit this tab already holds (SDK 0.16): no error to show.
+  assert.strictEqual(replay.state.ticketError, '');
+  assert.strictEqual(replay.state.message, '');
   assert.strictEqual(replay.state.playable, true);
   assert.strictEqual(replay.state.playerId, 'player-a');
 
@@ -625,7 +627,7 @@ async function main() {
   logout.checkSession();
   assert.strictEqual(logout.state.kind, 'offline');
   assert.strictEqual(logout.state.balance, null);
-  assert.strictEqual(logout.state.message, 'Hub signed out');
+  assert.strictEqual(logout.state.message, 'Hub visit ended. Re-enter from the hub to save');
 
   const broken = CoopHub.createSession({
     sdk: { init: async () => { throw Object.assign(new Error('down'), { code: 'init_failed' }); }, getSession: () => null },
@@ -655,8 +657,8 @@ async function main() {
   assert.strictEqual(hung.state.kind, 'offline');
   assert.strictEqual(hung.state.playable, true);
   assert.strictEqual(hung.state.ticketError, 'timeout');
-  assert.strictEqual(hung.state.message, 'Hub did not answer');
-  assert.strictEqual(hungInits, 2, 'one retry without the ticket, then standalone');
+  assert.strictEqual(hung.state.message, 'Hub did not answer. Reload to try again');
+  assert.strictEqual(hungInits, 1, 'the title is held for one time limit; the ticket stays for a reload (SDK 0.16)');
   const quiet = broken.requestReturn(false);
   assert.strictEqual(quiet.confirm, false);
   assert.strictEqual(broken.state.confirmCount, 0);

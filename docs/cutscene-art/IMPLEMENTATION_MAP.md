@@ -20,7 +20,7 @@ Story off (`?story=0`): no briefing, no callouts, no finale, no stills. Practice
 | CS-10 | Stage index 7, boss edge | boss path | `public/assets/cutscenes/cs-10-reels-point-in.webp` | Dumpstar “Jackpot's a lie” | New plate |
 | CS-11 | Stage index 8, boss edge | boss path | `public/assets/cutscenes/cs-11-still-warm.webp` | Sprotel “the one that prints”; sub `copy, not the door` | New plate |
 | CS-12 | Stage index 8, mode `clear` | `onClear` `relic_shadow_brand`; `flickerUntil` | `public/assets/cutscenes/cs-12-no-mind-in-them.webp` | VAMP “They're us. Failed.”; toast `Relic: Shadow Brand` | New plate |
-| CS-13 | Stage index 9, phase edge with `orbit` | `consider` sets `orbitUntil`; `drawStoryFxNow` | `public/assets/cutscenes/cs-13-one-clear-frame.webp` | “A PRESS. A LEDGER.” / “NO FACE. NO NAME.” | New plate under that flash |
+| CS-13 | Stage index 9, `clear` edge with `orbit` (moved from the phase edge) | `consider` sets `orbitUntil`; `drawStoryFxNow` | `public/assets/cutscenes/cs-13-one-clear-frame.webp` | “A PRESS. A LEDGER.” / “NO FACE. NO NAME.” | New plate under that flash |
 | CS-14 | Stage index 9, mode `clear` | `onClear` `relic_orbit_glass` | `public/assets/cutscenes/cs-14-where-up-is.webp` | Sprotel “where Up is”; toast `Relic: Orbit Glass` | New plate |
 | CS-15 | Stage index 10, boss edge | boss path | `public/assets/cutscenes/cs-15-dont-stop.webp` | Golden “Don't stop on the roofs” | New plate |
 | CS-16 | Stage index 10, first UFO item of that stage | `feed` edge `ufo` | `public/assets/cutscenes/cs-16-empty-stick.webp` | UFO barks; floater `UFO!` | New plate. Floater stays |

@@ -98,15 +98,15 @@ These hollows are the lead once. The marina echoes in CS-02 were extras. Do not 
 **Title:** One Clear Frame
 **Priority:** must
 **Story beat:** The showroom window goes clear for one moment. Past it is a quiet room above the worlds: a press, a stack of blank books, no face, no name. The duelist is in the way. Before half of the Verse pair.
-**Plan source IDs:** Plan stage 10 phase 2, Orbital Showroom, “Up.” Live: Scythe Duelist then Portal Interceptor, pilot `sprotosales`, accent `#6a5cff`. Stage index 9. `beat.orbit` and the flash `A PRESS. A LEDGER.` / `NO FACE. NO NAME.`
+**Plan source IDs:** Plan stage 10 phase 2, Orbital Showroom, “Up.” Live: Scythe Duelist then Portal Interceptor, pilot `sprotosales`, accent `#6a5cff`. Stage index 9. The flash `A PRESS. A LEDGER.` / `NO FACE. NO NAME.` (`beat.orbit`) now plays on the stage clear, see CS-14.
 
 ### Where it is implemented
 
-Verse Gate, phase 2.
+Verse Gate: the callouts at phase 2, the card at the stage clear.
 
-`hurtBoss` sets the phase-2 banner to `PORTAL INTERCEPTOR` / `phase 2`, display `phase 2 · worn by the Voice`, 120 ticks, then the eight-second transform. The phase beat has `orbit: true`, so `orbitUntil` is set. `drawStoryFxNow` covers the belt and types the two lines. Sheriff and VAMP’s lines (“That's not a shop. That's a room.” / “Address in the sky. I see it.”) are callouts.
+`hurtBoss` sets the phase-2 banner to `PORTAL INTERCEPTOR` / `phase 2`, display `phase 2 · worn by the Voice`, 120 ticks, then the eight-second transform. The phase beat no longer has a card: it hid the transform. Sheriff and VAMP’s lines (“That's not a shop. That's a room.” / “Address in the sky. I see it.”) are callouts.
 
-The plate replaces the flat dark flash with a picture, once, for that window. The two lines stay as type in the bottom band. They are the rule for the picture: a press, a ledger, no face, no name. The Egregore is not in the room.
+The dark card and its two lines moved to the stage clear (CS-14), and this plate goes with them, just before CS-14. Its shot still shows the duelist, who is scrap by then: settle that before the plate is drawn. They are the rule for the picture: a press, a ledger, no face, no name. The Egregore is not in the room.
 
 ### Image spec
 
@@ -149,6 +149,8 @@ The room in the arch is the observatory, early and empty. Do not preview the cho
 Verse Gate clear.
 
 `onClear` grants `relic_orbit_glass` and the toast. Sprotel’s clear line: “They've been sending it Up the whole time. Now we know where Up is.” The duelist is gone. The shard is the lead.
+
+The clear beat has `orbit: true`: `drawStoryFxNow` covers the screen for 36 ticks and types `A PRESS. A LEDGER.` / `NO FACE. NO NAME.`, which is what the shard shows.
 
 New plate, once, on the clear. Banner `STAGE CLEAR!` stays after it.
 

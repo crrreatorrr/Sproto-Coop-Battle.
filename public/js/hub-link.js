@@ -88,11 +88,14 @@
     return 'init_failed';
   }
 
+  // No answer, or a temporary one: the hub may still take the ticket or renew the session.
+  function unanswered(err) { return !!err && err.retryable !== false; }
+
   function ticketMessage(code) {
     if (code === 'ticket_expired') return 'Hub ticket expired';
     if (code === 'ticket_used') return 'Hub ticket was already used';
     if (code === 'ticket_game') return 'Hub ticket was for another game';
-    if (code === 'ticket_invalid') return 'Hub ticket was not accepted';
+    if (code === 'ticket_invalid' || code === 'auth_failed') return 'Hub ticket was not accepted';
     if (code === 'init_failed') return 'Hub unavailable';
     if (code === 'timeout') return 'Hub did not answer'; // SDK 0.12 request timeout (15 s)
     return '';
@@ -314,6 +317,7 @@
       state.message = reason === 'expired' ? 'Hub session expired'
         : reason === 'swap' ? 'Hub account changed'
         : reason === 'logout' ? 'Hub signed out'
+        : reason === 'ended' ? 'Hub visit ended. Re-enter from the hub to save'
         : reason === 'takeover' ? 'Opened in another tab'
         : '';
       state.playable = true;
@@ -321,13 +325,27 @@
       emit();
     }
 
-    function checkSession() {
+    // The access token lasts two hours. The SDK renews it on a timer, which a sleeping computer
+    // misses, so a lapsed one is renewed here before the visit is given up. Without a connection the
+    // visit stays: the SDK renews on its next call.
+    var renewing = null;
+    function renewSession() {
+      if (renewing) return;
+      renewing = Promise.resolve().then(function () { return sdk.refreshSession(); }).then(function () { return false; }, unanswered).then(function (offline) {
+        renewing = null;
+        if (!state.left && !offline) checkSession(true);
+      });
+    }
+
+    function checkSession(renewed) {
       var live = readLive();
       if (!live) {
-        if (state.kind === 'account' || state.kind === 'guest' || state.playerId) clearIdentity('logout');
+        // The SDK drops a session the hub will not renew (0.13).
+        if (state.kind === 'account' || state.kind === 'guest' || state.playerId) clearIdentity('ended');
         return;
       }
       if (live.expiresAt && now() >= live.expiresAt) {
+        if (renewed !== true && sdk.refreshSession) { renewSession(); return; }
         clearIdentity('expired');
         return;
       }
@@ -450,11 +468,15 @@
         firstError = err;
       }
       ticketHash = '';
-      clearFragment();
-      if (!profile && hadTicket) {
-        try { profile = await sdk.init(GAME_ID); }
-        catch (err) { if (!firstError) firstError = err; }
+      // The SDK puts a ticket the hub never answered for back in the address (0.16). It is tried once
+      // more here, except after a timeout, which held the title long enough; then it stays there for a
+      // reload. A refused ticket is gone: the SDK alone decides if this tab's own session may go on.
+      if (firstError && firstError.code !== 'timeout' && unanswered(firstError) && hashHasTicket(readHash())) {
+        firstError = null;
+        try { profile = await sdk.init(GAME_ID); } catch (err) { firstError = err; }
       }
+      var kept = !!firstError && unanswered(firstError) && hashHasTicket(readHash());
+      if (!kept) clearFragment();
       state.ticketError = errorCode(firstError);
       var live = readLive();
       if (!live) {
@@ -463,7 +485,7 @@
         state.label = state.kind === 'error' ? 'HUB ERROR' : 'OFFLINE';
         state.playerId = null;
         state.balance = null;
-        state.message = ticketMessage(state.ticketError);
+        state.message = kept ? ticketMessage(state.ticketError === 'timeout' ? 'timeout' : 'init_failed') + '. Reload to try again' : ticketMessage(state.ticketError);
         state.ready = true;
         state.playable = true;
         emit();
@@ -471,6 +493,8 @@
       }
       adoptLive(live, profile);
       state.ready = true;
+      // A save the hub refuses for good may mean the visit is over: say so now, not on the next focus.
+      if (progress && progress.subscribe) progress.subscribe(function () { if (progress.sync() === 'error') Promise.resolve().then(checkSession); });
       listen(page, 'storage', onStorage);
       listen(page, 'visibilitychange', checkSession);
       listen(page, 'focus', checkSession);
