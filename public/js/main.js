@@ -1452,7 +1452,8 @@ function drawGame() {
     if (line) { toast(line); sfx('unlock'); }
     if (tier) app.bankedTier = tier;
   } else app.bankedTier = 0;
-  R.drawWorld(g, snap, { local: mine, noBanner: over });
+  // The orbit card stands in for the STAGE CLEAR! banner, which shows once the card is gone.
+  R.drawWorld(g, snap, { local: mine, noBanner: over || !!(app.storyView && app.storyView.orbit) });
   drawStoryFx(snap, over, cut);
   if (over && !cut) {
     let why = String((snap.banner && snap.banner.sub) || '').replace(' · press START', '');

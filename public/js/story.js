@@ -176,8 +176,9 @@ const BEATS = [
   stageBeat(9, 'wave', 'nobu', "Window's wrong. Look Up.", { wave: 2 }),
   stageBeat(9, 'wave', 'vamp', "Glass ahead. Don't shop it. Watch it.", { wave: 4 }),
   chain(9, 'boss', [line('voice', 'Everything must stay.'), line('dumpstar', "We're not buying.")], { cap: 'leftover of Bot Sales' }),
-  chain(9, 'phase', [line('sheriff', "That's not a shop. That's a room."), line('vamp', 'Address in the sky. I see it.')], { orbit: true }),
-  stageBeat(9, 'clear', 'sprotel', "They've been sending it Up the whole time. Now we know where Up is.", { critical: true, cap: 'ORBIT GLASS', allowOff: true }),
+  chain(9, 'phase', [line('sheriff', "That's not a shop. That's a room."), line('vamp', 'Address in the sky. I see it.')]),
+  // The orbit card is what the Orbit Glass shows, so it comes with the shard and hides no fight.
+  stageBeat(9, 'clear', 'sprotel', "They've been sending it Up the whole time. Now we know where Up is.", { critical: true, cap: 'ORBIT GLASS', allowOff: true, orbit: true }),
 
   stageBeat(10, 'stage', 'golden', "Further up. Don't stop on the roofs.", { cap: "FURTHER UP. DON'T STOP.", critical: true }),
   stageBeat(10, 'wave', 'sheriff', "Don't nest. This isn't a destination.", { wave: 1 }),

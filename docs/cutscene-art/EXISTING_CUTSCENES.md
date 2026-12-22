@@ -24,7 +24,7 @@ There is no illustrated cutscene, no portrait, and no crawl. Every row below is 
 | In-fight callouts | `drawCallout` | KEEP | Short, and they already say four |
 | Boss enter, raw sim sub | `startBoss` | EXTEND | Display already says worn by the Voice. Do not edit the pinned string for art |
 | Phase-2 banner | `hurtBoss` | EXTEND | Display adds `worn by the Voice` |
-| Orbit flash | Verse phase, `drawStoryFxNow` | KEEP | Refuses the name. CS-13 is the picture |
+| Orbit flash | Verse clear, `drawStoryFxNow` | KEEP | Refuses the name. CS-13 is the picture |
 | Hatchery flicker | stage 9 clear | EXTEND | A white blink. CS-12 is the picture |
 | Stage clear | `stageClear` | KEEP | `Every Sproto advances` fits four seats |
 | `GO!` | wave clear | KEEP | Combat, not a story plate |
@@ -139,7 +139,7 @@ Machine names a plate may show as a picture, never as type: Abyssal Salvager, Ma
 
 ## Orbit flash and Hatchery blink — KEEP the words, EXTEND with pictures
 
-On Verse phase (`beat.orbit`), `drawStoryFxNow` covers the screen for a short window and types `A PRESS. A LEDGER.` / `NO FACE. NO NAME.` in `#d2c4ff` and white. The name of the maker is not in that string. **KEEP** both lines. CS-13 is the picture of that frame, and it also has no face.
+On Verse clear (`beat.orbit`), with the Orbit Glass, `drawStoryFxNow` covers the screen for a short window, before the `STAGE CLEAR!` banner, and types `A PRESS. A LEDGER.` / `NO FACE. NO NAME.` in `#d2c4ff` and white. The name of the maker is not in that string. **KEEP** both lines. CS-13 is the picture of that frame, and it also has no face.
 
 On Hatchery clear, `flickerUntil` flashes `rgba(255,250,240,.22)`. No words. **EXTEND** with CS-12.
 
