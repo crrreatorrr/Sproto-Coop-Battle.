@@ -604,6 +604,7 @@ function syncHub(state) {
   app.hub.label = state.label;
   app.hub.balance = state.balance;
   app.hub.confirming = !!state.confirming;
+  if (state.message && state.message !== app.hub.message) toast(state.message);
   app.hub.message = state.message || '';
   if (app.authority) app.authority.setConfirming(!!state.confirming);
   if (app._hubPlayer && state.playerId && app._hubPlayer !== state.playerId && app.role === 'banked') {

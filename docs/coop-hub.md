@@ -8,14 +8,22 @@ This phase is session init, Ticket balance, and return only. It does not award T
 
 | Item | Value |
 |---|---|
-| Package | `@metaverse/hub-sdk` 0.12.0 |
-| Hub commit | `90dfad3` (branch `claude/fix-all-1201`, not merged yet: the hub pull request must merge first) |
+| Package | `@metaverse/hub-sdk` 0.16.1 |
+| Hub commit | `b67ac08` (hub pull request 257) |
 | Classic script | `vendor/hub-sdk/dist/hub-sdk.iife.js` |
 | Global | `HubSDK` |
-| IIFE sha256 | `019543fa747ab0ee238cb38a414e06d94fff396782fe2217733cd4f82d28fc3c` |
+| IIFE sha256 | `20816f2b4334afbe63f46001575270cd7f8ce20c89f5bd84369d98b6343fe9d2` |
 | Pin | `vendor/hub-sdk/SOURCE.pin.json` |
 
 Vendored with the hub repo's `node scripts/vendor-sdk.mjs` at that commit. The page loads the file from the game origin (`vendor/hub-sdk/dist/hub-sdk.iife.js` in `dist/`). It is not loaded from a CDN. `npm run build` copies that file into `dist/` and refuses to build if the hash or pin drifts, or if the script contains an HTTP key.
+
+What this page does with 0.13 to 0.16.1 (`tests/hub-visit.test.js` plays whole visits against a stand-in hub):
+
+- **A ticket without an answer** (no connection, a 5xx, a timeout) comes back into the address. The page tries it once more, except after a timeout, then plays on alone and says "Reload to try again". A refused ticket is dropped. Only the SDK decides whether this tab's earlier session goes on, so a refused ticket never continues as another player.
+- **Session renewal.** The SDK renews the two hour token on a timer. A computer that slept past it renews on the next focus (`checkSession`). If the hub refuses, the visit ends with "Hub visit ended. Re-enter from the hub to save". Hub messages are shown as toasts.
+- **Saves** name the cloud version they were merged with, so an old tab cannot overwrite newer progress. This needs a hub server from 0.13 or later. RETURN TO BAR and closing the page send one last save.
+- **Rewards** are kept in memory and sent when IndexedDB is blocked or silent.
+- **Realtime heartbeat.** After 10 s without a message the SDK sends `ping`. A dead socket now reconnects like any other lost one.
 
 What this page uses from 0.10 to 0.12 (all backward compatible, and it still works against a hub that runs the older server):
 
