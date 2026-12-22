@@ -43,7 +43,7 @@ The pause menu (Esc or P on the keyboard, Start on a pad) and a background tab h
 
 ## Evidence
 
-`node tests/seat-ownership.test.js` and `node tests/reconnect.test.js` cover forged seats, a seventh seat, God Mode, ignored restart state, the 15 second AI hold, generation bump, late join, and input at 0/100/200 ms RTT with zero rejected frames on a constant delay.
+`node tests/seat-ownership.test.js` and `node tests/reconnect.test.js` cover forged seats, a seventh seat, God Mode, ignored restart state, the 15 second AI hold, generation bump, late join, and input at 0/100/200 ms RTT. `node tests/hub.test.js` plays the client against the hub's loop rules in virtual time: a held key reaches every step at 4 to 200 ms RTT. Each step's input is sent twice, 33 and 17 ms before the hub's cutoff, so some refused copies are normal when the delay varies.
 
 `node tests/browser-hub-online.cjs` drives Chromium through the SDK client. Two browsers moved on stage 1. A dropped socket rejoined at generation 2 with the same lives, hp, and powers. One account held `k1`, `k2`, and `gp0` beside a remote account. Six accounts filled six seats. A second tab with the same account replaced the first. Measured ping after the samples were cleared: about 104 ms at a 100 ms delay (jitter 2) and about 205 ms at a 200 ms delay (jitter 2). Ledger writes were 0. Screenshots are `tests/artifacts/c4-*.png`.
 

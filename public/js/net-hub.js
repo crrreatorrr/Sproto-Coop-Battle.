@@ -19,7 +19,18 @@
   var SEATS = 4; // Sim.SLOTS: up to four Sprotos; a seat nobody holds stays empty
   var BANNED = { god: 1, stage: 1, state: 1, seed: 1, earn: 1, score: 1, pause: 1, snapshot: 1, result: 1 };
   var RPC_OK = { 'coop.version': 1, 'coop.room_create': 1, 'coop.room_join': 1, 'coop.queue_cancel': 1, 'coop.resume': 1, 'coop.metrics': 1 };
-  var SIM_MS = 1000 / 60;
+  // The server steps 3 frames every 50 ms and takes input only for the next step's 3 frames, so
+  // a message counts only if it arrives in the 50 ms before that step. Rejected copies are harmless.
+  var LOOP_MS = 50;
+  var LOOP_FRAMES = 3;
+  // Each step's input is sent twice, aimed this long before the deadline. Two copies and one ping
+  // stay under the server's 16 messages per account per step even with +/-30 ms of jitter.
+  var SEND_WAITS = [33, 17];
+  var PHASE_SAMPLES = 16;
+  var BOUND_SAMPLES = 40;
+  var STEADY_FIT = 0.85; // at least this share of pings agree on the timing: steps are not being missed
+  var STALL_MS = 1500; // the server speaks at least 10 times a second during a run
+  var PUMP_GAP_MS = 500; // a longer gap between pumps means this tab was asleep
   var RECONNECT_MS = 15000;
   // The SDK stops reconnecting once the server's seat hold is over (SDK 0.12 giveUpAfterMs).
   var REALTIME_OPTIONS = { reconnect: { giveUpAfterMs: RECONNECT_MS } };
@@ -103,11 +114,15 @@
       seq: 0,
       serverTick: 0,
       serverTickAt: 0,
-      bias: 0,
-      lastBias: 0,
+      timing: createTiming(),
+      pads: {},
       lastSentFrame: 0,
-      lastBurst: 0,
       lastPing: 0,
+      pings: 0,
+      lastPump: 0,
+      pumpGap: 1000 / 60,
+      heardAt: 0,
+      quietFrom: 0,
       seats: [],
       yours: [],
       wanted: [],
@@ -167,24 +182,163 @@
     if (!isFinite(n) || n <= 0) return 0;
     return n < 1e12 ? n * 1000 : n;
   }
-  function leadTicks(state) {
-    // Round trip in 60 Hz ticks, minus the loop that checks input before it steps.
-    var fromRtt = state.rtt == null ? 0 : Math.round(state.rtt / SIM_MS) - 3;
-    var lead = fromRtt + state.bias;
-    if (lead < 0) lead = 0;
-    if (lead > 36) lead = 36;
-    return lead;
+  // ---- input timing ----
+  // A pong names the server step that read its ping, so every ping bounds the latest moment a
+  // message can leave and still make a given step. No clocks are compared and no trip is halved.
+  // Snapshots and pongs also leave at a step: their arrival times tie ticks to step numbers and
+  // show at once when the server loses a step.
+  function createTiming() {
+    return { phases: [], offsets: {}, offset: null, bounds: [], cutoff: null, fit: 1, loop: null, sends: 0 };
   }
-  function planFrames(state, now) {
-    if (!state.serverTickAt || state.phase !== 'playing') return [];
-    var est = state.serverTick + Math.floor((now - state.serverTickAt) / SIM_MS);
-    var base = est + leadTicks(state);
-    var out = [];
-    for (var i = 1; i <= 3; i++) {
-      var frame = base + i;
-      if (frame > state.lastSentFrame) out.push(frame);
+  function median(list) {
+    var sorted = list.slice().sort(function (a, b) { return a - b; });
+    var mid = sorted.length >> 1;
+    return sorted.length % 2 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
+  }
+  // Adds one arrival phase. A few in a row far off the median (two on a steady link, five on a
+  // jittery one) mean the server lost a step, so every later step comes a whole LOOP_MS later.
+  function addPhase(state, value) {
+    var timing = state.timing;
+    var list = timing.phases;
+    list.push(value);
+    if (list.length > PHASE_SAMPLES) list.shift();
+    var steady = timing.fit >= STEADY_FIT && timing.bounds.length >= 10;
+    var need = steady ? 2 : 5;
+    if (list.length < need + 5) return;
+    var last = list.slice(-need);
+    var was = median(list.slice(0, -need));
+    var jump = median(last) - was;
+    if (Math.abs(jump) < 38) return;
+    for (var i = 0; i < need; i++) if (Math.abs(last[i] - was) < 25 || last[i] > was !== jump > 0) return;
+    list.splice(0, list.length - need);
+    var lost = Math.round(jump / LOOP_MS) * LOOP_MS;
+    if (steady) timing.bounds = timing.bounds.slice(-8);
+    for (i = 0; i < timing.bounds.length; i++) timing.bounds[i] += lost;
+    timing.loop = null;
+    fitCutoff(timing);
+  }
+  // Each bound says the cutoff lies in [bound, bound + LOOP_MS). The weighted median of all those
+  // ends is the middle of the range they share, or the best balance when jitter makes them
+  // disagree. Recent ones count more. `fit` is the share that agrees with the result.
+  function fitCutoff(timing) {
+    var bounds = timing.bounds;
+    var ends = [];
+    var half = 0; // the ends weigh twice this together
+    var i;
+    timing.cutoff = null;
+    if (!bounds.length) return;
+    for (i = 0; i < bounds.length; i++) {
+      var weight = i + bounds.length;
+      ends.push([bounds[i], weight], [bounds[i] + LOOP_MS, weight]);
+      half += weight;
     }
+    ends.sort(function (a, b) { return a[0] - b[0]; });
+    var sum = 0;
+    for (i = 0; sum + ends[i][1] < half; i++) sum += ends[i][1];
+    timing.cutoff = sum + ends[i][1] === half ? (ends[i][0] + ends[i + 1][0]) / 2 : ends[i][0];
+    var agree = 0;
+    for (i = 0; i < bounds.length; i++) {
+      if (timing.cutoff >= bounds[i] && timing.cutoff <= bounds[i] + LOOP_MS) agree += i + bounds.length;
+    }
+    timing.fit = agree / half;
+  }
+  function notePong(state, msg, now) {
+    var timing = state.timing;
+    if (typeof msg.s !== 'number' || !isFinite(msg.s)) return;
+    var phase = now - msg.s * LOOP_MS;
+    if (timing.phases.length) {
+      // How far the server's step number runs ahead of tick / 3: fixed for the run, so the most
+      // common answer stands.
+      var offset = Math.round((median(timing.phases) - phase) / LOOP_MS);
+      timing.offsets[offset] = (timing.offsets[offset] || 0) + 1;
+      if (timing.offset == null || timing.offsets[offset] > timing.offsets[timing.offset]) timing.offset = offset;
+      addPhase(state, phase + timing.offset * LOOP_MS);
+    }
+    timing.bounds.push(msg.c - msg.s * LOOP_MS);
+    if (timing.bounds.length > BOUND_SAMPLES) timing.bounds.shift();
+    fitCutoff(timing);
+  }
+  function noteTick(state, tick, now) {
+    addPhase(state, now - Math.floor(tick / LOOP_FRAMES) * LOOP_MS);
+  }
+  // The server step a message sent now would arrive for (counted as tick / 3 after that step), and
+  // how long before its cutoff.
+  function nextLoop(state, now) {
+    var timing = state.timing;
+    var cutoff;
+    if (timing.cutoff != null && timing.offset != null) {
+      cutoff = timing.cutoff + timing.offset * LOOP_MS;
+    } else if (state.serverTickAt) {
+      // No pong yet: a guess, sent anyway because a miss costs nothing.
+      cutoff = state.serverTickAt - Math.floor(state.serverTick / LOOP_FRAMES) * LOOP_MS - (state.rtt || 0);
+    } else return null;
+    var loop = Math.floor((now - cutoff) / LOOP_MS) + 1;
+    return { loop: loop, wait: cutoff + loop * LOOP_MS - now };
+  }
+  // The frames to send now, or none. All copies for one step carry the same three frames.
+  function planFrames(state, now) {
+    if (state.phase !== 'playing') return [];
+    var next = nextLoop(state, now);
+    var timing = state.timing;
+    if (!next || (timing.loop != null && next.loop < timing.loop)) return [];
+    var fresh = next.loop !== timing.loop;
+    var sends = fresh ? 0 : timing.sends;
+    // Half a frame early on average, because pump only runs once per drawn frame.
+    var slack = state.pumpGap / 2;
+    // One copy a step until the first pong, while pings go out faster.
+    var copies = timing.cutoff == null ? 1 : SEND_WAITS.length;
+    while (sends < copies && next.wait <= SEND_WAITS[sends] + slack) sends += 1;
+    if (sends === (fresh ? 0 : timing.sends)) return [];
+    if (fresh) for (var dev in state.pads) settlePad(state.pads[dev]);
+    timing.loop = next.loop;
+    timing.sends = sends;
+    var base = (next.loop - 1) * LOOP_FRAMES + state.serverTick % LOOP_FRAMES;
+    return [base + 1, base + 2, base + 3];
+  }
+  function resetTiming(state) {
+    state.timing = createTiming();
+    state.pads = {};
+    state.lastPing = 0;
+    state.pings = 0;
+  }
+  // ---- presses ----
+  // The keys are read on every pump. A press that starts and ends between two sends still goes
+  // out, for one whole step, and two presses always have a released frame between them.
+  function createPad() {
+    return { mask: 0, rises: [0, 0, 0, 0, 0, 0, 0, 0], end: 0, left: [0, 0, 0, 0, 0, 0, 0, 0], next: null };
+  }
+  function readPad(pad, mask) {
+    for (var b = 0; b < 8; b++) if ((mask >> b & 1) && !(pad.mask >> b & 1)) pad.rises[b] += 1;
+    pad.mask = mask;
+  }
+  // Masks for the three frames of the step being sent. `steps` is the shortest press, in steps.
+  function padFrames(pad, steps) {
+    var out = [0, 0, 0];
+    var next = { frames: out, used: pad.rises.slice(), left: [0, 0, 0, 0, 0, 0, 0, 0] };
+    for (var b = 0; b < 8; b++) {
+      var was = pad.end >> b & 1;
+      var on = pad.mask >> b & 1;
+      var rises = pad.rises[b];
+      var shape = 0; // bit n = frame n
+      if (rises) {
+        shape = was ? 6 : rises > 1 ? 5 : 7;
+        next.left[b] = steps - 1;
+      } else if (on || (was && pad.left[b] > 0)) {
+        shape = 7;
+        next.left[b] = Math.max(0, pad.left[b] - 1);
+      }
+      for (var f = 0; f < 3; f++) if (shape >> f & 1) out[f] |= 1 << b;
+    }
+    pad.next = next;
     return out;
+  }
+  // The step before is out for good: the next one continues from its last frame.
+  function settlePad(pad) {
+    if (!pad.next) return;
+    pad.end = pad.next.frames[2];
+    pad.left = pad.next.left;
+    for (var b = 0; b < 8; b++) pad.rises[b] -= pad.next.used[b];
+    pad.next = null;
   }
   function slotsOf(state) {
     var n = fighterCount();
@@ -308,7 +462,7 @@
       render = applySnapshotDelta(state.snapshot, envelope.d);
       if (!render) { state.deltaMisses += 1; return; }
     } else render = envelope.state || null;
-    if (!render || !render.players) return;
+    if (!render || !Array.isArray(render.players)) return;
     state.snapshotLoop = typeof envelope.loop === 'number' ? envelope.loop : null;
     state.snapshotTick = typeof envelope.tick === 'number' ? envelope.tick : null;
     state.snapshotMatch = typeof envelope.matchId === 'string' ? envelope.matchId : '';
@@ -322,12 +476,15 @@
     }
     if (typeof render.si === 'number') state.stageIndex = render.si;
   }
-  function noteReject(state, reason, now) {
+  function noteReject(state, reason) {
     state.rejects.push(reason);
     if (state.rejects.length > 32) state.rejects.shift();
-    if (now - state.lastBias < 50) return;
-    if (reason === 'future') { state.bias -= 1; state.lastBias = now; }
-    else if (reason === 'stale') { state.bias += 1; state.lastBias = now; }
+  }
+  // Null for anything but a list of seat rows: one bad row drops the whole list.
+  function readSeats(raw) {
+    if (!Array.isArray(raw)) return null;
+    for (var i = 0; i < raw.length; i++) if (!raw[i] || typeof raw[i] !== 'object') return null;
+    return raw.map(copySeat);
   }
   // The match opcode rewards field stays 0 and is not a receipt. A message that
   // claims rewards cannot become a displayed award. The hub's RECEIPT (opcode 20,
@@ -355,7 +512,8 @@
     return 'TICKETS PAID BY SERVER, SEE BALANCE';
   }
   function applyMessage(state, op, msg, now) {
-    msg = msg || {};
+    if (!msg || typeof msg !== 'object') msg = {};
+    state.heardAt = now;
     if (msg.rewards) state.rewards = 0;
     if (msg.receipt) state.receipt = null;
     if (msg.hostTakeover) state.hostTakeover = 0;
@@ -366,8 +524,10 @@
     if (op === OP.WELCOME || op === OP.RESUME) {
       state.generation = msg.generation | 0;
       state.yours = Array.isArray(msg.yours) ? msg.yours.slice() : [];
-      state.seats = Array.isArray(msg.seats) ? msg.seats.map(copySeat) : [];
+      state.seats = readSeats(msg.seats) || [];
       learnAccount(state);
+      // A new socket or a new run has its own timing; claiming a device mid-run does not.
+      if (op === OP.RESUME || state.phase !== 'playing') resetTiming(state);
       state.seq = 0;
       state.lastSentFrame = typeof msg.tick === 'number' ? msg.tick : 0;
       state.phase = msg.phase === 'playing' ? 'playing' : 'lobby';
@@ -391,7 +551,8 @@
       state.phase = 'playing';
       state.banked = true;
       state.stageIndex = 0;
-      state.seats = Array.isArray(msg.seats) ? msg.seats.map(copySeat) : state.seats;
+      state.seats = readSeats(msg.seats) || state.seats;
+      resetTiming(state);
       state.seq = 0;
       state.lastSentFrame = typeof msg.tick === 'number' ? msg.tick : 0;
       takeRender(state, msg.snapshot, now);
@@ -399,16 +560,18 @@
       return;
     }
     if (op === OP.SNAPSHOT) {
+      // Not WELCOME or START: those carry the tick from before their step.
+      if (typeof msg.tick === 'number' && isFinite(msg.tick)) noteTick(state, msg.tick, now);
       takeRender(state, msg, now);
       return;
     }
     if (op === OP.SEATS) {
-      state.seats = Array.isArray(msg.seats) ? msg.seats.map(copySeat) : state.seats;
+      state.seats = readSeats(msg.seats) || state.seats;
       learnAccount(state);
       return;
     }
     if (op === OP.REJECT) {
-      noteReject(state, String(msg.reason || 'rejected'), now);
+      noteReject(state, String(msg.reason || 'rejected'));
       if (msg.reason === 'version_mismatch') state.message = 'Sim version does not match the server';
       else if (msg.reason === 'rejected') state.message = 'The server rejected that command';
       return;
@@ -432,6 +595,7 @@
           state.rtt = rtt;
           state.rttSamples.push(rtt);
           if (state.rttSamples.length > 40) state.rttSamples.shift();
+          notePong(state, msg, now);
         }
       }
     }
@@ -454,6 +618,14 @@
     if (!seats.length) return null;
     state.seq += 1;
     return { t: 'input', frame: frame, seq: state.seq, seats: seats };
+  }
+  // How long a run has had no server message, or 0 while that is normal: up to STALL_MS, outside
+  // a run, in the background, and until this tab has been awake that long again.
+  function stalledFor(state, now) {
+    if (!now || state.phase !== 'playing' || state.background || !state.heardAt) return 0;
+    if (state.lastPump && now - state.lastPump > PUMP_GAP_MS) return 0;
+    var quiet = now - Math.max(state.heardAt, state.quietFrom);
+    return quiet > STALL_MS ? Math.round(quiet) : 0;
   }
   function viewOf(state, now) {
     var samples = state.rttSamples.slice().sort(function (a, b) { return a - b; });
@@ -500,6 +672,7 @@
       resume: state.resume,
       rtt: mid,
       jitter: jitter,
+      stalledMs: stalledFor(state, now),
       ledgerCalls: state.ledgerCalls,
       livesAtDrop: state.livesAtDrop,
       enabled: state.enabled,
@@ -688,6 +861,7 @@
         expiryTimer = null;
         state.phase = state.dropPhase || 'playing';
         state.reconnectUntil = 0;
+        state.heardAt = now();
         state.message = 'Reconnected. The server kept your seats.';
         emit();
       }
@@ -912,33 +1086,49 @@
       pickSeat(dev, key, value);
     }
     function pump(t) {
+      if (t - state.lastPump > PUMP_GAP_MS) state.quietFrom = t;
+      else state.pumpGap += (Math.min(LOOP_MS, Math.max(1, t - state.lastPump)) - state.pumpGap) * 0.1;
+      state.lastPump = t;
       if (state.phase === 'reconnecting') expireReconnect(t);
       if (state.phase !== 'playing' || state.replaced || leaving) return;
       if (!state.yours.length) return;
-      if (state.lastBurst && t - state.lastBurst < 50) return;
-      var frames = planFrames(state, t);
-      if (!frames.length) return;
-      var masks = {};
+      var quiet = state.held || state.background;
       for (var i = 0; i < state.yours.length; i++) {
         var dev = state.yours[i];
-        masks[dev] = (state.held || state.background) ? 0 : ((opts.readMask ? opts.readMask(dev) : 0) | 0);
+        if (quiet || !state.pads[dev]) state.pads[dev] = createPad();
+        readPad(state.pads[dev], quiet ? 0 : ((opts.readMask ? opts.readMask(dev) : 0) | 0) & 255);
       }
-      var sent = 0, bodies = [];
-      for (var f = 0; f < frames.length && sent < 3; f++) {
+      sendPing(t);
+      var frames = planFrames(state, t);
+      if (!frames.length) return;
+      // When the link drops steps, a press lasts two of them so that one loss cannot swallow it.
+      // The second copy alone may carry a press, so there a little jitter is reason enough.
+      var steps = state.timing.fit < (state.timing.sends > 1 ? 0.97 : STEADY_FIT) ? 2 : 1;
+      var rows = {};
+      for (var y = 0; y < state.yours.length; y++) rows[state.yours[y]] = padFrames(state.pads[state.yours[y]], steps);
+      var bodies = [];
+      for (var f = 0; f < frames.length; f++) {
+        var masks = {};
+        for (var own in rows) masks[own] = rows[own][f];
         var body = buildInput(state, frames[f], masks);
-        if (!body) break;
+        if (!body) return;
+        // The server wants seq to rise with the frame and reads only the last copy of a frame. The
+        // frame number is the one seq that holds for every copy.
+        body.seq = state.seq = frames[f];
         bodies.push(body);
         state.lastSentFrame = frames[f];
-        sent += 1;
       }
-      // One message for the burst when the hub accepts batches; otherwise one per frame.
-      if (state.inputBatch && bodies.length > 1) send(OP.INPUT, { t: 'inputs', batch: bodies });
+      // One message for the step when the hub accepts batches; otherwise one per frame.
+      if (state.inputBatch) send(OP.INPUT, { t: 'inputs', batch: bodies });
       else for (var b = 0; b < bodies.length; b++) send(OP.INPUT, bodies[b]);
-      if (sent) state.lastBurst = t;
-      if (!state.lastPing || t - state.lastPing > 500) {
-        state.lastPing = t;
-        send(OP.PING, { t: 'ping', c: t });
-      }
+    }
+    // Pings go out at changing points of the server's step, which is what narrows the trip.
+    function sendPing(t) {
+      var gap = state.timing.cutoff == null ? 40 : 111 + state.pings * 19 % 50;
+      if (state.lastPing && t - state.lastPing < gap) return;
+      state.lastPing = t;
+      state.pings += 1;
+      send(OP.PING, { t: 'ping', c: t });
     }
     async function leave() {
       leaving = true;
@@ -1161,7 +1351,6 @@
     slotsOf: slotsOf,
     playableFids: playableFids,
     viewOf: viewOf,
-    leadTicks: leadTicks,
     create: create,
     attach: attach,
   };

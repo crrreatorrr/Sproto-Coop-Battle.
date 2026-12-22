@@ -67,6 +67,170 @@ function deferred() {
   return { promise, resolve };
 }
 
+// SCB-H5: the hub reads a match's messages once per 50 ms loop and takes only that loop's three
+// frames. The real controller plays against those rules (the stand-in match) in virtual time.
+// `keys(t)` is the held mask; returns seat 0's mask on every frame the server stepped.
+async function bankedRun(keys, o) {
+  const { loadGame, createAuthorityMatch, OP } = require('./browser-hub-online.cjs');
+  const { Sim } = loadGame();
+  const NetHub = require('../public/js/net-hub.js');
+  const match = createAuthorityMatch({ id: 'm', privateRoom: true, seed: 5, features: true });
+  const who = { userId: 'u', sessionId: 's', username: 'u' };
+  let clock = 0, serial = 0, seed = 9, deliver = null, most = 0, silent = false;
+  const jobs = [], got = [], last = { up: 0, down: 0 };
+  const at = (t, fn) => jobs.push({ t, n: serial++, fn });
+  const random = () => { seed = (seed * 1103515245 + 12345) % 2147483648; return seed / 2147483648; };
+  const travel = (way, fn) => {
+    const jitter = o.jitter ? (random() * 2 - 1) * o.jitter : 0;
+    last[way] = Math.max(last[way], clock + Math.max(0, o.rtt / 2 + jitter)); // ordered, like a socket
+    at(last[way], fn);
+  };
+  const flush = events => events.forEach(ev => {
+    const body = JSON.stringify(ev.body);
+    if (!silent) travel('down', () => deliver({ op: ev.op, json: () => JSON.parse(body) }));
+  });
+  const handle = {
+    onMessage: fn => { deliver = fn; },
+    send: (op, body) => {
+      const text = JSON.stringify(body);
+      travel('up', () => {
+        const msg = JSON.parse(text);
+        if (op === OP.HELLO) match.hello(who, msg);
+        else if (op === OP.READY) match.ready(who);
+        else match.queue(who, op, msg, text.length);
+        flush(match.drain());
+      });
+    },
+  };
+  const ctl = NetHub.create({
+    now: () => clock, readMask: () => keys(clock),
+    transport: {
+      rpc: async id => (id === 'coop.version'
+        ? { enabled: true, protocol: NetHub.PROTOCOL, fingerprint: NetHub.FINGERPRINT, features: { inputBatch: true } }
+        : { code: 'ABCDEFGHJKLM', matchId: 'm' }),
+      joinMatch: async () => handle,
+    },
+  });
+  ctl.claim('k1');
+  await ctl.createRoom();
+  at(300, () => ctl.ready());
+  const realStep = Sim.step;
+  Sim.step = state => {
+    if (clock >= 3000) got.push(pressBits(state.players[0].in));
+    for (const player of state.players) player.hp = 100;
+    return realStep(state);
+  };
+  const loop = () => {
+    const size = match.state.queue.reduce((n, row) => n + (row.msg.batch ? row.msg.batch.length : 1), 0);
+    most = Math.max(most, size);
+    flush(match.loop(clock));
+    if (clock < o.end) at(clock + 50, loop);
+  };
+  const pump = () => {
+    if (o.onPump) o.onPump(clock, ctl, on => { silent = on; });
+    ctl.pump(clock);
+    if (clock < o.end) at(clock + 1000 / (o.hz || 60), pump);
+  };
+  at(50 + (o.phase || 0), loop);
+  at(1, pump);
+  try {
+    while (jobs.length) {
+      jobs.sort((a, b) => a.t - b.t || a.n - b.n);
+      const job = jobs.shift();
+      clock = job.t;
+      job.fn();
+    }
+  } finally { Sim.step = realStep; }
+  assert.strictEqual(ctl.view().phase, 'playing');
+  return { got, most, ctl };
+}
+function pressBits(inp) { return (inp.r ? 2 : 0) | (inp.a ? 16 : 0); }
+
+async function bankedInput() {
+  const right = () => 2;
+  for (const [rtt, jitter, hz, least] of [[4, 0, 60, 1], [60, 0, 144, 1], [120, 10, 60, 0.99], [200, 0, 60, 1], [120, 30, 60, 0.85]]) {
+    for (const phase of [0, 17, 34]) {
+      const run = await bankedRun(right, { rtt, jitter, hz, phase, end: 12000 });
+      const held = run.got.filter(mask => mask & 2).length / run.got.length;
+      const label = `rtt ${rtt} +-${jitter} ms, ${hz} Hz, phase ${phase}`;
+      assert.ok(held >= least, `${label}: a held key reached ${(held * 100).toFixed(1)}% of frames`);
+      assert.ok(run.most <= 16, `${label}: ${run.most} messages in one loop, the hub refuses the 17th`);
+    }
+  }
+  // 40 taps a third of a second apart: one press each, never lost and never doubled.
+  for (const [rtt, jitter] of [[4, 0], [60, 10], [200, 0]]) {
+    for (const ms of [30, 80, 120]) {
+      const tap = t => (t >= 3200 && t < 3200 + 40 * 307 && (t - 3200) % 307 < ms ? 16 : 0);
+      const { got } = await bankedRun(tap, { rtt, jitter, phase: 13, end: 16500 });
+      const presses = got.filter((mask, i) => mask & 16 && !(got[i - 1] & 16)).length;
+      assert.strictEqual(presses, 40, `${ms} ms taps at rtt ${rtt} +-${jitter} ms`);
+    }
+  }
+  console.log('banked input: held keys and taps reach the hub loop');
+}
+
+// SCB-M23: a silent server shows up in view().stalledMs; a sleeping tab does not.
+async function bankedStall() {
+  const seen = {};
+  const run = await bankedRun(() => 0, {
+    rtt: 60, end: 9000,
+    onPump: (t, ctl, silence) => {
+      const stalled = ctl.view().stalledMs;
+      if (t < 5000) assert.strictEqual(stalled, 0, 'healthy at ' + t);
+      if (t >= 5000 && t < 8000) silence(true);
+      if (t >= 8000) silence(false);
+      if (stalled && !seen.first) seen.first = t;
+      if (t < 8000) seen.most = Math.max(seen.most || 0, stalled);
+    },
+  });
+  assert.ok(seen.first > 6400 && seen.first < 6700, 'first shown at ' + seen.first);
+  assert.ok(seen.most > 2800 && seen.most < 3100, 'counts up: ' + seen.most);
+  assert.strictEqual(run.ctl.view().stalledMs, 0, 'clears with the next message');
+
+  const NetHub = require('../public/js/net-hub.js');
+  let clock = 1000;
+  const ctl = NetHub.create({ now: () => clock });
+  const seat = { slot: 0, accountId: 'u', device: 'k1', generation: 1, human: 1, ctrl: 'local' };
+  const start = { t: 'start', tick: 0, seats: [seat] };
+  ctl.apply(NetHub.OP.WELCOME, { phase: 'lobby', yours: ['k1'], seats: [seat] });
+  for (; clock < 9000; clock += 100) { ctl.pump(clock); assert.strictEqual(ctl.view().stalledMs, 0, 'a lobby is allowed to be quiet'); }
+  ctl.apply(NetHub.OP.START, start);
+  ctl.pump(clock);
+  clock += 60000; // no frames in a hidden tab
+  assert.strictEqual(ctl.view().stalledMs, 0, 'the first look after a sleep');
+  for (let i = 0; i < 14; i++) { ctl.pump(clock); assert.strictEqual(ctl.view().stalledMs, 0, 'just back'); clock += 100; }
+  for (let i = 0; i < 5; i++) { ctl.pump(clock); clock += 100; }
+  assert.ok(ctl.view().stalledMs > 1500, 'still silent once awake: ' + ctl.view().stalledMs);
+  ctl.apply(NetHub.OP.END, { reason: 'gameover' });
+  assert.strictEqual(ctl.view().stalledMs, 0, 'an ended run is not stalled');
+  console.log('banked stall: view().stalledMs');
+}
+
+// SCB-L33: malformed server messages are ignored.
+function bankedMalformed() {
+  const NetHub = require('../public/js/net-hub.js');
+  const OP = NetHub.OP;
+  const seat = { slot: 0, accountId: 'u', device: 'k1', generation: 1, human: 1, ctrl: 'local' };
+  const ctl = NetHub.create({ now: () => 1000 });
+  ctl.apply(OP.WELCOME, { phase: 'playing', yours: ['k1'], seats: [seat] });
+  const bad = [null, undefined, 5, 'x', [], { seats: null }, { seats: [null] }, { seats: [seat, 7] }, { seats: 'x' }];
+  for (const msg of bad) {
+    assert.doesNotThrow(() => ctl.apply(OP.SEATS, msg), JSON.stringify(msg));
+    assert.strictEqual(ctl.view().seats.length, 1, 'the seats stay: ' + JSON.stringify(msg));
+    assert.strictEqual(ctl.view().seats[0].device, 'k1');
+  }
+  const worse = bad.concat([{ snapshot: 5 }, { snapshot: { state: { players: 3 } } }, { state: { players: 'x' }, tick: 3 },
+    { kind: 'sproto-coop-battle-snapshot-delta', d: 4 }, { reason: null }, { c: 1, s: null }, { status: 'constructor' }]);
+  for (const op of Object.values(OP)) {
+    for (const msg of worse) {
+      const fresh = NetHub.create({ now: () => 1000 });
+      fresh.apply(OP.WELCOME, { phase: 'playing', yours: ['k1'], seats: [seat] });
+      assert.doesNotThrow(() => { fresh.apply(op, msg); fresh.pump(1100); fresh.view(); }, op + ' ' + JSON.stringify(msg));
+    }
+  }
+  console.log('malformed hub messages are ignored');
+}
+
 async function main() {
   for (const file of ['public/js/hub-config.js', 'public/js/hub-link.js', 'public/js/main.js', 'tests/hub.test.js']) {
     const checked = spawnSync(process.execPath, ['--check', path.join(root, file)], { encoding: 'utf8' });
@@ -475,6 +639,10 @@ async function main() {
   assert.strictEqual(stale.state.balance, null);
   assert.strictEqual(stale.state.playerId, null);
   assert.strictEqual(stale.state.playable, true);
+
+  bankedMalformed();
+  await bankedStall();
+  await bankedInput();
 
   const build = await import('../scripts/build.mjs');
   const assets = await import('../scripts/check-assets.mjs');
