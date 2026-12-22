@@ -326,6 +326,59 @@ async function main() {
     for (let i = 0; i < 6; i++) if (relay.allowIp('203.0.113.8', 'http', 0, 5, later + 61000)) left++;
     check(left === 4, 'a live record keeps its spent bucket ' + left);
 
+    // A dead link is dropped after deadMs without a sign of life, and its seat is given up; one that
+    // only answers pings (a slow or background tab) is kept.
+    await closeAll();
+    const beatHost = await openWs(port);
+    beatHost.send(JSON.stringify({ t: 'host' }));
+    const beatRoom = await nextMsg(beatHost);
+    const deadGuest = await openWs(port, { autoPong: false });
+    deadGuest.send(JSON.stringify({ t: 'join', code: beatRoom.code, name: 'Dead' }));
+    const deadId = (await nextMsg(beatHost)).id;
+    const quiet = await openWs(port);
+    quiet.send(JSON.stringify({ t: 'join', code: beatRoom.code, name: 'Quiet' }));
+    await nextMsg(beatHost);
+    const gone = nextMsg(beatHost, 4000);
+    const base = Date.now();
+    const pongs = ws => new Promise(resolve => ws.once('ping', () => setTimeout(resolve, 30)));
+    // Only the far end's answers move seenAt, so replay the silence by winding the clock back.
+    for (let t = 0; t <= relay.limits.deadMs + relay.limits.pingMs; t += relay.limits.pingMs) {
+      relay.wss.clients.forEach(ws => { ws.seenAt -= t ? relay.limits.pingMs : 0; });
+      const answered = pongs(quiet);
+      relay.beat(base + t / 1000);
+      await answered;
+    }
+    const left2 = await gone;
+    check(left2.t === 'left' && left2.id === deadId, 'the dead guest is dropped and the host is told');
+    check(quiet.readyState === WebSocket.OPEN && beatHost.readyState === WebSocket.OPEN, 'a guest that only answers pings stays');
+    // A relay that was itself suspended drops nobody.
+    relay.wss.clients.forEach(ws => { ws.seenAt = base; });
+    relay.beat(base + 3600000);
+    await new Promise(resolve => setTimeout(resolve, 50));
+    check(quiet.readyState === WebSocket.OPEN, 'sleep of the relay machine is not a dead link');
+
+    // A guest that stops reading skips snapshots, keeps their events, and is dropped in the end.
+    const savedBuffers = relay.setLimitsForTests({ softBuffer: 60 * 1024, hardBuffer: 400 * 1024 });
+    const held = [...relay.wss.clients].find(ws => !ws.isHost);
+    let backlog = 100 * 1024;
+    const realSend = held.send, sentToHeld = [];
+    Object.defineProperty(held, 'bufferedAmount', { configurable: true, get: () => backlog });
+    held.send = data => sentToHeld.push(JSON.parse(data));
+    const snapEv = ev => beatHost.send(JSON.stringify({ t: 'snap', s: { mode: 'play' }, ev }));
+    snapEv(['bossdown']); snapEv(['clear']);
+    await new Promise(resolve => setTimeout(resolve, 80));
+    check(sentToHeld.length === 0, 'a backed-up guest gets no more snapshots');
+    backlog = 0; snapEv(['swing']);
+    await new Promise(resolve => setTimeout(resolve, 80));
+    check(sentToHeld.length === 1 && sentToHeld[0].ev.join() === 'bossdown,clear,swing', 'events of skipped snapshots are kept');
+    held.send = realSend;
+    backlog = 500 * 1024;
+    const dropped = waitClose(quiet);
+    beatHost.send(JSON.stringify({ t: 'lobby', slots: [1, 2, 3, 4], code: beatRoom.code }));
+    await dropped;
+    relay.restoreLimits(savedBuffers);
+    beatHost.close();
+
     console.log('relay security ok');
   } finally {
     await new Promise(resolve => relay.wss.close(() => relay.server.close(resolve)));

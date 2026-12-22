@@ -1,4 +1,6 @@
-// WebSocket client for the relay in server/server.js.
+// WebSocket client for the relay in server/server.js, the host's store of guest inputs, and the
+// checks a guest runs on what a host sends. The relay forwards a host's lobby and snapshots as
+// they are, so a modified host could otherwise crash or hang every guest in its room.
 (function (root) {
 'use strict';
 function connect(handlers) {
@@ -13,8 +15,78 @@ function connect(handlers) {
   ws.onopen = () => { api.open = true; handlers.open && handlers.open(api); };
   ws.onmessage = e => { let m; try { m = JSON.parse(e.data); } catch (err) { return; } handlers.message && handlers.message(m, api); };
   ws.onclose = () => { api.open = false; handlers.close && handlers.close(api); };
-  ws.onerror = () => handlers.error && handlers.error('Could not reach the game server at ' + url);
+  // Only a connection that never opened is "could not reach": a later drop is reported by close.
+  ws.onerror = () => { if (!api.open && handlers.error) handlers.error('Could not reach the game server at ' + url, api); };
   return api;
 }
-root.Net = { connect };
-})(window);
+
+// What the host holds for each guest device. A press and its release can arrive between two steps,
+// so new presses are kept until a step has read them. A guest sends at least 15 times a second;
+// one that goes silent (dead link, hidden tab) reads as idle instead of repeating its last input.
+const STALE_MS = 1000;
+function remoteInputs() {
+  const guests = new Map(); // guest id -> { at, devs: { dev: { bits, fresh, out } } }
+  return {
+    set(id, inp, now) {
+      let guest = guests.get(id);
+      if (!guest) guests.set(id, guest = { at: now, devs: {} });
+      guest.at = now;
+      for (const dev in guest.devs) if (!inp || !(dev in inp)) delete guest.devs[dev];
+      for (const dev in inp || {}) {
+        const bits = inp[dev] | 0, d = guest.devs[dev] || (guest.devs[dev] = { bits: 0, fresh: 0, out: 0 });
+        d.fresh |= bits & ~d.bits;
+        d.bits = bits;
+      }
+    },
+    // The bits for one simulation step.
+    read(id, dev, now) {
+      const guest = guests.get(id), d = guest && guest.devs[dev];
+      if (!d) return 0;
+      if (now - guest.at > STALE_MS) { d.bits = d.fresh = d.out = 0; return 0; }
+      const again = d.fresh & d.out; // released and pressed again since the last step: show the gap first
+      d.out = (d.bits | d.fresh) & ~again;
+      d.fresh = again;
+      return d.out;
+    },
+    drop(id) { guests.delete(id); },
+    clear() { guests.clear(); },
+  };
+}
+
+// ---------- checks on a host's messages ----------
+const isObj = v => !!v && typeof v === 'object' && !Array.isArray(v);
+const index = (v, n) => Number.isInteger(v) && v >= 0 && v < n;
+const BIG = /^(sc|t|id)$/; // scores, clocks and ids; every other number is a position, a size or a count
+// Every value is plain data of a sane size: numbers in range, short strings, short lists, shallow.
+function plain(v, key, depth) {
+  if (v === null || v === undefined || typeof v === 'boolean') return true;
+  if (typeof v === 'number') return Number.isFinite(v) && Math.abs(v) <= (BIG.test(key) ? 1e12 : 1e6);
+  if (typeof v === 'string') return v.length <= 200;
+  if (typeof v !== 'object' || depth > 5) return false;
+  if (Array.isArray(v)) return v.length <= 400 && v.every(x => plain(x, key, depth + 1));
+  const keys = Object.keys(v);
+  return keys.length <= 60 && keys.every(k => plain(v[k], k, depth + 1));
+}
+const placed = o => isObj(o) && typeof o.x === 'number' && typeof o.y === 'number';
+const text = v => v === undefined || v === null || typeof v === 'string';
+// known: { fighters, bosses } counts from the manifest.
+function snapshotOk(s, known) {
+  if (!isObj(s) || !plain(s, '', 0)) return false;
+  const fid = o => index(o.f, known.fighters), list = (v, ok) => Array.isArray(v) && v.every(ok);
+  if (typeof s.mode !== 'string' || !index(s.si, known.bosses) || typeof s.t !== 'number' || typeof s.camX !== 'number' || typeof s.len !== 'number') return false;
+  if (!list(s.players, p => placed(p) && fid(p) && index(p.s, 4) && typeof p.st === 'string' && text(p.n) && Array.isArray(p.pw)) || s.players.length !== 4) return false;
+  if (!list(s.enemies, e => placed(e) && fid(e) && typeof e.st === 'string')) return false;
+  if (!list(s.projs, p => placed(p) && typeof p.k === 'string' && (p.f == null || fid(p)) && (p.bi == null || index(p.bi, known.bosses)))) return false;
+  if (!list(s.items, i => placed(i) && typeof i.k === 'string') || !list(s.fx, f => placed(f) && typeof f.k === 'string' && text(f.tx))) return false;
+  if (!list(s.hz, h => isObj(h) && ['y', 'x0', 'x1', 't', 'l', 'hf'].every(k => typeof h[k] === 'number') && Math.abs(h.x1 - h.x0) <= 5000)) return false;
+  if (s.banner != null && !(isObj(s.banner) && text(s.banner.text) && text(s.banner.sub))) return false;
+  return s.boss == null || (placed(s.boss) && index(s.boss.bi, known.bosses) && typeof s.boss.st === 'string');
+}
+function slotsOk(slots, known) {
+  return Array.isArray(slots) && slots.length === 4 && slots.every(s => isObj(s) && plain(s, '', 1) && index(s.fid, known.fighters)
+    && ['local', 'remote', 'cpu', 'none'].includes(s.ctrl) && text(s.label) && text(s.name) && text(s.classId) && text(s.dev));
+}
+const Net = { connect, remoteInputs, snapshotOk, slotsOk, STALE_MS };
+root.Net = Net;
+if (typeof module !== 'undefined' && module.exports) module.exports = Net;
+})(typeof window !== 'undefined' ? window : globalThis);
