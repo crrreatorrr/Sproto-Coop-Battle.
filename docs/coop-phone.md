@@ -23,12 +23,16 @@ Menu buttons are real HTML buttons over the canvas (`#pier-actions`). Held uprig
 | Canvas | up to 1280×720 | up to 1280×720 | 640×360 |
 | High-resolution fighter art | every fighter | your own Sproto | none |
 | The stage's boss, and the next stage | with the stage | later | later |
-| First fight ready, emulated 4G | 19.9 s | 8.3 s | 5.8 s |
-| Loaded by then | 4.6 MB | 2.4 MB | 1.9 MB |
+| Loaded when the first fight starts | 2.4 MB | 1.4 MB | 1.2 MB |
+| Loaded after 60 s of stage 1, with 4 MB of sound | 7.6 MB | 6.9 MB | 6.4 MB |
+| Decoded images at most | 84 MB | 69 MB | 59 MB |
+| First fight ready after START STAGE, nothing loaded early | 19.9 s | 8.3 s | 5.8 s |
 
-Measured once in headless Chromium on a busy Mac, so read the times as a comparison. AUTO is HIGH on a computer. On a phone it is LOW with data saver, a 2G link or 2 GB of memory, HIGH with 8 GB, 8 cores and a 4G link, else MEDIUM. iPhones report none of these and get MEDIUM. AUTO goes down one level when a run stays slow, or when the browser threw the page away in the middle of a run.
+Measured once per level for the default party, in headless Chromium at 844×390 with the practice server; the last row on a simulated slow 4G link (1.6 Mbit/s). A phone fetches the party's art and the chosen stage while the player is still in the crew board and the stage select. With that, the wait on the same link was under 0.1 s on MEDIUM and LOW. Sprotos with their own large pages look clearly coarser on LOW, and as teammates on MEDIUM.
 
-On a computer the same art is requested in the same order as before, and test frames are the same pixel for pixel.
+AUTO is HIGH on a computer. On a phone it is LOW with data saver, a 2G link or 2 GB of memory, HIGH with 8 GB, 8 cores and a 4G link, else MEDIUM. iPhones report none of these and get MEDIUM. AUTO goes down one level when a run stays slow, or when the browser threw the page away in the middle of a run.
+
+On a computer the picture stays as it was: compared with the version before, six fixed scenes were the same pixel for pixel and the art was requested in the same order.
 
 ## The first-stage limit
 

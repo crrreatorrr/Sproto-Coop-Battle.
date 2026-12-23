@@ -103,10 +103,13 @@ async function guestPart(browser, url) {
   });
   await until(b.page, () => window.SprotoApp.slots.every(s => s.ctrl !== 'cpu'));
   const old = guestSocket();
-  old._socket.pause(); // nothing the phone sends arrives, not even its goodbye
-  await b.page.evaluate(() => window.SprotoApp.net.ws.close());
+  // Only the phone knows that its link is gone. The relay hears nothing more, not even a goodbye, and
+  // still counts the old link as open.
+  old._socket.pause();
+  await b.page.evaluate(() => { const ws = window.SprotoApp.net.ws, gone = ws.onclose; ws.onclose = ws.onmessage = null; gone(); });
   await cutOff(b.page, true);
   await cutOff(b.page, false);
+  assert.equal(old.readyState, 1, 'the relay still holds the old link');
   assert.deepEqual(await mine(b.page), [], 'its old seat is still taken');
   old.terminate();
   await until(b.page, () => window.SprotoApp.slots.some(s => s.ctrl === 'remote' && s.owner === window.SprotoApp.myId));
