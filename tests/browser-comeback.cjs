@@ -26,11 +26,15 @@ const hide = (page, on) => page.evaluate(v => window.setHidden(v), on);
 // The panel is drawn on the canvas; its words are in the live region and its buttons in #pier-actions.
 const buttons = page => page.evaluate(() => Array.from(document.querySelectorAll('#pier-actions button')).filter(b => !b.disabled).map(b => b.textContent));
 const said = page => page.evaluate(() => { const el = document.querySelector('[aria-live]'); return el ? el.textContent : ''; });
-const press = (page, label) => page.evaluate(name => {
-  const b = Array.from(document.querySelectorAll('#pier-actions button')).find(x => x.textContent.trim().toUpperCase() === name);
-  if (!b) throw new Error('no button ' + name + ' in: ' + Array.from(document.querySelectorAll('#pier-actions button')).map(x => x.textContent).join(', '));
-  b.click();
-}, label);
+// Waits for the button: its screen is drawn a frame after the state changes.
+const press = async (page, label) => {
+  const click = name => {
+    const b = Array.from(document.querySelectorAll('#pier-actions button')).find(x => x.textContent.trim().toUpperCase() === name);
+    if (b) b.click();
+    return !!b;
+  };
+  await until(page, click, label).catch(async () => assert.fail('no button ' + label + ' in: ' + (await buttons(page)).join(', ')));
+};
 const until = (page, fn, arg, ms = 20000) => page.waitForFunction(fn, arg, { timeout: ms });
 const cutOff = (page, on) => until(page, v => window.SprotoApp.cutOff === v, on);
 const mine = page => page.evaluate(() => window.SprotoApp.slots.filter(s => s.ctrl === 'remote' && s.owner === window.SprotoApp.myId).map(s => s.dev));
@@ -93,7 +97,10 @@ async function guestPart(browser, url) {
 
   // The crew is full and the relay has not noticed the dead link yet, so the old seat is still taken
   // when the guest is back in the room. It gets the seat as soon as that link is gone.
-  await a.page.evaluate(() => window.SprotoApp.slots.filter(s => s.ctrl === 'cpu').forEach((s, i) => Object.assign(s, { ctrl: 'local', owner: 0, dev: ['k2', 'gp0'][i] })));
+  await a.page.evaluate(() => {
+    window.SprotoApp.slots.filter(s => s.ctrl === 'cpu').forEach((s, i) => Object.assign(s, i ? { ctrl: 'remote', owner: 99, dev: 'k1' } : { ctrl: 'local', owner: 0, dev: 'k2' }));
+    window.SprotoApp.lobbyDirty = true; // the host tells the guest
+  });
   await until(b.page, () => window.SprotoApp.slots.every(s => s.ctrl !== 'cpu'));
   const old = guestSocket();
   old._socket.pause(); // nothing the phone sends arrives, not even its goodbye

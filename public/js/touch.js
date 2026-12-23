@@ -190,7 +190,7 @@ function build() {
   for (const type of ['blur', 'pagehide']) root.addEventListener(type, letGo);
   root.addEventListener('orientationchange', () => { letGo(); stale = true; });
   // phone.js also sends 'resize' to redraw the canvas in the same place: that lets go of nothing.
-  let was = '';
+  let was = root.innerWidth + 'x' + root.innerHeight;
   root.addEventListener('resize', () => { const at = root.innerWidth + 'x' + root.innerHeight; if (at !== was) letGo(); was = at; stale = true; });
   doc.addEventListener('visibilitychange', () => { if (doc.hidden) letGo(); });
   doc.body.appendChild(box);

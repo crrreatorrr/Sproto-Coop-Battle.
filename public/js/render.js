@@ -475,10 +475,10 @@ function drawProgress(g) {
   if (done >= 1) { waitSince = 0; return; }
   waitSince ||= t;
   if (t - waitSince < 600) return;
-  g.fillStyle = 'rgba(10,8,20,.8)'; g.fillRect(W / 2 - 84, H - 26, 168, 20);
-  text(g, 'LOADING ART', W / 2, H - 18, 7, '#ffd23d', 'center');
-  g.fillStyle = '#3a3558'; g.fillRect(W / 2 - 76, H - 11, 152, 2);
-  g.fillStyle = '#ffd23d'; g.fillRect(W / 2 - 76, H - 11, Math.round(152 * done), 2);
+  g.fillStyle = 'rgba(10,8,20,.8)'; g.fillRect(W / 2 - 84, H - 36, 168, 30);
+  text(g, 'LOADING ART', W / 2, H - 24, 12, '#ffd23d', 'center');
+  g.fillStyle = '#3a3558'; g.fillRect(W / 2 - 76, H - 13, 152, 3);
+  g.fillStyle = '#ffd23d'; g.fillRect(W / 2 - 76, H - 13, Math.round(152 * done), 3);
 }
 // A phone may empty canvases while the page is in the background: draw the kept cells again.
 if (root.Phone?.handheld) document.addEventListener('visibilitychange', () => {

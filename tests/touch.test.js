@@ -166,6 +166,8 @@ const STICK = [150, 250];
 {
   begin(row());
   assert.strictEqual(overlay.hidden, false);
+  // The browser may say 'resize' right after a run starts, with nothing resized.
+  press(1, 'attack'); read(); fire('resize'); T.sync(view()); assert.strictEqual(read(), 'a', 'the first resize event of the page lets go of nothing'); lift(1); read();
   press(1, STICK); assert.strictEqual(read(), '', 'the stick starts where the thumb lands');
   slide(1, [190, 250]); press(2, 'attack'); press(3, 'jump');
   assert.strictEqual(read(), 'raj', 'three fingers at once');
@@ -204,7 +206,7 @@ const STICK = [150, 250];
     press(3, 'jump'); assert.strictEqual(read(), 'j', how + ': a new one does'); lift(3); read();
   }
 
-  fire('resize'); press(1, 'attack'); read(); fire('resize'); T.sync(view()); assert.strictEqual(read(), 'a', 'a canvas redrawn in place lets go of nothing'); lift(1); read();
+  press(1, 'attack'); read(); fire('resize'); T.sync(view()); assert.strictEqual(read(), 'a', 'a canvas redrawn in place lets go of nothing'); lift(1); read();
   page.w = 844; page.h = 390; fire('resize'); T.sync(view());
 
   // The MENU button works on release, inside it, and never by sliding on to it.

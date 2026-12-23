@@ -75,7 +75,7 @@ async function main() {
     for (const src of row.sources) assert.ok(code.includes('/* ' + src + ' */'), row.path + ' carries ' + src);
   }
   // The scripts a screen fetches later keep their paths, minified, and the manifest says so.
-  assert.deepStrictEqual(build.lazyScripts().sort(), ['js/ai.js', 'js/party-picker.js', 'js/touch.js']);
+  assert.deepStrictEqual(build.lazyScripts().sort(), ['js/ai.js', 'js/audio-engine.js', 'js/audio-events.js', 'js/party-picker.js', 'js/touch.js']);
   for (const src of build.lazyScripts()) {
     const code = fs.readFileSync(path.join(__dirname, '..', 'dist', src)), row = built.manifest.files.find(file => file.path === src);
     assert.strictEqual(row.bytes, code.length);

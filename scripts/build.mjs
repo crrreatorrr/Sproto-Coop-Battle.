@@ -76,12 +76,17 @@ export function fxScripts() {
   return files;
 }
 
-// The scripts main.js fetches one by one when a screen needs them (loadGameScript).
+// The scripts fetched one by one: by main.js when a screen needs them (loadGameScript), and by
+// audio.js after the first key or tap (loadScript).
 export function lazyScripts() {
-  const source = fs.readFileSync(path.join(pub, 'js', 'main.js'), 'utf8');
-  const files = [...new Set(Array.from(source.matchAll(/loadGameScript\('([a-z0-9-]+)'/g), match => 'js/' + match[1] + '.js'))];
-  if (!files.length) throw new Error('main.js loads no script with loadGameScript');
-  return files;
+  const read = name => fs.readFileSync(path.join(pub, 'js', name), 'utf8');
+  const found = (name, pattern, file) => {
+    const files = Array.from(read(name).matchAll(pattern), match => file(match[1]));
+    if (!files.length) throw new Error(name + ' loads no script that this build knows');
+    return files;
+  };
+  return [...new Set(found('main.js', /loadGameScript\('([a-z0-9-]+)'/g, name => 'js/' + name + '.js')
+    .concat(found('audio.js', /loadScript\('(js\/[a-z0-9-]+\.js)'/g, rel => rel)))];
 }
 
 // Minify each classic script on its own (no module wrapping, no down-levelling: esbuild keeps

@@ -57,9 +57,10 @@ function room() {
 }
 // Canvas pixels per game pixel at a CSS scale of k. LOW draws the plain 640x360 picture.
 function density(k) { return quality() !== 'low' && k * (root.devicePixelRatio || 1) > 1 ? 2 : 1; }
-// A phone-size picture: menus use their large-text, large-target layouts.
+// A phone or a tablet: menus use their large-text, large-target layouts. The largest tablets show
+// 2.15 CSS pixels per game pixel, where the 12 px MENU button of the desktop layout is still too small.
 let scale = 1;
-const compact = () => touch() && scale < 1.5;
+const compact = () => touch() && scale < 2.2;
 function setScale(k) {
   scale = k;
   css('--game-w', Math.floor(640 * k) + 'px');

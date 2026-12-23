@@ -716,7 +716,7 @@ function takePauseMenu(d) {
 }
 function runLive() {
   if (app.screen !== 'game') return false;
-  const mode = app.role === 'guest' ? (app.snap && app.snap.mode) : (app.sim && app.sim.mode);
+  const run = app.role === 'guest' || app.role === 'banked' ? app.snap : app.sim, mode = run && run.mode;
   return mode === 'play' || mode === 'boss' || (!!mode && mode !== 'gameover' && mode !== 'victory');
 }
 function syncHub(state) {

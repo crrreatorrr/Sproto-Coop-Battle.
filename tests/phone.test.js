@@ -258,7 +258,9 @@ function testRoom() {
   p.phone.setScale(1.0833);
   assert.strictEqual(p.doc.documentElement.style['--game-w'], '693px');
   assert.strictEqual(p.phone.compact(), true);
-  p.phone.setScale(2);
+  p.phone.setScale(1366 / 640); // a large tablet
+  assert.strictEqual(p.phone.compact(), true);
+  p.phone.setScale(2.5);
   assert.strictEqual(p.phone.compact(), false);
 }
 

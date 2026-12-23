@@ -4,7 +4,7 @@ The public inventory and build manifest continue to include **every** public fil
 
 ## Streamed audio
 
-Every file under `public/audio/` (the `sound_manifest.json` and the `.ogg` / `.m4a` clips in `music/`, `ambience/`, `sfx/` and `ui/`) is optional streamed media of kind `audio`. Before this class existed those bytes would have counted in `basePublicBytes`; now none of them do. The audio engine fetches them per loading scope after the first user gesture, never at startup, so they are outside the title and first-stage sets, and a player downloads only one of the two formats. The two lazy scripts are not in `index.html` and not in `runtimeBudget`'s deferred list, so they count in the base gate only.
+Every file under `public/audio/` (the `sound_manifest.json` and the `.ogg` / `.m4a` clips in `music/`, `ambience/`, `sfx/` and `ui/`) is optional streamed media of kind `audio`. Before this class existed those bytes would have counted in `basePublicBytes`; now none of them do. The audio engine fetches them per loading scope after the first user gesture, never at startup, so they are outside the title and first-stage sets, and a player downloads only one of the two formats. The two lazy scripts are not in `index.html` and not in `runtimeBudget`'s deferred list, so they count in the base gate only. `dist/` carries them minified, like the other scripts that are fetched late, and the base gate counts those bytes.
 
 | Limit | Old | New |
 |---|---|---|

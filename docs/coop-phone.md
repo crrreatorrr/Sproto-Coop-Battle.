@@ -10,9 +10,9 @@ Nothing here changes a fight or a message. Touch plays device `k1` with the same
 |---|---|
 | `public/js/touch.js` | The battle controls over the canvas, and TOUCH BUTTONS and TOUCH SIDES in the settings. Fetched only where a finger is used: before the title on a phone, else on the first touch |
 | `public/js/input.js` | `Input.touch` turns the controls into made-up key codes of `k1`, so the send gate, latch and mute work as for keys |
-| `public/js/phone.js` | Screen room without the notch and the browser's bars, GRAPHICS, screen kept on in a run, no zoom or scroll in a run |
+| `public/js/phone.js` | Screen room without the notch and the browser's bars, GRAPHICS, screen kept on in a run and while waiting for other players online, no zoom or scroll in a run (a page that was zoomed in a menu can still be pinched back) |
 | `public/js/comeback.js` | When to rejoin a relay room, what the panels say, and which room to offer after the browser reloaded the page |
-| `public/js/pier.js`, `party-picker.js` | Menus for a small screen (`PierMenus.phone`), used by touch while the picture is under 1.5 times 640×360 |
+| `public/js/pier.js`, `party-picker.js` | Menus for a small screen (`PierMenus.phone`), used by touch while the picture is under 2.2 times 640×360, so on every phone and tablet |
 
 Menu buttons are real HTML buttons over the canvas (`#pier-actions`). Held upright, they are a visible list under the picture.
 
@@ -32,20 +32,21 @@ On a computer the same art is requested in the same order as before, and test fr
 
 ## The first-stage limit
 
-The phone menus are part of the startup bundle, so the build now also minifies the scripts that `main.js` fetches later (`ai.js`, `party-picker.js`, `touch.js`) and the page's own CSS. The first stage stays under the 3 MiB limit, which is unchanged. `npm run check:budgets` prints the measured bytes, without and with `touch.js`.
+The phone menus are part of the startup bundle, so the build now also minifies the scripts that `main.js` and `audio.js` fetch later (`ai.js`, `party-picker.js`, `touch.js`, `audio-engine.js`, `audio-events.js`) and the page's own CSS. The first stage stays under its 3 MiB limit and the base files under their 10.25 MiB limit; neither limit changed. `npm run check:budgets` prints the measured bytes, without and with `touch.js`.
 
 ## Coming back
 
 | What happened | What the player sees |
 |---|---|
 | Run on the phone itself, other app in front | The pause menu, waiting |
-| Guest in a relay room, link lost | A panel with the seconds left. The phone asks for the same room for 45 s, longer than the 25 s after which the relay frees a silent guest's place |
+| Guest in a relay room, link lost | A panel with the seconds left. The phone asks for the same room for 45 s, longer than the 25 s after which the relay frees a silent guest's place, and keeps asking for its seat until that is free |
 | The host left, or the room is gone | The reason, on the title |
 | Host of a relay room, away for more than 25 s | The relay has closed the room: the host is told, and a run goes on alone from the pause menu |
 | Hub match, link lost | RECONNECTING while the server holds the seat (15 s), then REJOIN by the same code, PRACTICE RUN or MAIN MENU |
 | Hub match, no word from the server for 8 s | NO SIGNAL FROM THE SERVER |
 | Searching for a hub match, away for a while | The search is ended and the title says so |
-| The browser reloaded the page | The join dialog with the last code filled in |
+| MAIN MENU or RETURN TO BAR during a run, in a hub match too | A question first, while the match goes on |
+| The browser reloaded the page within 10 minutes | The join dialog, relay or hub, with the last code filled in |
 
 Party travel can use the same entry as the menus: `enterRoom({ kind: 'hub' | 'practice', code, name })` in `main.js`.
 

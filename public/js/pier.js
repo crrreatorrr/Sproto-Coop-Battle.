@@ -446,7 +446,7 @@
   }
   // ---------- phones ----------
   // The same screens with text of 10 px and up and targets of 46 px and up, for a picture a finger
-  // drives at under 1.5 CSS pixels per game pixel (Phone.compact()): 46 is still 40 CSS pixels on a
+  // drives on a phone or tablet (Phone.compact()): 46 is still 40 CSS pixels on a
   // screen of 568x320. In narrow portrait index.html
   // shows the named actions as a button grid under the canvas: tap() then only names them, and the
   // canvas keeps the picture and the larger text.
