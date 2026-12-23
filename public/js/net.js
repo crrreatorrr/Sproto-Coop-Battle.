@@ -55,6 +55,43 @@ function remoteInputs() {
   };
 }
 
+// ---------- a guest that comes back ----------
+// Each connection gets a new id, and the relay may count a dead link as open for 25 s more. So a
+// guest also sends a random token when it joins, the same one each time it comes back. The relay
+// gives it to the host only and no lobby or snapshot holds it: an id, which everyone in the room
+// can see, is not enough to get another guest's seat.
+const TOKEN = /^[0-9a-f]{32}$/, KEEP_GUESTS = 32;
+const newToken = () => Array.from(root.crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2, '0')).join('');
+// What the host knows about its guests, by token.
+function guestBook() {
+  const book = new Map(); // token -> { id, away, seats: [{ i, dev }] }; seats are noted when it goes away
+  const replaced = new Set(); // old ids of guests that are back under a new one
+  const held = (slots, id) => slots.map((s, i) => ({ s, i })).filter(({ s }) => s.ctrl === 'remote' && s.owner === id).map(({ s, i }) => ({ i, dev: s.dev }));
+  const all = () => Array.from(book.entries());
+  return {
+    // A guest joined: the id and the seats it had before, or null when it was not here.
+    arrive(id, token, slots) {
+      if (typeof token !== 'string' || !TOKEN.test(token)) return null;
+      const was = book.get(token);
+      book.set(token, { id, away: false, seats: [] });
+      if (book.size > KEEP_GUESTS) { const old = all().find(([, g]) => g.away); if (old) book.delete(old[0]); }
+      if (!was) return null;
+      if (!was.away) replaced.add(was.id);
+      return { id: was.id, seats: was.away ? was.seats : held(slots, was.id) };
+    },
+    // The relay closed a link. False when its guest is back already, on another one.
+    leave(id, slots) {
+      if (replaced.delete(id)) return false;
+      const row = all().find(([, g]) => g.id === id);
+      if (row) Object.assign(row[1], { away: true, seats: held(slots, id) });
+      return true;
+    },
+    // Is a guest that went away still to come back to seat i?
+    awaited: i => all().some(([, g]) => g.away && g.seats.some(s => s.i === i)),
+    clear() { book.clear(); replaced.clear(); },
+  };
+}
+
 // ---------- checks on a host's messages ----------
 const isObj = v => !!v && typeof v === 'object' && !Array.isArray(v);
 const index = (v, n) => Number.isInteger(v) && v >= 0 && v < n;
@@ -89,7 +126,7 @@ function slotsOk(slots, known) {
   return Array.isArray(slots) && slots.length === 4 && slots.every(s => isObj(s) && plain(s, '', 1) && index(s.fid, known.fighters)
     && ['local', 'remote', 'cpu', 'none'].includes(s.ctrl) && text(s.label) && text(s.name) && text(s.classId) && text(s.dev));
 }
-const Net = { connect, remoteInputs, snapshotOk, slotsOk, STALE_MS };
+const Net = { connect, remoteInputs, newToken, guestBook, snapshotOk, slotsOk, STALE_MS };
 root.Net = Net;
 if (typeof module !== 'undefined' && module.exports) module.exports = Net;
 })(typeof window !== 'undefined' ? window : globalThis);

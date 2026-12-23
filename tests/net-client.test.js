@@ -34,6 +34,41 @@ const KNOWN = { fighters: manifest.fighters.length, bosses: manifest.bosses.leng
   R.drop(5); assert.strictEqual(R.read(5, 'k2', 2201), 0);
 }
 
+// ---- a guest that comes back gets its own seat ----
+{
+  const token = Net.newToken(), other = Net.newToken();
+  assert.match(token, /^[0-9a-f]{32}$/); assert.notStrictEqual(token, other);
+  const cpu = () => ({ ctrl: 'cpu', owner: 0, dev: '' }), guest = (owner, dev = 'k1') => ({ ctrl: 'remote', owner, dev });
+  const room = (...ids) => { const b = Net.guestBook(); ids.forEach(([id, t]) => assert.strictEqual(b.arrive(id, t, []), null, 'a new guest')); return b; };
+  const local = { ctrl: 'local', owner: 0, dev: 'k1' };
+
+  // Its old link is still open at the relay, with a CPU seat free: the seat moves, no second one.
+  let book = room([2, token]), slots = [local, cpu(), guest(2), cpu()];
+  assert.deepStrictEqual(book.arrive(5, token, slots), { id: 2, seats: [{ i: 2, dev: 'k1' }] });
+  slots[2].owner = 5;
+  assert.strictEqual(book.leave(2, slots), false, 'the old link going is not the guest leaving');
+  assert.strictEqual(book.leave(5, slots), true, 'but this one is');
+
+  // Two guests drop together and come back the other way round. Seats 1 and 2 are waited for until then.
+  book = room([2, token], [3, other]); slots = [local, guest(2), guest(3, 'k2'), cpu()];
+  assert.ok(book.leave(2, slots) && book.leave(3, slots));
+  assert.deepStrictEqual([0, 1, 2, 3].map(book.awaited), [false, true, true, false]);
+  assert.deepStrictEqual(book.arrive(4, other, slots), { id: 3, seats: [{ i: 2, dev: 'k2' }] });
+  assert.deepStrictEqual(book.arrive(5, token, slots), { id: 2, seats: [{ i: 1, dev: 'k1' }] });
+  assert.ok(!book.awaited(1) && !book.awaited(2));
+
+  // Nothing but the right token opens a seat: not a wrong one, not the old id, not a broken value.
+  book = room([2, token]); slots = [local, guest(2), cpu(), cpu()];
+  for (const wrong of [other, '', undefined, null, 2, '2', token.slice(1), token.toUpperCase() + 'A', { toString: () => token }, [token]]) assert.strictEqual(book.arrive(9, wrong, slots), null, 'refused: ' + wrong);
+  assert.deepStrictEqual(book.arrive(10, token, slots).seats, [{ i: 1, dev: 'k1' }], 'and the guest itself still gets in');
+
+  // Many passers-by do not push out a guest that is here, and the list stays short.
+  book = room([2, token]);
+  for (let id = 100; id < 200; id++) { book.arrive(id, Net.newToken(), []); book.leave(id, []); }
+  assert.strictEqual(book.arrive(300, token, [local, guest(2), cpu(), cpu()]).id, 2);
+  book.clear(); assert.strictEqual(book.arrive(301, token, []), null, 'another room knows nobody');
+}
+
 // ---- real snapshots pass, in every stage and through a boss fight ----
 const json = v => JSON.parse(JSON.stringify(v));
 const kinds = new Set();

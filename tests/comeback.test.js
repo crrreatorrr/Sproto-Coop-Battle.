@@ -81,8 +81,22 @@ assert.ok(C.serverPanel({ phase: 'reconnecting', snapshot: null, reconnectMs: 91
 assert.strictEqual(C.serverPanel({ phase: 'reconnecting', snapshot: snap, reconnectMs: 9100 }, false), null, 'a keyboard keeps its status line');
 assert.ok(C.serverPanel({ phase: 'reconnecting', snapshot: snap, reconnectMs: 9100 }, true).text.includes('10 S'));
 assert.ok(C.serverPanel({ phase: 'reconnecting', restarting: true, resumeMs: 3000 }, true).text.includes('3 S'));
-assert.deepStrictEqual(C.serverPanel({ phase: 'ended', code: 'ABCDEFGHJKLM', endReason: 'reconnect_timeout' }, true).actions, ['rejoin', 'practice', 'menu']);
-assert.deepStrictEqual(C.serverPanel({ phase: 'ended', code: '', endReason: 'reconnect_timeout' }, true).actions, ['practice', 'menu']);
+// REJOIN is offered only while the room can take the player back.
+{
+  const me = { human: true, accountId: 'me' }, ada = { human: true, accountId: 'ada' }, cpu = { human: false, accountId: '' };
+  const lost = { phase: 'ended', code: 'ABCDEFGHJKLM', endReason: 'reconnect_timeout', accountId: 'me', snapshot: snap }, min = 60000;
+  const panel = (view, room, at) => C.serverPanel(view, true, C.canRejoin(view, room, at)), offers = (...a) => panel(...a).actions.includes('rejoin');
+  const party = { ...lost, seats: [me, ada, cpu, cpu] }, solo = { ...lost, seats: [me, cpu, cpu, cpu] }, room = { since: 0, lostAt: 4 * min };
+  assert.deepStrictEqual(panel(party, room, 5 * min).actions, ['rejoin', 'practice', 'menu']);
+  assert.ok(!offers(party, room, 10 * min), 'its code has run out');
+  assert.ok(/CODE HAS RUN OUT/.test(panel(party, room, 10 * min).text));
+  assert.ok(!offers(solo, room, 4 * min + 15000), 'the server ends a match when its last player is gone');
+  assert.ok(/NOBODY ELSE WAS IN/.test(panel(solo, room, 5 * min).text));
+  assert.ok(offers({ ...solo, snapshot: null }, room, 4 * min + 15000) && !offers({ ...solo, snapshot: null }, room, 4 * min + 30000), 'an empty lobby stays open for 30 s');
+  assert.ok(!offers({ ...party, code: '' }, room, 5 * min), 'a match from the queue has no code');
+  for (const endReason of ['abandoned', 'resume_failed', 'server_restart', '']) { const p = panel({ ...party, endReason }, room, 5 * min); assert.ok(!p.actions.includes('rejoin') && /SERVER CLOSED IT/.test(p.text), endReason); }
+  assert.ok(![party, solo].some(v => [1, 5, 11].some(m => /WENT ON WITHOUT YOU/.test(panel(v, room, m * min).text))));
+}
 for (const mode of ['gameover', 'victory']) assert.strictEqual(C.serverPanel({ phase: 'ended', snapshot: { mode } }, true), null, 'the run summary covers a finished match');
 assert.strictEqual(C.serverPanel({ phase: 'playing', snapshot: snap, stalledMs: 2000 }, true), null, 'a short stall has its own line');
 assert.ok(C.serverPanel({ phase: 'playing', snapshot: snap, stalledMs: 12000 }, true).text.includes('12 S'));
@@ -102,17 +116,17 @@ function memory(fail) {
 let writes = 0;
 {
   const s = memory();
-  C.remember({ role: 'guest', code: 'ABCD', name: 'ada', link: 'ABCD' }, s, 1000); C.remember({ role: 'guest', code: 'ABCD', name: 'ada', link: 'ABCD' }, s, 2000);
+  C.remember({ role: 'guest', code: 'ABCD', name: 'ada', token: 'ab12', link: 'ABCD' }, s, 1000); C.remember({ role: 'guest', code: 'ABCD', name: 'ada', token: 'ab12', link: 'ABCD' }, s, 2000);
   assert.strictEqual(writes, 1, 'an unchanged room is not written every frame');
   // A long match: its age counts from the last minute in it, not from the start.
-  for (let t = 3000; t < 20 * 60000; t += 5000) C.remember({ role: 'guest', code: 'ABCD', name: 'ada', link: 'ABCD' }, s, t);
+  for (let t = 3000; t < 20 * 60000; t += 5000) C.remember({ role: 'guest', code: 'ABCD', name: 'ada', token: 'ab12', link: 'ABCD' }, s, t);
   assert.ok(writes < 25, 'once a minute: ' + writes);
-  assert.deepStrictEqual(C.recall(s, 25 * 60000), { role: 'guest', code: 'ABCD', name: 'ada', link: 'ABCD' });
+  assert.deepStrictEqual(C.recall(s, 25 * 60000), { role: 'guest', code: 'ABCD', name: 'ada', token: 'ab12', link: 'ABCD' });
   assert.strictEqual(C.recall(s, 5000), null, 'told once');
   C.remember({ role: 'local', code: '', name: '' }, s, 1000);
   assert.strictEqual(C.recall(s, 1000 + 11 * 60000), null, 'too old');
   C.remember({ role: 'local', code: '<b>', name: '' }, s, 1000);
-  assert.deepStrictEqual(C.recall(s, 2000), { role: 'local', code: '', name: '', link: '' });
+  assert.deepStrictEqual(C.recall(s, 2000), { role: 'local', code: '', name: '', token: '', link: '' });
   C.remember(null, s, 1);
   assert.strictEqual(C.recall(s, 2), null, 'leaving forgets it');
   s.setItem('sproto-coop-battle.room.v1', '{bad'); assert.strictEqual(C.recall(s, 2), null);

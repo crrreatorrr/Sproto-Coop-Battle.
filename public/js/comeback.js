@@ -55,9 +55,19 @@ function createRejoin(opts) {
 const QUIET_MS = 8000; // a match this long without a word from the other side gets a panel
 const seconds = ms => Math.max(0, Math.ceil(ms / 1000));
 const OVER = { gameover: 1, victory: 1 };
+// Whether a server room can still take this player back once the seat is lost. The server ends a match
+// when the hold of its last player is over, closes a lobby 30 s after everybody left it, and finds no
+// room by a code older than 10 minutes. room: { since, lostAt }, when this device first saw the room
+// and when it lost it. The code may be older than that, so a rejoin can still find the room closed.
+const CODE_MS = 10 * 60000, EMPTY_LOBBY_MS = 30000;
+const others = view => (view.seats || []).some(s => s.human && s.accountId !== view.accountId);
+function canRejoin(view, room, at) {
+  if (!view.code || view.phase !== 'ended' || view.endReason !== 'reconnect_timeout' || at - room.since >= CODE_MS) return false;
+  return others(view) || (!view.snapshot && at - room.lostAt < EMPTY_LOBBY_MS);
+}
 // view: NetHub's view of a server match. touch: a keyboard has its own line for all of this, so
-// without touch only a match with no picture at all gets a panel.
-function serverPanel(view, touch) {
+// without touch only a match with no picture at all gets a panel. again: offer to join it again.
+function serverPanel(view, touch, again) {
   if (!view) return null;
   const mode = view.snapshot && view.snapshot.mode;
   if (OVER[mode] || (view.snapshot && !touch)) return null;
@@ -69,8 +79,9 @@ function serverPanel(view, touch) {
   }
   if (view.phase === 'replaced') return { title: 'PLAYING SOMEWHERE ELSE', text: 'THIS ACCOUNT OPENED THE GAME IN ANOTHER TAB OR DEVICE.', actions: ['practice', 'menu'] };
   if (view.phase === 'ended') {
-    const cut = view.endReason === 'reconnect_timeout' || view.endReason === 'resume_failed';
-    return { title: cut ? 'YOU LOST THE CONNECTION' : 'THE MATCH IS OVER', text: cut ? 'THE MATCH WENT ON WITHOUT YOU.' : 'THE SERVER CLOSED IT.', actions: (view.code ? ['rejoin'] : []).concat('practice', 'menu') };
+    const cut = view.endReason === 'reconnect_timeout';
+    const text = !cut ? 'THE SERVER CLOSED IT.' : again ? 'YOUR SEAT WAS GIVEN UP. THE ROOM MAY STILL BE OPEN.' : others(view) ? 'YOUR SEAT WAS GIVEN UP. THE ROOM CODE HAS RUN OUT.' : 'NOBODY ELSE WAS IN THE ROOM, SO IT IS CLOSED.';
+    return { title: cut ? 'YOU LOST THE CONNECTION' : 'THE MATCH IS OVER', text, actions: (again ? ['rejoin'] : []).concat('practice', 'menu') };
   }
   return null;
 }
@@ -87,13 +98,14 @@ function guestPanel({ left, quiet, touch }) {
 const KEY = 'sproto-coop-battle.room.v1', KEEP_MS = 10 * 60000;
 const store = () => { try { return root.sessionStorage || null; } catch (err) { return null; } };
 let written = '', wroteAt = 0;
-// spot: { role, code, name, link } in a room or a run, or null on the title. link is the room in the
-// page's own address. Written when it changes, and once a minute so its age is the player's absence.
+// spot: { role, code, name, token, link } in a room or a run, or null on the title. token is how the
+// host of a relay room knows this guest again (net.js); link is the room in the page's own address.
+// Written when it changes, and once a minute so its age is the player's absence.
 function remember(spot, s = store(), at = Date.now()) {
-  const key = spot ? [spot.role, spot.code, spot.name, spot.link].join('|') : '';
+  const key = spot ? [spot.role, spot.code, spot.name, spot.token, spot.link].join('|') : '';
   if (!s || (key === written && (!spot || at - wroteAt < 60000))) return;
   try {
-    if (spot) s.setItem(KEY, JSON.stringify({ role: spot.role, code: spot.code || '', name: spot.name || '', link: spot.link || '', at })); else s.removeItem(KEY);
+    if (spot) s.setItem(KEY, JSON.stringify({ role: spot.role, code: spot.code || '', name: spot.name || '', token: spot.token || '', link: spot.link || '', at })); else s.removeItem(KEY);
     written = key; wroteAt = at;
   } catch (err) { written = key; wroteAt = at; /* private mode: nothing to come back to */ }
 }
@@ -103,11 +115,11 @@ function recall(s = store(), at = Date.now()) {
     const raw = s && s.getItem(KEY), v = raw && JSON.parse(raw);
     if (raw) s.removeItem(KEY);
     if (!v || !['local', 'host', 'guest', 'banked'].includes(v.role) || !(at - v.at < KEEP_MS)) return null;
-    return { role: v.role, code: /^[A-HJ-NP-Z2-9]{4,12}$/.test(v.code) ? v.code : '', name: String(v.name || '').slice(0, 12), link: String(v.link || '').slice(0, 64) };
+    return { role: v.role, code: /^[A-HJ-NP-Z2-9]{4,12}$/.test(v.code) ? v.code : '', name: String(v.name || '').slice(0, 12), token: String(v.token || '').slice(0, 32), link: String(v.link || '').slice(0, 64) };
   } catch (err) { return null; }
 }
 
-const Comeback = { REJOIN_MS, QUIET_MS, createRejoin, serverPanel, guestPanel, remember, recall };
+const Comeback = { REJOIN_MS, QUIET_MS, createRejoin, canRejoin, serverPanel, guestPanel, remember, recall };
 root.Comeback = Comeback;
 if (typeof module !== 'undefined' && module.exports) module.exports = Comeback;
 })(typeof window !== 'undefined' ? window : globalThis);

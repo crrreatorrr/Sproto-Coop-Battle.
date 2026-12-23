@@ -43,14 +43,16 @@ The phone menus are part of the startup bundle, so the build now also minifies t
 | What happened | What the player sees |
 |---|---|
 | Run on the phone itself, other app in front | The pause menu, waiting |
-| Guest in a relay room, link lost | A panel with the seconds left. The phone asks for the same room for 45 s, longer than the 25 s after which the relay frees a silent guest's place, and keeps asking for its seat until that is free |
+| Guest in a relay room, link lost | A panel with the seconds left. The phone asks for the same room for 45 s, longer than the 25 s after which the relay frees a silent guest's place, and the host gives it the seat it had (below) |
 | The host left, or the room is gone | The reason, on the title |
 | Host of a relay room, away for more than 25 s | The relay has closed the room: the host is told, and a run goes on alone from the pause menu |
-| Hub match, link lost | RECONNECTING while the server holds the seat (15 s), then REJOIN by the same code, PRACTICE RUN or MAIN MENU |
+| Hub match, link lost | RECONNECTING while the server holds the seat (15 s), then PRACTICE RUN or MAIN MENU, and REJOIN by the same code and on the same controls while that can work: somebody else is in the match, or the lobby was left less than 30 s ago, and the room is less than 10 minutes old |
 | Hub match, no word from the server for 8 s | NO SIGNAL FROM THE SERVER |
 | Searching for a hub match, away for a while | The search is ended and the title says so |
 | MAIN MENU or RETURN TO BAR during a run, in a hub match too | A question first, while the match goes on |
 | The browser reloaded the page within 10 minutes | The join dialog, relay or hub, with the last code filled in |
+
+**A relay guest gets its own seat back.** Every connection has a new id, so a guest also sends a random token when it joins, and the same one when it comes back, also after a reload. The relay hands it to the host in the `peer` message and to nobody else; no lobby or snapshot holds it. The host (`guestBook` in `net.js`) moves the seats of that token to the new id: a seat the relay still counts as taken is moved, not doubled, and one the CPU plays meanwhile is the same Sproto with what is left of its lives. Others who join in between get another free seat as long as there is one. Snapshots also carry the number of the host's run, so a guest that comes back into another run starts a new run id (`coop-hub.md`, Relic report). The relay has to be of the same version: an older one drops both fields, and a guest then gets any free seat.
 
 Party travel can use the same entry as the menus: `enterRoom({ kind: 'hub' | 'practice', code, name })` in `main.js`.
 

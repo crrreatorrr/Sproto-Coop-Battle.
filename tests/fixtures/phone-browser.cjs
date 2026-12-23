@@ -64,8 +64,8 @@ async function frames(page, n = 3) {
 
 // From the title into a local run with P1 on touch (skips the menus, which have their own check).
 async function startRun(page) {
-  await page.evaluate(() => { const b = Array.from(document.querySelectorAll('#pier-actions button')).find(x => /LOCAL PLAY/.test(x.textContent)); b.click(); });
-  await page.waitForFunction(() => window.SprotoApp.screen === 'lobby');
+  // The screen changes a frame or two before its buttons are there, so each step asks until it is through.
+  await page.waitForFunction(() => { const b = Array.from(document.querySelectorAll('#pier-actions button')).find(x => /LOCAL PLAY/.test(x.textContent)); if (b) b.click(); return window.SprotoApp.screen === 'lobby'; }, null, { timeout: 30000 });
   await page.waitForFunction(() => { const b = Array.from(document.querySelectorAll('#pier-actions button')).find(x => /CHOOSE STAGE/.test(x.textContent)); if (b) b.click(); return window.SprotoApp.screen === 'stages'; }, null, { timeout: 30000 });
   await page.waitForFunction(() => { const b = Array.from(document.querySelectorAll('#pier-actions button')).find(x => /START STAGE/.test(x.textContent)); if (b) b.click(); return window.SprotoApp.screen === 'game'; }, null, { timeout: 30000 });
 }
