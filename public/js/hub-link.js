@@ -408,7 +408,8 @@
 
     function openSdk(HubSDK) {
       var serverKey = config.serverKey || '';
-      if (!serverKey && isLoopback(pageOf(loc).hostname)) serverKey = 'defaultkey';
+      // Local play only: a release build empties devServerKey.
+      if (!serverKey && isLoopback(pageOf(loc).hostname)) serverKey = config.devServerKey || '';
       return HubSDK.createHubSdk({
         serverUrl: config.serverUrl != null ? config.serverUrl : '',
         serverKey: serverKey,

@@ -16,8 +16,49 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const pub = path.join(root, 'public');
 const dist = path.join(root, 'dist');
 
+const HUB_CONFIG = 'js/hub-config.js';
+
 export const APP_BUNDLE = 'js/app.bundle.js';
 export const FX_BUNDLE = 'js/fx.bundle.js';
+
+// Dev credentials the hub's deploy/scripts/check-dist-secrets.sh refuses anywhere in a dist.
+const DEV_VALUES = ['defaultkey', 'localdb', 'localhttpkey', 'defaulthttpkey', 'defaultencryptionkey',
+  'defaultrefreshencryptionkey', 'dev-ticket-hmac-key', 'dev-recovery-pepper', 'dev-audit-key'];
+const UNKEYED = { release: false, serverKey: '' };
+
+// A build is a release unless COOP_ALLOW_DEV_KEY=1. A release carries Nakama's client server key
+// from NAKAMA_SERVER_KEY, the same value the hub server runs with. The key is public in the built
+// page, but no message here ever repeats it.
+export function buildSettings(env = process.env) {
+  const serverKey = env.NAKAMA_SERVER_KEY || '';
+  if (env.COOP_ALLOW_DEV_KEY === '1') return { release: false, serverKey };
+  if (!serverKey) {
+    throw new Error('NAKAMA_SERVER_KEY is not set, so this build would play offline. Set it to the hub server\'s ' +
+      'NAKAMA_SERVER_KEY, or set COOP_ALLOW_DEV_KEY=1 for a local or CI build that is not deployed.');
+  }
+  if (!/^[^\s\p{Cc}]+$/u.test(serverKey)) throw new Error('NAKAMA_SERVER_KEY contains whitespace or a control character.');
+  if (DEV_VALUES.includes(serverKey)) throw new Error('NAKAMA_SERVER_KEY is a public dev credential. A release needs the hub server\'s own key.');
+  if (serverKey === env.NAKAMA_HTTP_KEY) throw new Error('NAKAMA_SERVER_KEY equals NAKAMA_HTTP_KEY. The HTTP key is a server secret and must never be built in.');
+  return { release: true, serverKey };
+}
+
+// A JavaScript string literal that is also safe inside an HTML script element.
+function literal(value) {
+  return JSON.stringify(value).replace(/[<\u2028\u2029]/g, c => '\\u' + c.charCodeAt(0).toString(16).padStart(4, '0'));
+}
+
+// public/js/hub-config.js as this build ships it.
+export function hubConfigSource(settings = UNKEYED) {
+  let source = fs.readFileSync(path.join(pub, HUB_CONFIG), 'utf8');
+  const set = (name, value) => {
+    const line = new RegExp(`^  var ${name} = '[^'\\n]*';$`, 'm');
+    if (!line.test(source)) throw new Error(HUB_CONFIG + ' has no ' + name + ' line to fill');
+    source = source.replace(line, () => `  var ${name} = ${value};`);
+  };
+  if (settings.serverKey) set('BUILD_SERVER_KEY', literal(settings.serverKey));
+  if (settings.release) set('DEV_SERVER_KEY', "''");
+  return source;
+}
 
 // The classic scripts index.html loads at startup, in page order.
 export function startupScripts() {
@@ -40,8 +81,8 @@ export function fxScripts() {
 // exactly like the separate tags did; public/ itself is unchanged, so npm start still serves
 // the readable files.
 const bundleCache = new Map();
-export function makeBundle(bundlePath, sources) {
-  const texts = sources.map(rel => fs.readFileSync(path.join(pub, rel), 'utf8'));
+export function makeBundle(bundlePath, sources, overrides = {}) {
+  const texts = sources.map(rel => overrides[rel] ?? fs.readFileSync(path.join(pub, rel), 'utf8'));
   const key = bundlePath + '\0' + crypto.createHash('sha256').update(sources.join('\0') + '\0' + texts.join('\0')).digest('hex');
   if (bundleCache.has(key)) return bundleCache.get(key);
   const code = sources.map((rel, i) => {
@@ -56,17 +97,20 @@ export function makeBundle(bundlePath, sources) {
   return bundle;
 }
 
-export function runtimeBundles() {
-  return [makeBundle(APP_BUNDLE, startupScripts()), makeBundle(FX_BUNDLE, fxScripts())];
+export function runtimeBundles(overrides) {
+  return [makeBundle(APP_BUNDLE, startupScripts(), overrides), makeBundle(FX_BUNDLE, fxScripts(), overrides)];
 }
 
 // Every release requests matching scripts and image bytes, including legacy
 // manifest filenames. A cached old atlas cannot accompany a new transformation.
 // The startup tags become one minified bundle, and the page tells render.js to fetch the
 // in-game scripts as one bundle too.
-export function runtimeIndex(report, sdkHash = SDK_IIFE_SHA256) {
-  const version = crypto.createHash('sha256').update(report.publicTreeSha256 + ':' + sdkHash).digest('hex').slice(0, 24);
-  const bundles = runtimeBundles();
+export function runtimeIndex(report, sdkHash = SDK_IIFE_SHA256, settings = UNKEYED) {
+  const hubConfig = hubConfigSource(settings);
+  // A rewritten hub-config.js (a new or rotated key) is a new release for the cache.
+  const rewritten = hubConfig === hubConfigSource() ? '' : ':' + crypto.createHash('sha256').update(hubConfig).digest('hex');
+  const version = crypto.createHash('sha256').update(report.publicTreeSha256 + ':' + sdkHash + rewritten).digest('hex').slice(0, 24);
+  const bundles = runtimeBundles({ [HUB_CONFIG]: hubConfig });
   const app = bundles.find(bundle => bundle.path === APP_BUNDLE);
   const fx = bundles.find(bundle => bundle.path === FX_BUNDLE);
   let html = fs.readFileSync(path.join(pub, 'index.html'), 'utf8');
@@ -80,7 +124,7 @@ export function runtimeIndex(report, sdkHash = SDK_IIFE_SHA256) {
   html = html.replace(/<script src="((?:js|vendor)\/[^"]+\.js)"/g,
     (_, source) => `<script src="${source}?v=${version}"`);
   html = html.replace('<script src=', `<script>globalThis.CoopAssetVersion="${version}";globalThis.CoopFxBundle="${path.posix.basename(fx.path)}";</script>\n<script src=`);
-  return { version, html, bytes: Buffer.byteLength(html), sha256: crypto.createHash('sha256').update(html).digest('hex'), bundles };
+  return { version, html, bytes: Buffer.byteLength(html), sha256: crypto.createHash('sha256').update(html).digest('hex'), bundles, hubConfig };
 }
 
 export function assertSdkPin() {
@@ -103,7 +147,8 @@ export function assertSdkPin() {
   return { hash, bytes };
 }
 
-export function buildDist() {
+// Settings are read (and a keyless release refused) before dist/ is touched.
+export function buildDist(settings = buildSettings()) {
   const sdk = assertSdkPin();
   fs.rmSync(dist, { recursive: true, force: true });
   fs.mkdirSync(dist, { recursive: true });
@@ -121,8 +166,11 @@ export function buildDist() {
   fs.writeFileSync(sdkTarget, sdk.bytes);
   copied.push(SDK_REL);
   const report = inventory();
-  const index = runtimeIndex(report, sdk.hash);
+  const index = runtimeIndex(report, sdk.hash, settings);
   fs.writeFileSync(path.join(dist, 'index.html'), index.html);
+  fs.writeFileSync(path.join(dist, HUB_CONFIG), index.hubConfig);
+  const configRow = report.files.find(file => file.path === HUB_CONFIG);
+  const configBytes = Buffer.byteLength(index.hubConfig);
   for (const bundle of index.bundles) {
     if (copied.includes(bundle.path)) throw new Error(bundle.path + ' collides with a public file');
     fs.writeFileSync(path.join(dist, bundle.path), bundle.code);
@@ -144,22 +192,31 @@ export function buildDist() {
       row.sha256 = index.sha256;
       row.gzipBytes = zlib.gzipSync(index.html).length;
     }
+    if (file.path === HUB_CONFIG && settings.serverKey) {
+      row.sourceBytes = row.bytes;
+      row.sourceSha256 = row.sha256;
+      row.bytes = configBytes;
+      row.sha256 = crypto.createHash('sha256').update(index.hubConfig).digest('hex');
+      if (row.gzipBytes != null) row.gzipBytes = zlib.gzipSync(index.hubConfig).length;
+    }
     return row;
   });
+  const rewrittenBytes = index.bytes - report.files.find(file => file.path === 'index.html').bytes + configBytes - configRow.bytes;
   const manifest = {
     kind: 'sproto-coop-battle-runtime',
     practiceRelay: true,
     economy: 'none',
     algorithm: 'sha256',
     releaseVersion: index.version,
-    runtimePublicBytes: report.publicBytes + bundleBytes + index.bytes - report.files.find(file => file.path === 'index.html').bytes,
+    release: settings.release,
+    runtimePublicBytes: report.publicBytes + bundleBytes + rewrittenBytes,
     runtimeIndexSha256: index.sha256,
     assetCount: report.assetCount,
     assetBytes: report.assetBytes,
     publicFileCount: report.publicFileCount,
     publicBytes: report.publicBytes,
     basePublicBytes: report.basePublicBytes,
-    runtimeBasePublicBytes: report.basePublicBytes + bundleBytes + index.bytes - report.files.find(file => file.path === 'index.html').bytes,
+    runtimeBasePublicBytes: report.basePublicBytes + bundleBytes + rewrittenBytes,
     optionalMediaCount: report.optionalMediaCount,
     optionalMediaBytes: report.optionalMediaBytes,
     nativeLibraryBytes: report.streamedMedia.nativeLibraryBytes,
@@ -193,7 +250,20 @@ export function buildDist() {
     error.detail = { hits: scan.hits, forbidden: scan.forbidden, extra, missing };
     throw error;
   }
+  if (settings.release) assertNoDevSecrets(distFiles);
   return { manifest, distFiles, copied };
+}
+
+function assertNoDevSecrets(distFiles) {
+  const banned = process.env.NAKAMA_HTTP_KEY ? DEV_VALUES.concat(process.env.NAKAMA_HTTP_KEY) : DEV_VALUES;
+  const leaked = distFiles.filter(rel => /\.(js|mjs|html|json|css|svg|txt|map)$/.test(rel)).filter(rel => {
+    const text = fs.readFileSync(path.join(dist, rel), 'utf8');
+    return banned.some(value => text.includes(value));
+  });
+  if (leaked.length) {
+    fs.rmSync(dist, { recursive: true, force: true });
+    throw new Error('a dev credential or the HTTP key is in the release files: ' + leaked.join(', '));
+  }
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
@@ -202,8 +272,10 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     console.log(`dist files ${result.distFiles.length} (public ${result.copied.length} + asset-manifest.json)`);
     console.log(`asset tree ${result.manifest.assetTreeSha256}`);
     console.log(`public tree ${result.manifest.publicTreeSha256}`);
+    console.log(result.manifest.release ? 'release build: the hub server key is built in'
+      : 'development build (COOP_ALLOW_DEV_KEY=1): do not deploy it');
   } catch (err) {
-    console.error(err.detail || err);
+    console.error(err.detail || err.message);
     process.exit(1);
   }
 }

@@ -30,7 +30,7 @@ function serve() {
 
 async function main() {
   const { buildDist, APP_BUNDLE, FX_BUNDLE } = await import('../scripts/build.mjs');
-  buildDist();
+  buildDist({ release: false, serverKey: '' });
   const server = await serve();
   const url = 'http://127.0.0.1:' + server.address().port + '/';
   const browser = await chromium.launch();

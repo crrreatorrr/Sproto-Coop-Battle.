@@ -82,6 +82,7 @@ const SYNTAX = [
   'tests/audio-callers.test.js',
   'tests/atlas-visual.cjs',
   'tests/browser-dist.cjs',
+  'tests/release-key.test.js',
   'scripts/build.mjs',
   'scripts/check-assets.mjs',
   'scripts/check-budgets.mjs',
@@ -269,7 +270,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   if (process.env.UPDATE_BASELINE === '1') updateBaseline(report);
   let built = null;
   try { built = buildDist(); } catch (err) {
-    console.error(err.detail || err);
+    console.error(err.detail || err.message);
     process.exit(1);
   }
   const result = assertBudgets(report, built);
