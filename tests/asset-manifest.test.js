@@ -63,7 +63,7 @@ async function main() {
   assert.ok(/globalThis\.CoopFxBundle="fx\.bundle\.js"/.test(indexHtml));
   const rows = Object.fromEntries(built.manifest.bundles.map(row => [row.path, row]));
   assert.deepStrictEqual(rows[build.APP_BUNDLE].sources, build.startupScripts());
-  assert.strictEqual(rows[build.APP_BUNDLE].sources.length, 21);
+  assert.strictEqual(rows[build.APP_BUNDLE].sources.length, 20);
   assert.deepStrictEqual(rows[build.FX_BUNDLE].sources, build.fxScripts());
   assert.strictEqual(rows[build.FX_BUNDLE].sources.length, 10);
   for (const row of built.manifest.bundles) {
@@ -75,7 +75,7 @@ async function main() {
     for (const src of row.sources) assert.ok(code.includes('/* ' + src + ' */'), row.path + ' carries ' + src);
   }
   // The scripts a screen fetches later keep their paths, minified, and the manifest says so.
-  assert.deepStrictEqual(build.lazyScripts().sort(), ['js/ai.js', 'js/audio-engine.js', 'js/audio-events.js', 'js/party-picker.js', 'js/touch.js']);
+  assert.deepStrictEqual(build.lazyScripts().sort(), ['js/ai.js', 'js/audio-engine.js', 'js/audio-events.js', 'js/net-hub.js', 'js/party-picker.js', 'js/touch.js']);
   for (const src of build.lazyScripts()) {
     const code = fs.readFileSync(path.join(__dirname, '..', 'dist', src)), row = built.manifest.files.find(file => file.path === src);
     assert.strictEqual(row.bytes, code.length);

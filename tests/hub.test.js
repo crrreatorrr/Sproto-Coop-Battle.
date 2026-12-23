@@ -427,6 +427,7 @@ async function main() {
   assert.strictEqual(alone.link.state.playerId, null);
   assert.strictEqual(alone.link.state.label, 'OFFLINE');
   assert.strictEqual(alone.link.state.balance, null);
+  assert.strictEqual(alone.link.canSignIn(), false, 'a page whose SDK has no sign-in does not offer one');
   alone.link.requestReturn(false);
   assert.deepStrictEqual(alone.assigned, ['/hub/#from=sproto-coop-battle']);
   assert.strictEqual(alone.link.state.confirmCount, 0);

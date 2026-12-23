@@ -125,6 +125,9 @@ async function main() {
     await local.waitForFunction(() => window.SprotoApp.roster?.slot === 0);
     await local.keyboard.press('KeyH');
     await local.waitForFunction(() => window.SprotoApp.roster?.slot === 1);
+    // The lobby's list and the server match client's follow the same rule. Local play does not load that client.
+    if (await local.evaluate(() => typeof window.NetHub) !== 'undefined') throw Error('local play loaded the server match client');
+    await local.addScriptTag({ url: '/js/net-hub.js' });
     const roster = await local.evaluate(() => NetHub.playableFids());
     const labels = await local.evaluate(() => MANIFEST.fighters.map(f => f.name));
     const expected = await local.evaluate(() => MANIFEST.fighters.flatMap((f, i) => ['aktree','solanadelray'].includes(f.id) ? [] : [i]));

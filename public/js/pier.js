@@ -146,6 +146,7 @@
       ['SETTINGS', 12, 92],
       ['CONTROLLER SETTINGS', 109, 94],
       ['FULL SCREEN', 208, 106],
+      ['SIGN IN', 410, 91],
       ['RETURN TO BAR', 505, 123]
     ];
     for (const [key, x, w] of tools) {
@@ -576,10 +577,9 @@
     tap(g, ui, 472, 286, 64, 48, 'ROOM', pick('HUB ROOM'), { label: 'HUB ROOM' });
     tap(g, ui, 540, 286, 64, 48, 'JOIN', pick('JOIN HUB'), { label: 'JOIN HUB' });
     // CONTROLLER SETTINGS is a row of SETTINGS here.
-    tap(g, ui, 262, 6, 96, 46, 'SETTINGS', pick('SETTINGS'));
-    const wide = at('FULL SCREEN');
-    if (wide >= 0) tap(g, ui, 362, 6, 126, 46, 'FULL SCREEN', pick('FULL SCREEN'), { label: items[wide] });
-    tap(g, ui, 492, 6, 142, 46, 'RETURN TO BAR', pick('RETURN TO BAR'));
+    const tools = ['SETTINGS', 'SIGN IN', 'FULL SCREEN', 'RETURN TO BAR'].filter((key) => at(key) >= 0),
+      w = Math.floor(376 / tools.length);
+    tools.forEach((key, i) => tap(g, ui, 262 + i * w, 6, w - 4, 46, key, pick(key), { label: items[at(key)], lines: 2 }));
   }
 
   function crewPhone(g, app, ui) {

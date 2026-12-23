@@ -5,6 +5,8 @@
 // It also tells the progress store (Progress.createStore in progress.js) whose progress is on screen:
 // the live hub player's (account or guest, attach) or this device's (release), and switches it
 // when the hub account changes.
+// signIn() leaves for the hub's sign-in and comes back here (hub SDK 0.17). A session that ends while
+// saves go on keeps the player's progress; only a sign-out gives the page back to this device.
 (function (root) {
   'use strict';
   var GAME_ID = 'sproto-coop-battle';
@@ -66,20 +68,23 @@
     return trustedHubPage(loc, configured).replace(/\/$/, '') + '/#from=' + GAME_ID;
   }
 
-  function stripTicket(hash) {
+  // What the hub puts in the fragment: a ticket, and after a sign-in its state or 'signin=cancelled'.
+  var ARRIVAL = ['t', 'state', 'signin'];
+  function fragment(hash) {
     var raw = String(hash || '');
-    if (raw.charAt(0) === '#') raw = raw.slice(1);
-    var params = new URLSearchParams(raw);
-    if (!params.has('t')) return raw ? '#' + raw : '';
-    params.delete('t');
+    return new URLSearchParams(raw.charAt(0) === '#' ? raw.slice(1) : raw);
+  }
+  function stripTicket(hash) {
+    var params = fragment(hash);
+    if (!fromHub(hash)) return hash && hash !== '#' ? '#' + String(hash).replace(/^#/, '') : '';
+    ARRIVAL.forEach(function (key) { params.delete(key); });
     var next = params.toString();
     return next ? '#' + next : '';
   }
-
-  function hashHasTicket(hash) {
-    var raw = String(hash || '');
-    if (raw.charAt(0) === '#') raw = raw.slice(1);
-    return new URLSearchParams(raw).has('t');
+  function hashHasTicket(hash) { return fragment(hash).has('t'); }
+  function fromHub(hash) {
+    var params = fragment(hash);
+    return ARRIVAL.some(function (key) { return params.has(key); });
   }
 
   function errorCode(err) {
@@ -162,6 +167,8 @@
     var pending = null;
     var progress = deps.progress || null;
     var ticketHash = ''; // the fragment with the ticket, off the address bar until init reads it
+    var visit = null; // the address this page was opened with, for the SDK (0.17)
+    var signing = null;
     var state = {
       gameId: GAME_ID,
       kind: 'offline',
@@ -181,6 +188,9 @@
       left: false,
       navigated: false,
       balanceJob: null,
+      start: '', // how the page load began: none, resume, portal, signed_in, cancelled or refused (SDK 0.17)
+      ended: '', // the session is over: 'saved' (saves go on) or 'device' (they stopped)
+      offer: null, // progress made on this device before sign-in, to add to the account: { accountName, summary }
     };
 
     function readHash() {
@@ -261,8 +271,24 @@
       if (!sdk || !playerId) { progressRelease(); return; }
       try {
         var job = progress.attach(sdk, playerId);
-        if (job && job.then) job.then(null, warnProgress);
+        if (job && job.then) job.then(askImport).then(null, warnProgress);
       } catch (err) { warnProgress(err); }
+    }
+    // The SDK decides if there is anything to ask: never a guest, and once for each account.
+    function askImport() {
+      var gen = state.generation;
+      return progress.importOffer && progress.importOffer().then(function (offer) {
+        if (!offer || gen !== state.generation || state.left) return;
+        state.offer = offer;
+        emit();
+      });
+    }
+    // true adds it, false is "Not mine", null closes the question until the next visit.
+    function answerImport(answer) {
+      var offer = state.offer;
+      state.offer = null;
+      if (!offer || answer === null) return Promise.resolve('');
+      return Promise.resolve().then(function () { return answer ? offer.accept() : offer.decline(); }).then(null, function (err) { warnProgress(err); return 'failed'; });
     }
 
     function readLive() {
@@ -284,8 +310,9 @@
         emit();
         return;
       }
-      var username = usernameFromToken(live.token);
-      if (isGuestName(username)) username = '';
+      var account = profile && profile.account; // SDK 0.17 says it; before, the token's name does
+      var username = account ? (account.guest ? '' : account.name || 'ACCOUNT') : usernameFromToken(live.token);
+      if (!account && isGuestName(username)) username = '';
       state.generation += 1;
       state.balanceJob = null;
       state.balance = null;
@@ -312,17 +339,32 @@
       state.balance = null;
       state.expiresAt = 0;
       state.confirming = false;
+      state.offer = null;
       state.kind = 'offline';
       state.label = 'OFFLINE';
-      state.message = reason === 'expired' ? 'Hub session expired'
+      state.message = state.ended === 'device' ? '' // the game shows the SDK's own words
+        : reason === 'expired' ? 'Hub session expired'
         : reason === 'swap' ? 'Hub account changed'
         : reason === 'logout' ? 'Hub signed out'
         : reason === 'ended' ? 'Hub visit ended. Re-enter from the hub to save'
         : reason === 'takeover' ? 'Opened in another tab'
         : '';
       state.playable = true;
-      progressRelease();
+      // After a sign-out the page stays on this player's own copy, which waits for their next sign-in.
+      // Handed to the device it could never come back: an account takes a device's progress only once.
+      if (state.ended !== 'device') progressRelease();
       emit();
+    }
+
+    // SDK 0.17 says when and why the session ended. While saves go on the player keeps this page, their
+    // progress and a running server match; Relics wait on the device. After a sign-out the name, the
+    // Tickets and the saves to the hub stop. The game shows the words and a SIGN IN button when no fight is on.
+    function onSession(session) {
+      var ended = !session || session.status !== 'ended' ? '' : session.savesContinue ? 'saved' : 'device';
+      if (ended === state.ended || state.left) return;
+      state.ended = ended;
+      if (ended === 'device' && state.playerId) clearIdentity('ended');
+      else emit();
     }
 
     // The access token lasts two hours. The SDK renews it on a timer, which a sleeping computer
@@ -406,19 +448,68 @@
       emit();
     }
 
+    // The address as it was when the page opened, for beginHubVisit and createHubSdk: the bar itself
+    // loses the ticket before the SDK is there to look. The SDK puts the player's own address back
+    // after a sign-in, with the ticket in it, which again never reaches the bar.
+    function addressOf(hash) {
+      var page = pageOf(loc);
+      var at = { host: loc.host || page.hostname + (page.port ? ':' + page.port : ''), pathname: loc.pathname || '/', search: loc.search || '', hash: hash };
+      return {
+        hubUrl: trustedHubPage(loc, config.hubUrl),
+        location: at,
+        replaceUrl: function (url) {
+          var cut = url.indexOf('#'), path = cut < 0 ? url : url.slice(0, cut), query = path.indexOf('?');
+          at.hash = cut < 0 ? '' : url.slice(cut);
+          at.search = query < 0 ? '' : path.slice(query);
+          ticketHash = hashHasTicket(at.hash) ? at.hash : '';
+          if (deps.writeUrl) deps.writeUrl(path + stripTicket(at.hash));
+        },
+      };
+    }
+
     function openSdk(HubSDK) {
       var serverKey = config.serverKey || '';
       // Local play only: a release build empties devServerKey.
       if (!serverKey && isLoopback(pageOf(loc).hostname)) serverKey = config.devServerKey || '';
+      if (!visit) visit = addressOf(readHash());
+      if (HubSDK.beginHubVisit) state.start = HubSDK.beginHubVisit(GAME_ID, visit).kind;
       return HubSDK.createHubSdk({
         serverUrl: config.serverUrl != null ? config.serverUrl : '',
         serverKey: serverKey,
-        hubUrl: trustedHubPage(loc, config.hubUrl),
+        hubUrl: visit.hubUrl,
+        visit: visit,
         readHash: function () { return ticketHash || readHash(); },
         writeHash: function (hash) { if (ticketHash) ticketHash = ''; else writeHash(hash); },
-        assign: function () { markNavigated(); if (deps.assign) deps.assign(exitTarget()); },
+        // The SDK's own address is used for one thing, the sign-in on our hub.
+        assign: function (url) {
+          var away = String(url).indexOf(visit.hubUrl.replace(/\/$/, '') + '/#signin=' + GAME_ID + '&') === 0;
+          if (!away) markNavigated();
+          if (deps.assign) deps.assign(away ? url : exitTarget());
+        },
       });
     }
+
+    // Leaves for the hub's sign-in; the hub sends the player back to this address. Loads the SDK when
+    // this visit had no need of it yet. Resolves false, with a message, when it cannot.
+    function signIn() {
+      if (state.left) return Promise.resolve(false);
+      if (signing) return signing;
+      state.message = 'Opening the sign-in…';
+      emit();
+      signing = Promise.resolve(pending).then(function () {
+        return sdk || inTime(deps.loadSdk ? deps.loadSdk() : loadClassicSdk(), deps.sdkLoadMs || SDK_LOAD_MS).then(openSdk);
+      }).then(function (hub) {
+        hub.signIn(GAME_ID, { search: loc.search || '', hash: readHash() });
+        return true;
+      }).catch(function () {
+        state.message = 'Hub unavailable';
+        emit();
+        return false;
+      }).finally(function () { signing = null; });
+      return signing;
+    }
+    // Everyone but a player whose session still counts, on a page that came with an SDK that can do it.
+    function canSignIn() { return config.signIn === true && state.ready && (state.kind !== 'account' || !!state.ended); }
 
     function savedSession() {
       try { return !!(deps.session && deps.session.getItem(SESSION_KEY)); } catch (err) { return false; }
@@ -426,10 +517,11 @@
 
     async function doConnect() {
       state.playable = true;
+      var arrived = fromHub(readHash());
       var hadTicket = hashHasTicket(readHash());
       var page = deps.events || root;
       if (!sdk) {
-        if (!hadTicket && !savedSession()) {
+        if (!arrived && !savedSession()) {
           progressRelease();
           state.kind = 'offline';
           state.ready = true;
@@ -439,7 +531,9 @@
         listen(page, 'pagehide', saveOnExit);
         listen(page, 'pageshow', onPageShow);
         // The ticket leaves the address bar before anything that can hang. The SDK gets it once.
-        if (hadTicket) { ticketHash = readHash(); clearFragment(); }
+        visit = addressOf(readHash());
+        if (hadTicket) ticketHash = readHash();
+        if (arrived) clearFragment();
         var HubSDK = await inTime(deps.loadSdk ? deps.loadSdk() : loadClassicSdk(), deps.sdkLoadMs || SDK_LOAD_MS);
         if (state.left) return state;
         if (!HubSDK) {
@@ -455,12 +549,15 @@
           return state;
         }
         sdk = openSdk(HubSDK);
+        if (state.start === 'refused') hadTicket = false;
+        if (deps.onStart) deps.onStart(state.start);
         progressUse(HubSDK);
       } else {
         listen(page, 'pagehide', saveOnExit);
         listen(page, 'pageshow', onPageShow);
         progressUse(deps.HubSDK || root.HubSDK);
       }
+      if (sdk.onSessionState) sdk.onSessionState(onSession);
       var profile = null;
       var firstError = null;
       try {
@@ -486,7 +583,8 @@
         state.label = state.kind === 'error' ? 'HUB ERROR' : 'OFFLINE';
         state.playerId = null;
         state.balance = null;
-        state.message = kept ? ticketMessage(state.ticketError === 'timeout' ? 'timeout' : 'init_failed') + '. Reload to try again' : ticketMessage(state.ticketError);
+        state.message = kept ? ticketMessage(state.ticketError === 'timeout' ? 'timeout' : 'init_failed') + '. Reload to try again'
+          : state.start === 'refused' ? 'That link did not come from the hub. Use SIGN IN instead' : ticketMessage(state.ticketError);
         state.ready = true;
         state.playable = true;
         emit();
@@ -575,16 +673,19 @@
       leave: leave,
       openRealtime: openRealtime,
       reportStageClear: reportStageClear,
+      signIn: signIn,
+      canSignIn: canSignIn,
+      answerImport: answerImport,
       // The SDK instance once it has loaded, else null. feedback-link.js builds its transport on it.
       sdk: function () { return sdk; },
     };
   }
 
-  // True when this page load starts or resumes a hub visit: a ticket in the fragment or the hub
+  // True when this page load starts or resumes a hub visit: the hub's keys in the fragment or the hub
   // session saved earlier in this tab. The same test as the SDK's hubVisitStarting, which is not
   // loaded yet when the game starts. main.js holds progress in memory while it is true.
   function visitStarting(hash, session) {
-    if (hashHasTicket(hash === undefined ? (root.location && root.location.hash) || '' : hash)) return true;
+    if (fromHub(hash === undefined ? (root.location && root.location.hash) || '' : hash)) return true;
     try {
       var store = session || root.sessionStorage;
       return !!(store && store.getItem(SESSION_KEY) !== null);
@@ -616,6 +717,8 @@
         var path = root.location.pathname + root.location.search + (hash || '');
         root.history.replaceState(null, '', path);
       },
+      writeUrl: function (url) { root.history.replaceState(null, '', url); },
+      onStart: hooks.onStart,
       assign: function (url) { root.location.assign(url); },
       release: hooks.release,
       onChange: hooks.onChange,

@@ -44,9 +44,14 @@ async function main() {
     await page.goto(url);
     await page.waitForFunction(() => window.SprotoApp && window.SprotoApp.screen === 'title', null, { timeout: 20000 });
     assert.deepStrictEqual(scripts, [APP_BUNDLE], 'the title needs one script request');
-    const globals = await page.evaluate(() => ['Sim', 'Render', 'Input', 'Audio2', 'Progress', 'AssetLoader', 'CoopHub', 'NetHub', 'SprotoApp']
+    const globals = await page.evaluate(() => ['Sim', 'Render', 'Input', 'Audio2', 'Progress', 'AssetLoader', 'CoopHub', 'SprotoApp']
       .filter(name => !window[name]));
     assert.deepStrictEqual(globals, [], 'every startup global is defined');
+    // The client for server matches comes with a hub visit, and only then.
+    assert.strictEqual(await page.evaluate(() => typeof window.NetHub), 'undefined');
+    await page.evaluate(() => { window.SPROTO_COOP_REALTIME = () => null; });
+    await page.waitForFunction(() => window.NetHub && window.NetHub.attach, null, { timeout: 20000 });
+    assert.deepStrictEqual(scripts, [APP_BUNDLE, 'js/net-hub.js']);
     await page.evaluate(() => window.Render.enterStage(0));
     await page.waitForFunction(() => ['CoopSpriteTimeline', 'CoopSpriteClipPlayer', 'CoopBossActionSelection', 'CoopBossActionPlayer',
       'CoopBossFxSelection', 'CoopBossTransformPlayer', 'CoopBossMorphField', 'CoopBossMorph', 'RenderFx'].every(name => window[name]),

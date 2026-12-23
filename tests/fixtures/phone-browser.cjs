@@ -37,6 +37,7 @@ async function openPhone(browser, url, size, opts = {}) {
   const page = await context.newPage();
   const errors = [];
   page.on('pageerror', err => errors.push(err.message));
+  if (opts.before) await opts.before(page); // e.g. its routes
   await page.goto(url);
   await page.waitForFunction(() => window.SprotoApp && window.SprotoApp.screen !== 'loading', null, { timeout: 60000 });
   return { page, context, errors, fingers: await multiTouch(page) };

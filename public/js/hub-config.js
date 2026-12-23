@@ -13,5 +13,6 @@
     serverKey: prior.serverKey != null ? prior.serverKey : BUILD_SERVER_KEY,
     devServerKey: DEV_SERVER_KEY,
     hubUrl: prior.hubUrl != null ? prior.hubUrl : '',
+    signIn: root.CoopHubSignIn === true, // the built page says so when its hub SDK can (scripts/build.mjs)
   };
 })(typeof window !== 'undefined' ? window : globalThis);
