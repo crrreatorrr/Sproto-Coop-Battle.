@@ -58,7 +58,8 @@ async function runSteps(phone, steps) {
   for (const [name, fn] of Object.entries(steps)) {
     try { await fn(); } catch (err) {
       failed.push(name + ': ' + String(err.message).split('\n')[0]);
-      await phone.fingers.cancel(); await settle(phone.page).catch(() => {});
+      await phone.fingers.cancel().catch(() => {}); // it fails when no finger is down
+      await settle(phone.page).catch(() => {});
     }
   }
   assert.deepStrictEqual(failed.concat(phone.errors), []);
@@ -123,7 +124,8 @@ async function letsGo(browser, url) {
     'a touch the system takes back': async () => { await hold(); await fingers.cancel(); await settle(page); },
     'blur': async () => { await hold(); await page.evaluate(() => window.dispatchEvent(new Event('blur'))); await silent(); },
     'a turned phone': async () => {
-      await hold(); await page.setViewportSize({ width: 390, height: 844 }); await silent(); await frames(page, 3); r = await rects(page);
+      // Chromium itself forgets the fingers when the emulated size changes, so none is moved here.
+      await hold(); await page.setViewportSize({ width: 390, height: 844 }); await settle(page); await fingers.cancel().catch(() => {}); await frames(page, 3); r = await rects(page);
       try { assert.ok(r.buttons.attack.x + r.buttons.attack.w <= 390 && r.buttons.attack.y > r.canvas.y + r.canvas.h, 'the controls moved under the picture'); } finally { await wide(); }
     },
     'the menu': async () => {
@@ -137,7 +139,7 @@ async function letsGo(browser, url) {
     },
     // Without a seat ATTACK says JOIN and takes one, and that press does not also swing.
     'JOIN': async () => {
-      await page.evaluate(() => { const a = window.SprotoApp; Object.assign(a.slots[0], { ctrl: 'cpu', dev: '', owner: 0 }); window.Sim.seatOut(a.sim, 0); }); await frames(page, 3);
+      await page.evaluate(() => { window.SprotoApp.slots[0].dev = 'k2'; }); await frames(page, 3); // a run needs one player, so P1 goes to the arrow keys
       r = await rects(page); assert.deepStrictEqual(Object.keys(r.buttons).sort(), ['attack', 'menu']); assert.strictEqual(r.buttons.attack.text, 'JOIN'); await shot(page, 'join');
       await fingers.down(1, ...at('attack')); await page.waitForFunction(() => window.SprotoApp.slots.some(s => s.dev === 'k1'), null, { timeout: 15000 });
       await page.evaluate(() => { window.__me = window.SprotoApp.slots.findIndex(s => s.dev === 'k1'); }); n = await mark(page); await frames(page, 4);

@@ -50,8 +50,8 @@ async function multiTouch(page) {
   return {
     down: (id, x, y) => { held.set(id, { x, y }); return send('touchStart', points()); },
     move: (id, x, y) => { held.set(id, { x, y }); return send('touchMove', points()); },
-    // Chromium takes touchEnd as "these are left"; an empty list lifts every finger.
-    up: id => { held.delete(id); return send('touchEnd', points()); },
+    // Chromium lifts the points a touchEnd lists; an empty list lifts every finger.
+    up: id => { const p = held.get(id); held.delete(id); return send('touchEnd', held.size && p ? [{ id, x: p.x, y: p.y, radiusX: 8, radiusY: 8, force: 1 }] : []); },
     cancel: () => { held.clear(); return send('touchCancel', []); },
   };
 }

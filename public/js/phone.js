@@ -110,7 +110,7 @@ function turnHint(dt) {
     hintEl.id = 'turn-hint';
     hintEl.setAttribute('role', 'status');
     hintEl.textContent = 'TURN YOUR PHONE FOR A BIGGER PICTURE';
-    hintEl.style.cssText = 'position:fixed;z-index:3;left:50%;transform:translateX(-50%);top:calc(env(safe-area-inset-top) + var(--game-h) + 8px);width:max-content;max-width:226px;box-sizing:border-box;padding:7px 10px;pointer-events:none;background:#14112a;border:2px solid #ffd23d;color:#ffd23d;font:9px/1.6 "Press Start 2P",monospace;text-align:center';
+    hintEl.style.cssText = 'position:fixed;z-index:3;left:50%;transform:translateX(-50%);top:calc(env(safe-area-inset-top) + var(--game-h) + 8px);width:max-content;max-width:min(226px,100vw - 132px);box-sizing:border-box;padding:7px 10px;pointer-events:none;background:#14112a;border:2px solid #ffd23d;color:#ffd23d;font:9px/1.6 "Press Start 2P",monospace;text-align:center';
     doc.body.appendChild(hintEl);
   }
   if (!hintEl) return;
