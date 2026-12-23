@@ -81,21 +81,41 @@ assert.ok(C.serverPanel({ phase: 'reconnecting', snapshot: null, reconnectMs: 91
 assert.strictEqual(C.serverPanel({ phase: 'reconnecting', snapshot: snap, reconnectMs: 9100 }, false), null, 'a keyboard keeps its status line');
 assert.ok(C.serverPanel({ phase: 'reconnecting', snapshot: snap, reconnectMs: 9100 }, true).text.includes('10 S'));
 assert.ok(C.serverPanel({ phase: 'reconnecting', restarting: true, resumeMs: 3000 }, true).text.includes('3 S'));
-// REJOIN is offered only while the room can take the player back.
+// REJOIN is offered only while the room can take the player back, and the panel says what is known.
 {
   const me = { human: true, accountId: 'me' }, ada = { human: true, accountId: 'ada' }, cpu = { human: false, accountId: '' };
   const lost = { phase: 'ended', code: 'ABCDEFGHJKLM', endReason: 'reconnect_timeout', accountId: 'me', snapshot: snap }, min = 60000;
-  const panel = (view, room, at) => C.serverPanel(view, true, C.canRejoin(view, room, at)), offers = (...a) => panel(...a).actions.includes('rejoin');
+  const panel = (view, room, at) => C.serverPanel(view, true, C.afterLoss(view, room, at)), offers = (...a) => panel(...a).actions.includes('rejoin');
   const party = { ...lost, seats: [me, ada, cpu, cpu] }, solo = { ...lost, seats: [me, cpu, cpu, cpu] }, room = { since: 0, lostAt: 4 * min };
   assert.deepStrictEqual(panel(party, room, 5 * min).actions, ['rejoin', 'practice', 'menu']);
   assert.ok(!offers(party, room, 10 * min), 'its code has run out');
   assert.ok(/CODE HAS RUN OUT/.test(panel(party, room, 10 * min).text));
-  assert.ok(!offers(solo, room, 4 * min + 15000), 'the server ends a match when its last player is gone');
-  assert.ok(/NOBODY ELSE WAS IN/.test(panel(solo, room, 5 * min).text));
-  assert.ok(offers({ ...solo, snapshot: null }, room, 4 * min + 15000) && !offers({ ...solo, snapshot: null }, room, 4 * min + 30000), 'an empty lobby stays open for 30 s');
-  assert.ok(!offers({ ...party, code: '' }, room, 5 * min), 'a match from the queue has no code');
+  // Alone: the server may need 25 s to notice, and holds the seat for 15 s more.
+  for (const view of [solo, { ...solo, snapshot: null }]) {
+    for (const s of [15, 30, 44]) assert.ok(offers(view, room, 4 * min + s * 1000) && !/CLOSED/.test(panel(view, room, 4 * min + s * 1000).text), 'not known to be closed after ' + s + ' s');
+    assert.ok(!offers(view, room, 4 * min + 45000) && /NOBODY ELSE WAS IN THE ROOM, SO IT IS CLOSED/.test(panel(view, room, 4 * min + 45000).text));
+  }
+  // A quick match never had a code to go back by, so none can have run out.
+  for (const at of [15000, 11 * min]) {
+    const quick = panel({ ...party, code: '' }, { since: 0, lostAt: 0 }, at);
+    assert.ok(!quick.actions.includes('rejoin') && !/CODE|CLOSED/.test(quick.text) && /YOUR SEAT/.test(quick.text), quick.text);
+  }
   for (const endReason of ['abandoned', 'resume_failed', 'server_restart', '']) { const p = panel({ ...party, endReason }, room, 5 * min); assert.ok(!p.actions.includes('rejoin') && /SERVER CLOSED IT/.test(p.text), endReason); }
   assert.ok(![party, solo].some(v => [1, 5, 11].some(m => /WENT ON WITHOUT YOU/.test(panel(v, room, m * min).text))));
+}
+{ // A locked phone stops the page: the loss that shows after waking happened when it was stopped.
+  let t = 0;
+  const sleep = C.createSleep(() => t), run = ms => { for (const end = t + ms; t < end;) { t += 1000; sleep.beat(); } };
+  run(60000);
+  assert.strictEqual(sleep.lostAt(55000), 55000, 'awake: when it showed');
+  t = 360000; // five minutes without a beat, and the dead link shows in the first moment
+  const shown = t; sleep.beat();
+  assert.strictEqual(sleep.lostAt(shown), 60000);
+  run(20000);
+  assert.strictEqual(sleep.lostAt(t), 60000, 'a dead link may take some time to show');
+  assert.strictEqual(sleep.lostAt(shown), 60000);
+  run(60000);
+  assert.strictEqual(sleep.lostAt(t), t, 'a later loss is a new one');
 }
 for (const mode of ['gameover', 'victory']) assert.strictEqual(C.serverPanel({ phase: 'ended', snapshot: { mode } }, true), null, 'the run summary covers a finished match');
 assert.strictEqual(C.serverPanel({ phase: 'playing', snapshot: snap, stalledMs: 2000 }, true), null, 'a short stall has its own line');
@@ -116,22 +136,62 @@ function memory(fail) {
 let writes = 0;
 {
   const s = memory();
-  C.remember({ role: 'guest', code: 'ABCD', name: 'ada', token: 'ab12', link: 'ABCD' }, s, 1000); C.remember({ role: 'guest', code: 'ABCD', name: 'ada', token: 'ab12', link: 'ABCD' }, s, 2000);
+  C.remember({ role: 'guest', code: 'ABCD', name: 'ada', link: 'ABCD' }, s, 1000); C.remember({ role: 'guest', code: 'ABCD', name: 'ada', link: 'ABCD' }, s, 2000);
   assert.strictEqual(writes, 1, 'an unchanged room is not written every frame');
   // A long match: its age counts from the last minute in it, not from the start.
-  for (let t = 3000; t < 20 * 60000; t += 5000) C.remember({ role: 'guest', code: 'ABCD', name: 'ada', token: 'ab12', link: 'ABCD' }, s, t);
+  for (let t = 3000; t < 20 * 60000; t += 5000) C.remember({ role: 'guest', code: 'ABCD', name: 'ada', link: 'ABCD' }, s, t);
   assert.ok(writes < 25, 'once a minute: ' + writes);
-  assert.deepStrictEqual(C.recall(s, 25 * 60000), { role: 'guest', code: 'ABCD', name: 'ada', token: 'ab12', link: 'ABCD' });
+  assert.deepStrictEqual(C.recall(s, 25 * 60000), { role: 'guest', code: 'ABCD', name: 'ada', link: 'ABCD' });
   assert.strictEqual(C.recall(s, 5000), null, 'told once');
   C.remember({ role: 'local', code: '', name: '' }, s, 1000);
   assert.strictEqual(C.recall(s, 1000 + 11 * 60000), null, 'too old');
   C.remember({ role: 'local', code: '<b>', name: '' }, s, 1000);
-  assert.deepStrictEqual(C.recall(s, 2000), { role: 'local', code: '', name: '', token: '', link: '' });
+  assert.deepStrictEqual(C.recall(s, 2000), { role: 'local', code: '', name: '', link: '' });
   C.remember(null, s, 1);
   assert.strictEqual(C.recall(s, 2), null, 'leaving forgets it');
   s.setItem('sproto-coop-battle.room.v1', '{bad'); assert.strictEqual(C.recall(s, 2), null);
   assert.strictEqual(C.recall(memory(true)), null, 'blocked storage');
   C.remember({ role: 'host', code: 'WXYZ' }, memory(true), 1);
   C.remember(null, null); assert.strictEqual(C.recall(null), null);
+}
+// ---- a guest keeps its token for a room, however it left ----
+const tabsOf = () => { // tabs of one browser: each hears the others, never itself
+  const all = [];
+  return () => { const tab = { postMessage: data => all.filter(x => x !== tab && x.onmessage).forEach(x => x.onmessage({ data })) }; all.push(tab); return tab; };
+};
+{
+  let n = 0; const fresh = () => (++n).toString(16).padStart(32, '0');
+  const tab = memory(), browser = memory(), channel = tabsOf(), open = (own = tab) => C.createIdentity(fresh, [own, browser], channel());
+  let me = open();
+  assert.ok(!me.knows('ABCD'));
+  const mine = me.token('ABCD'); assert.match(mine, /^[0-9a-f]{32}$/);
+  assert.strictEqual(me.token('ABCD'), mine, 'a first try that failed is not a new guest at the second');
+  me.joined('ABCD', mine); me.left();
+  assert.ok(me.knows('ABCD') && me.token('ABCD') === mine, 'left by the menu');
+  me.left();
+  const other = me.token('WXYZ'); assert.notStrictEqual(other, mine);
+  me.left(); assert.strictEqual(me.token('ABCD'), mine, 'a room that did not open does not count');
+  me.left(); me = open(); // the old page is gone, so it answers nobody
+  for (let i = 0; i < 3; i++) assert.strictEqual(me.token('ABCD'), mine, 'after a reload, also when tries fail');
+  me.left(); assert.strictEqual(open(memory()).token('ABCD'), mine, 'the link opened in a new tab');
+  me.joined('WXYZ', other); assert.ok(!me.knows('ABCD'), 'only the last room is kept');
+}
+{ // Two tabs at the same time are two guests, also when one is a copy of the other.
+  let n = 0; const fresh = () => (++n).toString(16).padStart(32, '0');
+  const tab = memory(), browser = memory(), channel = tabsOf(), open = own => C.createIdentity(fresh, [own, browser], channel());
+  const early = open(memory()), a = open(tab), mine = a.token('ABCD'); a.joined('ABCD', mine);
+  const copy = open(tab);
+  assert.ok(!copy.knows('ABCD') && copy.token('ABCD') !== mine, 'its token is in use in the first tab');
+  assert.notStrictEqual(early.token('ABCD'), mine, 'a tab that was open before does not know it either');
+  // Both left: the first to go back takes it, and the other one hears of that.
+  a.left(); const b = open(tab), c = open(tab);
+  assert.strictEqual(b.token('ABCD'), mine); assert.notStrictEqual(c.token('ABCD'), mine);
+}
+{ // blocked or broken storage, and a browser without channels
+  const bad = memory(); bad.setItem('sproto-coop-battle.guest.v1', '{"code":"ABCD","token":"x"}');
+  for (const stores of [[memory(true), null], [bad], []]) {
+    const me = C.createIdentity(() => 'a'.repeat(32), stores, null);
+    assert.ok(!me.knows('ABCD')); me.joined('ABCD', me.token('ABCD')); assert.ok(me.knows('ABCD'));
+  }
 }
 console.log('comeback ok');

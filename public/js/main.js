@@ -25,8 +25,9 @@ const app = {
   joinCursor: 0,
   runId: '', // one id per local/hosted run, or per relay run a guest watches; keys the Relic report
   runNo: 0, hostRun: 0, // a host counts its runs; hostRun is the one a guest last saw
-  token: '', lastRoom: null, // how the host knows this guest again; the room before a reload
-  hubRoom: { code: '', since: 0, lostAt: 0 }, // when this device first saw its server room, and lost it
+  token: '', greet: 0, // how the host knows this guest again; since when it is back, until it has seen its seat
+  hubRoom: { code: '', since: 0 }, // when this device first saw its server room
+  hubBack: null, // { code, devs }: the server room that was lost, and the devices that played there
   killLatch: null, // { run, si, out }: was this device's account out when the stage's boss fell
   // Stage unlocks and the best run, owned by the live hub player or by this browser (audio.js).
   // A hub visit holds them in memory until hub-link.js knows the player. Change them only through
@@ -415,13 +416,11 @@ function dropLink() {
   closeLink();
   rejoin.stop(); lostSeats.clear();
   app.code = ''; app.hostChoosing = null; app.inRoom = false; app.heardAt = app.wakeBy = 0; app.remote.clear();
-  app.guests.clear(); app.token = ''; app.hostRun = 0;
+  app.guests.clear(); me.left(); app.token = ''; app.greet = 0; app.hostRun = 0;
 }
 // The connection is of no use: back to the title with the reason.
 function linkFailed(why) {
-  const spot = app.role === 'guest' && app.inRoom ? { code: app.code, token: app.token } : null;
   dropLink();
-  if (spot) app.lastRoom = spot; // joining the same room by hand is still a return
   app.role = 'local'; app.screen = 'title'; app.snap = null; app.slots = defaultSlots();
   closePauseMenu();
   toast(why); sfx('error');
@@ -511,11 +510,12 @@ function startRejoin() {
   sfx('disconnect');
   rejoin.start({ code: app.code, name: app.guestName });
 }
+// This guest's token for each room it goes back to, also by hand (comeback.js).
+const me = CB.createIdentity(Net.newToken);
 function joinOnline(code, name) {
   dropLink();
-  const before = app.lastRoom && app.lastRoom.code === code ? app.lastRoom.token : '';
-  app.lastRoom = null;
-  app.token = before || Net.newToken();
+  app.greet = me.knows(code) ? 1 : 0;
+  app.token = me.token(code);
   guestLink(code, name);
   app.guestName = name;
   app.role = 'guest'; app.screen = 'lobby'; app.code = code; app.slots = defaultSlots(); app.msg = 'Joining ' + code + '…'; app.msgT = 9999;
@@ -525,9 +525,10 @@ const KNOWN = { fighters: M.fighters.length, bosses: M.bosses.length, weapons: S
 function onGuestMessage(m) {
   app.heardAt = performance.now(); app.wakeBy = 0;
   if (m.t === 'joined') {
-    const back = rejoin.done();
+    if (rejoin.done()) { app.back = true; app.greet = 1; askSeats(app.heardAt, 0); }
     app.myId = m.id; app.inRoom = true; sfx('connect');
-    if (back) { app.back = true; askSeats(app.heardAt, 0); toast('Back in room ' + m.code); }
+    me.joined(app.code, app.token);
+    if (app.greet) { app.greet = app.heardAt; toast('Back in room ' + m.code); }
     else toast('Joined room ' + m.code + (PH.touch() ? '. Take a seat to play' : ' — press ATTACK to take a slot'));
   }
   else if (m.t === 'error') guestLinkFailed(m.error);
@@ -550,6 +551,13 @@ function onGuestMessage(m) {
     app.back = false;
     app.slots = m.slots || app.slots; app.screen = 'game';
     askSeats(now);
+    // The CPU may have lost the Sproto's last life meanwhile. It is still this guest's own. And the
+    // seat may be gone: somebody else has it, or the guest never had one.
+    if (app.greet && m.s.mode !== 'gameover' && m.s.mode !== 'victory' && (mySeats().length || now - app.greet > 3000)) {
+      app.greet = 0;
+      if (!mySeats().length) { if (PH.touch()) toast('Take a seat to play'); }
+      else if (mySeats().every(i => m.s.players[i].st === 'dead')) toast('Your Sproto is out. It is back at the next stage');
+    }
     noteGuestPlay(m.s, now);
     for (const e of m.ev || []) { snd('event', e, m.s); if (e === 'bossdown') latchKill(m.s.si, m.s.players); if (e === 'clear' && guestEarned(m.s.si)) stageClear(m.s.si, m.s.god === 1, m.s.players); }
     noteStory(m.s);
@@ -683,16 +691,17 @@ function cameBack() {
     toast(queued ? 'The search stopped while you were away. Search again.' : 'The room did not open while you were away. Try again.');
   }
 }
+const sleep = CB.createSleep();
+setInterval(sleep.beat, 1000);
 const waiting = view => view.phase === 'queue' && !view.matchId; // for a match, or for a room to open
 // What stands between this device and its match right now, or null. Asked once a frame.
 function linkPanel(now) {
   if (app.role === 'banked') {
     if (!app.authority) return null;
     const view = app.authority.view(), at = Date.now();
-    if (view.code && view.code !== app.hubRoom.code) app.hubRoom = { code: view.code, since: at, lostAt: 0 };
-    if (view.phase !== 'reconnecting' && view.phase !== 'ended') app.hubRoom.lostAt = 0;
-    else if (!app.hubRoom.lostAt) app.hubRoom.lostAt = at;
-    return app.screen === 'game' ? CB.serverPanel(view, PH.touch(), CB.canRejoin(view, app.hubRoom, at)) : null;
+    sleep.beat(); // this frame may come before the beat after waking
+    if (view.code && view.code !== app.hubRoom.code) app.hubRoom = { code: view.code, since: at };
+    return app.screen === 'game' ? CB.serverPanel(view, PH.touch(), CB.afterLoss(view, { since: app.hubRoom.since, lostAt: sleep.lostAt(view.lostAt) }, at)) : null;
   }
   if (app.role !== 'guest' || (app.screen !== 'game' && app.screen !== 'lobby')) return null;
   if (app.wakeBy && now > app.wakeBy && !rejoin.room) startRejoin();
@@ -705,7 +714,8 @@ function rejoinServer() {
   if (app.authority) app.authority.leave();
   app.authority = null;
   if (code.length !== 12) { toMainMenu(true); return; }
-  enterRoom({ kind: 'hub', code, devs, closed: 'That room is closed now' });
+  app.hubBack = { code, devs };
+  enterRoom({ kind: 'hub', code });
 }
 const LINK_ACTIONS = {
   rejoin: ['REJOIN', () => { if (app.role === 'guest') startRejoin(); else rejoinServer(); }],
@@ -732,13 +742,16 @@ function drawLinkPanel(p) {
 // ---------- per-frame device handling ----------
 // A pad that goes away in a run (flat battery, sleep, unplugged) while it holds a seat. Local play
 // pauses; online the seat goes to the CPU. Either way any device can take the seat back.
-const lostPads = new Set();
+// After a reload the browser hides a connected pad until one of its buttons is pressed, so only a pad
+// that this page has seen can be lost.
+const lostPads = new Set(), seenPads = new Set();
 function watchPads() {
+  I.devices().forEach(dev => seenPads.add(dev));
   if (app.screen !== 'game') { lostPads.clear(); return; }
   const account = app.role === 'banked' && app.authority ? app.authority.accountId() : null;
   const mine = app.role === 'banked' ? s => s.owner === account : mySeat();
   app.slots.forEach((s, i) => {
-    if (cpuSeat(s) || !mine(s) || !padGone(s.dev)) { lostPads.delete(s.dev); return; }
+    if (cpuSeat(s) || !mine(s) || !seenPads.has(s.dev) || !padGone(s.dev)) { lostPads.delete(s.dev); return; }
     if (lostPads.has(s.dev)) return;
     lostPads.add(s.dev);
     const name = devName(s.dev);
@@ -1374,35 +1387,42 @@ function chooseMenu(k, dev) {
 // ---------- entering a room by its code ----------
 // The join dialog, a rejoin and any other code handed to the game all come through here; no dialog
 // has to be open. kind: 'practice' (the relay, 4 characters) or 'hub' (a server match, 12).
-// devs: the devices that take a seat in a server match (this one's when left out); closed: what to say
-// when that room is gone.
 // Resolves true when the join went out (relay) or went through (hub), and false when it failed and
-// the player has been told.
-function enterRoom({ kind, code, name, devs = [], closed }) {
+// the player has been told. A player who goes back to a server room gets the same devices.
+function enterRoom({ kind, code, name }) {
   if (kind !== 'hub') { joinOnline(code, name || 'Guest'); return Promise.resolve(true); }
+  const back = app.hubBack && app.hubBack.code === code ? app.hubBack : null;
   if (app.role !== 'banked' || !app.authority) {
     if (!window.NetHub || !hubReady()) {
       if (app.role === 'banked' || app.screen === 'join') { app.role = 'local'; app.screen = 'title'; }
-      toast('Hub session required — local play stays practice'); sfx('error');
+      if (back) tryLater(code);
+      else { toast('Hub session required — local play stays practice'); sfx('error'); }
       return Promise.resolve(false);
     }
     dropLink();
-    const here = devs.filter(dev => !padGone(dev));
+    const here = back ? back.devs.filter(dev => !padGone(dev)) : [];
     attachHub(here[0] || 'k1');
     here.slice(1).forEach(dev => app.authority.claim(dev));
   }
   app.queued = false;
   const ctl = app.authority;
-  return ctl.joinCode(code).then(() => true, err => {
-    const why = (err && err.message) || 'Room not found';
-    toast(closed && /not.?found|ended|expired/i.test((err && err.code) + ' ' + why) ? closed : why); sfx('error');
-    // Not when it was already let go (a dark hub, or the player left).
-    if (app.authority === ctl && !ctl.view().matchId) {
-      // A wrong code: close the socket the lookup opened, and leave the server role.
+  return ctl.joinCode(code).then(() => { app.hubBack = null; return true; }, err => {
+    const why = (err && err.message) || 'Room not found', gone = /(room|match).(not.found|ended|expired|finished)/i.test((err && err.code) + ' ' + why); // a sign-in can end too
+    const mine = app.authority === ctl && !ctl.view().matchId; // not when the player has left
+    if (mine) { // close the socket the lookup opened, and leave the server role
       ctl.leave(); app.authority = null; app.role = 'local'; app.screen = 'title';
     }
+    // A hub that is dark or of another version was let go before this (attach in net-hub.js).
+    if (!gone && (mine || (!app.authority && app.screen === 'title' && /dark|version/i.test(why)))) tryLater(code, why);
+    else { toast(back && gone ? 'That room is closed now' : why); sfx('error'); }
     return false;
   });
+}
+// Not now, for a reason that can pass (no network, a full room): the code stays in the join dialog.
+function tryLater(code, why = '') {
+  showJoin('hub', code);
+  joinError.textContent = (/full/i.test(why) ? 'That room is full.' : /dark|version/i.test(why) ? why + '.' : 'Could not join just now.') + ' Your code is kept: try again.';
+  joinError.hidden = false; sfx('error');
 }
 
 // ---------- join dialog (DOM) ----------
@@ -1411,7 +1431,7 @@ const joinLength = () => (app.joinKind === 'hub' ? 12 : 4);
 // A code as people send it: spaces, dashes and lower case are fine.
 const tidyCode = text => text.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, joinLength());
 let codeWas = '';
-function showJoin(kind) {
+function showJoin(kind, given = '') {
   app.joinKind = kind === 'hub' ? 'hub' : 'practice';
   joinBox.hidden = false; app.screen = 'join';
   const code = codeField, length = joinLength();
@@ -1423,7 +1443,7 @@ function showJoin(kind) {
   code.pattern = '[A-HJ-NP-Za-hj-np-z2-9]{' + length + '}';
   code.title = 'Enter the '+length+' letters or digits from the room code.';
   code.setCustomValidity(''); joinError.hidden = true;
-  code.value = codeWas = app.joinKind === 'hub' ? '' : tidyCode(new URLSearchParams(location.search).get('room') || '');
+  code.value = codeWas = tidyCode(given || (app.joinKind !== 'hub' && launchOptions.get('room')) || '');
   // The low layout has no room for the labels.
   code.placeholder = PH.touch() ? 'ROOM CODE' : ''; document.getElementById('name').placeholder = PH.touch() ? 'NAME' : 'Guest';
   if (title) title.textContent = app.joinKind === 'hub' ? 'JOIN HUB ROOM' : 'JOIN ONLINE';
@@ -2093,7 +2113,7 @@ function syncPhone(now, dt) {
     party: choosing ? app.slots.filter(s => s.ctrl !== 'none').map(s => s.fid) : null,
     stage: app.role === 'guest' ? app.hostChoosing || 0 : app.role === 'banked' ? 0 : app.stageSel });
   PH.frame(now, dt);
-  CB.remember(app.role !== 'local' && ['lobby', 'stages', 'brief', 'game'].includes(app.screen) || app.screen === 'game' ? { role: app.role, code: app.code, name: app.role === 'guest' ? app.guestName : '', token: app.role === 'guest' ? app.token : '', link: launchOptions.get('room') || '' } : null);
+  CB.remember(app.role !== 'local' && ['lobby', 'stages', 'brief', 'game'].includes(app.screen) || app.screen === 'game' ? { role: app.role, code: app.code, name: app.role === 'guest' ? app.guestName : '', link: launchOptions.get('room') || '' } : null);
   if (!window.TouchControls) {
     if (PH.touch() && now >= touchRetryAt) loadTouch().catch(() => { touchRetryAt = performance.now() + 2000; });
     return;
@@ -2189,9 +2209,7 @@ function reloaded(spot) {
   if (!spot || !PH.touch()) return;
   const hub = spot.role === 'banked';
   if ((hub && spot.code.length === 12) || (spot.role === 'guest' && spot.code.length === 4)) {
-    showJoin(hub ? 'hub' : 'practice');
-    codeField.value = codeWas = spot.code;
-    if (!hub) app.lastRoom = spot; // the host still knows this tab by its token
+    showJoin(hub ? 'hub' : 'practice', spot.code);
     if (!hub) document.getElementById('name').value = spot.name;
     document.getElementById('joinNote').textContent = 'The page was reloaded. Join again to go back to your room.';
   } else toast(hub ? 'The page was reloaded. The server match went on.' : 'The page was reloaded. That run is over.');

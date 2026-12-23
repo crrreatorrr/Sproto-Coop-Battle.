@@ -61,10 +61,11 @@ function remoteInputs() {
 // gives it to the host only and no lobby or snapshot holds it: an id, which everyone in the room
 // can see, is not enough to get another guest's seat.
 const TOKEN = /^[0-9a-f]{32}$/, KEEP_GUESTS = 32;
+const AWAIT_MS = 45000; // as long as a guest goes back by itself (REJOIN_MS in comeback.js)
 const newToken = () => Array.from(root.crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2, '0')).join('');
 // What the host knows about its guests, by token.
-function guestBook() {
-  const book = new Map(); // token -> { id, away, seats: [{ i, dev }] }; seats are noted when it goes away
+function guestBook(now = () => Date.now()) {
+  const book = new Map(); // token -> { id, away, seats: [{ i, dev }] }; away: since when, or 0; seats are noted then
   const replaced = new Set(); // old ids of guests that are back under a new one
   const held = (slots, id) => slots.map((s, i) => ({ s, i })).filter(({ s }) => s.ctrl === 'remote' && s.owner === id).map(({ s, i }) => ({ i, dev: s.dev }));
   const all = () => Array.from(book.entries());
@@ -73,7 +74,7 @@ function guestBook() {
     arrive(id, token, slots) {
       if (typeof token !== 'string' || !TOKEN.test(token)) return null;
       const was = book.get(token);
-      book.set(token, { id, away: false, seats: [] });
+      book.set(token, { id, away: 0, seats: [] });
       if (book.size > KEEP_GUESTS) { const old = all().find(([, g]) => g.away); if (old) book.delete(old[0]); }
       if (!was) return null;
       if (!was.away) replaced.add(was.id);
@@ -83,11 +84,11 @@ function guestBook() {
     leave(id, slots) {
       if (replaced.delete(id)) return false;
       const row = all().find(([, g]) => g.id === id);
-      if (row) Object.assign(row[1], { away: true, seats: held(slots, id) });
+      if (row) Object.assign(row[1], { away: now(), seats: held(slots, id) });
       return true;
     },
-    // Is a guest that went away still to come back to seat i?
-    awaited: i => all().some(([, g]) => g.away && g.seats.some(s => s.i === i)),
+    // Is a guest that went away still expected back in seat i? Later it gets the seat only if it is free.
+    awaited: i => all().some(([, g]) => g.away && now() - g.away < AWAIT_MS && g.seats.some(s => s.i === i)),
     clear() { book.clear(); replaced.clear(); },
   };
 }

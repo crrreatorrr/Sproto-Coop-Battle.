@@ -133,14 +133,26 @@ async function play(kind, phones, players, change) {
   await until(leaver.page, () => window.SprotoApp.screen === 'title');
   await poll(async () => { const list = await players(); return list[leaver.seat].ctrl === 'cpu' && list.filter(SEATED).length === 3; }, kind + ': the CPU has the seat', 30000, players);
   if (kind === 'relay') {
-    await tap(leaver, 'JOIN ONLINE');
-    await typeCode(leaver, code);
-    await until(leaver.page, () => window.SprotoApp.screen === 'game' && !!window.SprotoApp.view);
+    const enter = async () => {
+      await tap(leaver, 'JOIN ONLINE');
+      await typeCode(leaver, code);
+      await until(leaver.page, () => window.SprotoApp.screen === 'game' && !!window.SprotoApp.view);
+    };
+    await enter();
+    await poll(async () => (await players()).filter(SEATED).length === 4, 'its own seat again', 30000, players);
+    console.log('  relay: a player left by the menu and is back in its seat without another tap');
+
+    // Somebody the room does not know, in the middle of the run.
+    await leaver.page.evaluate(() => { localStorage.clear(); sessionStorage.clear(); });
+    await leaver.page.reload();
+    await until(leaver.page, () => window.SprotoApp && window.SprotoApp.screen === 'title');
+    await poll(async () => (await players()).filter(SEATED).length === 3, 'the CPU plays on', 30000, players);
+    await enter();
     const attack = await control(leaver, 'attack');
     assert.match(await leaver.page.textContent('#touch .tc-attack'), /JOIN/);
     await leaver.fingers.down(2, attack.x, attack.y); await leaver.fingers.up(2);
     await poll(async () => (await players()).filter(SEATED).length === 4, 'dropped back in', 30000, players);
-    console.log('  relay: a player left by the menu and dropped back in mid-run');
+    console.log('  relay: a new player dropped in mid-run');
   } else console.log('  server: a player left by the menu');
   assert.deepEqual(phones.flatMap(p => p.errors), []);
 }

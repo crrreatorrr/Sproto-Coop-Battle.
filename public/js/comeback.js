@@ -55,19 +55,26 @@ function createRejoin(opts) {
 const QUIET_MS = 8000; // a match this long without a word from the other side gets a panel
 const seconds = ms => Math.max(0, Math.ceil(ms / 1000));
 const OVER = { gameover: 1, victory: 1 };
-// Whether a server room can still take this player back once the seat is lost. The server ends a match
-// when the hold of its last player is over, closes a lobby 30 s after everybody left it, and finds no
-// room by a code older than 10 minutes. room: { since, lostAt }, when this device first saw the room
-// and when it lost it. The code may be older than that, so a rejoin can still find the room closed.
-const CODE_MS = 10 * 60000, EMPTY_LOBBY_MS = 30000;
-const others = view => (view.seats || []).some(s => s.human && s.accountId !== view.accountId);
-function canRejoin(view, room, at) {
-  if (!view.code || view.phase !== 'ended' || view.endReason !== 'reconnect_timeout' || at - room.since >= CODE_MS) return false;
-  return others(view) || (!view.snapshot && at - room.lostAt < EMPTY_LOBBY_MS);
+// What has become of a server room once this player's seat in it is lost. The server notices a dead
+// link after up to 25 s, holds the seat for 15 s more and then ends a match without players, and it
+// finds no room by a code older than 10 minutes. room: { since, lostAt }, when this device first saw
+// the room and when it lost it. The code may be older than that, so 'open' can still be closed.
+const CODE_MS = 10 * 60000, ALONE_MS = 45000;
+const LOST = {
+  open: 'YOUR SEAT WAS GIVEN UP. THE ROOM MAY STILL BE OPEN.', // the only one with a way back
+  expired: 'YOUR SEAT WAS GIVEN UP. THE ROOM CODE HAS RUN OUT.',
+  closed: 'NOBODY ELSE WAS IN THE ROOM, SO IT IS CLOSED.',
+  seat: 'THE SERVER GAVE YOUR SEAT TO THE CPU.', // a quick match has no code to go back by
+};
+function afterLoss(view, room, at) {
+  if (view.phase !== 'ended' || view.endReason !== 'reconnect_timeout') return '';
+  const others = (view.seats || []).some(s => s.human && s.accountId !== view.accountId);
+  if (!others && at - room.lostAt >= ALONE_MS) return 'closed';
+  return !view.code ? 'seat' : at - room.since < CODE_MS ? 'open' : 'expired';
 }
 // view: NetHub's view of a server match. touch: a keyboard has its own line for all of this, so
-// without touch only a match with no picture at all gets a panel. again: offer to join it again.
-function serverPanel(view, touch, again) {
+// without touch only a match with no picture at all gets a panel. lost: what afterLoss says.
+function serverPanel(view, touch, lost) {
   if (!view) return null;
   const mode = view.snapshot && view.snapshot.mode;
   if (OVER[mode] || (view.snapshot && !touch)) return null;
@@ -80,8 +87,7 @@ function serverPanel(view, touch, again) {
   if (view.phase === 'replaced') return { title: 'PLAYING SOMEWHERE ELSE', text: 'THIS ACCOUNT OPENED THE GAME IN ANOTHER TAB OR DEVICE.', actions: ['practice', 'menu'] };
   if (view.phase === 'ended') {
     const cut = view.endReason === 'reconnect_timeout';
-    const text = !cut ? 'THE SERVER CLOSED IT.' : again ? 'YOUR SEAT WAS GIVEN UP. THE ROOM MAY STILL BE OPEN.' : others(view) ? 'YOUR SEAT WAS GIVEN UP. THE ROOM CODE HAS RUN OUT.' : 'NOBODY ELSE WAS IN THE ROOM, SO IT IS CLOSED.';
-    return { title: cut ? 'YOU LOST THE CONNECTION' : 'THE MATCH IS OVER', text, actions: (again ? ['rejoin'] : []).concat('practice', 'menu') };
+    return { title: cut ? 'YOU LOST THE CONNECTION' : 'THE MATCH IS OVER', text: cut ? LOST[lost] || LOST.seat : 'THE SERVER CLOSED IT.', actions: (lost === 'open' ? ['rejoin'] : []).concat('practice', 'menu') };
   }
   return null;
 }
@@ -93,33 +99,88 @@ function guestPanel({ left, quiet, touch }) {
   return null;
 }
 
+// ---------- how long the page was stopped ----------
+// A locked phone stops the page without a word, and a dead link shows only after waking. beat() runs
+// once a second; a gap between two beats is a time in which nothing ran.
+const GAP_MS = 5000, LATE_MS = 30000; // how long after waking a dead link may take to show
+function createSleep(now = () => Date.now()) {
+  let last = now(), from = 0, to = 0;
+  return {
+    beat() { const t = now(); if (t - last > GAP_MS) { from = last; to = t; } last = t; },
+    // When a link was lost that showed at t: when the page was stopped, if it had just woken up.
+    lostAt: t => (to && t >= from && t - to < LATE_MS ? from : t),
+  };
+}
+
+// ---------- who this guest is ----------
+// The host of a practice room knows a guest that comes back by its token (guestBook in net.js). The
+// token belongs to the room's code until another room is joined, however the guest left: a menu, a
+// reload, the link opened again, or a join that failed. This tab's own token comes first, then the
+// browser's last one, for a link that opens a new tab. A copied tab gets both too, so the tabs tell
+// each other which token is in use: two players in two tabs stay two guests.
+const ME = 'sproto-coop-battle.guest.v1';
+const session = () => { try { return root.sessionStorage || null; } catch (err) { return null; } };
+const browser = () => { try { return root.localStorage || null; } catch (err) { return null; } };
+const channel = () => { try { return new root.BroadcastChannel(ME); } catch (err) { return null; } }; // too old, or blocked
+function createIdentity(newToken, stores = [session(), browser()], tabs = channel()) {
+  let known = [], trying = null, using = '';
+  const tell = message => { if (tabs) tabs.postMessage(message); };
+  for (const s of stores) {
+    try {
+      const v = s && JSON.parse(s.getItem(ME));
+      if (v && typeof v.code === 'string' && /^[0-9a-f]{32}$/.test(v.token) && !known.some(k => k.token === v.token)) known.push({ code: v.code, token: v.token });
+    } catch (err) { /* blocked or not ours */ }
+  }
+  if (tabs) tabs.onmessage = ({ data }) => {
+    if (!data) return;
+    if (data.ask && data.ask === using) tell({ taken: using });
+    if (data.taken) known = known.filter(k => k.token !== data.taken);
+  };
+  known.forEach(k => tell({ ask: k.token }));
+  return {
+    // Was this guest in that room before?
+    knows: code => known.some(k => k.code === code),
+    // The token to join that room with: the old one, or the same new one until a join went through.
+    token(code) {
+      const old = known.find(k => k.code === code);
+      if (!old && !(trying && trying.code === code)) trying = { code, token: newToken() };
+      using = (old || trying).token;
+      tell({ taken: using });
+      return using;
+    },
+    joined(code, token) {
+      known = [{ code, token }]; trying = null;
+      for (const s of stores) try { if (s) s.setItem(ME, JSON.stringify(known[0])); } catch (err) { /* this page still knows it */ }
+    },
+    left() { using = ''; },
+  };
+}
+
 // ---------- the room before a reload ----------
 // A phone may throw a background page away and load it again. sessionStorage survives that.
 const KEY = 'sproto-coop-battle.room.v1', KEEP_MS = 10 * 60000;
-const store = () => { try { return root.sessionStorage || null; } catch (err) { return null; } };
 let written = '', wroteAt = 0;
-// spot: { role, code, name, token, link } in a room or a run, or null on the title. token is how the
-// host of a relay room knows this guest again (net.js); link is the room in the page's own address.
-// Written when it changes, and once a minute so its age is the player's absence.
-function remember(spot, s = store(), at = Date.now()) {
-  const key = spot ? [spot.role, spot.code, spot.name, spot.token, spot.link].join('|') : '';
+// spot: { role, code, name, link } in a room or a run, or null on the title. link is the room in the
+// page's own address. Written when it changes, and once a minute so its age is the player's absence.
+function remember(spot, s = session(), at = Date.now()) {
+  const key = spot ? [spot.role, spot.code, spot.name, spot.link].join('|') : '';
   if (!s || (key === written && (!spot || at - wroteAt < 60000))) return;
   try {
-    if (spot) s.setItem(KEY, JSON.stringify({ role: spot.role, code: spot.code || '', name: spot.name || '', token: spot.token || '', link: spot.link || '', at })); else s.removeItem(KEY);
+    if (spot) s.setItem(KEY, JSON.stringify({ role: spot.role, code: spot.code || '', name: spot.name || '', link: spot.link || '', at })); else s.removeItem(KEY);
     written = key; wroteAt = at;
   } catch (err) { written = key; wroteAt = at; /* private mode: nothing to come back to */ }
 }
 // What the last page left, once.
-function recall(s = store(), at = Date.now()) {
+function recall(s = session(), at = Date.now()) {
   try {
     const raw = s && s.getItem(KEY), v = raw && JSON.parse(raw);
     if (raw) s.removeItem(KEY);
     if (!v || !['local', 'host', 'guest', 'banked'].includes(v.role) || !(at - v.at < KEEP_MS)) return null;
-    return { role: v.role, code: /^[A-HJ-NP-Z2-9]{4,12}$/.test(v.code) ? v.code : '', name: String(v.name || '').slice(0, 12), token: String(v.token || '').slice(0, 32), link: String(v.link || '').slice(0, 64) };
+    return { role: v.role, code: /^[A-HJ-NP-Z2-9]{4,12}$/.test(v.code) ? v.code : '', name: String(v.name || '').slice(0, 12), link: String(v.link || '').slice(0, 64) };
   } catch (err) { return null; }
 }
 
-const Comeback = { REJOIN_MS, QUIET_MS, createRejoin, canRejoin, serverPanel, guestPanel, remember, recall };
+const Comeback = { REJOIN_MS, QUIET_MS, createRejoin, afterLoss, serverPanel, guestPanel, createSleep, createIdentity, remember, recall };
 root.Comeback = Comeback;
 if (typeof module !== 'undefined' && module.exports) module.exports = Comeback;
 })(typeof window !== 'undefined' ? window : globalThis);

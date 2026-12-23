@@ -57,6 +57,12 @@ const KNOWN = { fighters: manifest.fighters.length, bosses: manifest.bosses.leng
   assert.deepStrictEqual(book.arrive(5, token, slots), { id: 2, seats: [{ i: 1, dev: 'k1' }] });
   assert.ok(!book.awaited(1) && !book.awaited(2));
 
+  // A guest that does not come back keeps nobody else out for long, and still gets the seat if it is free.
+  let t = 1000; book = Net.guestBook(() => t); book.arrive(2, token, []); slots = [local, guest(2), cpu(), cpu()]; book.leave(2, slots);
+  t += 44000; assert.ok(book.awaited(1));
+  t += 2000; assert.ok(!book.awaited(1));
+  assert.deepStrictEqual(book.arrive(3, token, slots).seats, [{ i: 1, dev: 'k1' }]);
+
   // Nothing but the right token opens a seat: not a wrong one, not the old id, not a broken value.
   book = room([2, token]); slots = [local, guest(2), cpu(), cpu()];
   for (const wrong of [other, '', undefined, null, 2, '2', token.slice(1), token.toUpperCase() + 'A', { toString: () => token }, [token]]) assert.strictEqual(book.arrive(9, wrong, slots), null, 'refused: ' + wrong);
