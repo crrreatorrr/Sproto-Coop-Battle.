@@ -200,6 +200,38 @@ async function main() {
     const snap = await nextMsg(guest);
     check(snap.t === 'snap' && snap.s.mode === 'play' && snap.ev[0] === 'swing' && snap.economy === 'none', 'snap forwarded');
 
+    // A run's number reaches the guests; anything else in its place does not.
+    for (const [run, seen] of [[7, 7], [0, undefined], [1.5, undefined], ['7', undefined], [{ a: 1 }, undefined], [70000, undefined]]) {
+      host.send(JSON.stringify({ t: 'snap', s: { mode: 'play', si: 0 }, slots, run }));
+      check((await nextMsg(guest)).run === seen, 'run ' + JSON.stringify(run));
+    }
+
+    // A guest's token goes to the host and to nobody else. The relay adds it to no other message.
+    const pass = 'a1'.repeat(16), heard = [];
+    const savedJoins = relay.setLimitsForTests({ joinBurst: 40, joinRate: 40 });
+    guest.on('message', data => heard.push(data.toString()));
+    const known = await openWs(port);
+    known.on('message', data => heard.push(data.toString()));
+    known.send(JSON.stringify({ t: 'join', code: room.code, name: 'Known', token: pass }));
+    const introduced = await nextMsg(host);
+    check(introduced.t === 'peer' && introduced.name === 'Known' && introduced.token === pass, 'the host gets the token');
+    known.send(JSON.stringify({ t: 'want', dev: 'k1', token: pass }));
+    check(!('token' in await nextMsg(host)), 'a token counts only when joining');
+    host.send(JSON.stringify({ t: 'lobby', slots, code: room.code, choosing: false, sel: 0, token: pass }));
+    host.send(JSON.stringify({ t: 'snap', s: { mode: 'play', si: 0 }, slots, token: pass }));
+    await new Promise(resolve => setTimeout(resolve, 150));
+    check(heard.length >= 5 && !heard.some(line => line.includes(pass)), 'no guest hears a token');
+    known.close();
+    check((await nextMsg(host)).t === 'left', 'the host hears that it left');
+    for (const wrong of ['', 'a1', pass.toUpperCase(), pass + '0', 5, { a: 1 }, [pass]]) {
+      const odd = await openWs(port);
+      odd.send(JSON.stringify({ t: 'join', code: room.code, name: 'Odd', token: wrong }));
+      check(!('token' in await nextMsg(host)), 'not a token: ' + JSON.stringify(wrong));
+      odd.close();
+      check((await nextMsg(host)).t === 'left', 'odd guest left');
+    }
+    relay.setLimitsForTests(savedJoins);
+
     // Four seats: the host plus three guests. Two more join after the first guest.
     const guests = [];
     for (let i = 0; i < 2; i++) {

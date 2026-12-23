@@ -1,7 +1,7 @@
 // Sproto Coop Battle — app shell: title, lobby (local / host / guest), game loop and netcode glue.
 (function () {
 'use strict';
-const S = Sim, R = Render, I = Input, A = Audio2, M = MANIFEST, P = Progress;
+const S = Sim, R = Render, I = Input, A = Audio2, M = MANIFEST, P = Progress, PH = Phone, CB = Comeback;
 const cv = document.getElementById('game'), g = cv.getContext('2d');
 g.imageSmoothingEnabled = false;
 const STEP = 1000 / 60;
@@ -19,11 +19,16 @@ const app = {
   screen: 'loading', role: 'local', net: null, myId: 0, code: '', msg: '', msgT: 0,
   slots: [], sim: null, snap: null, prevSnap: null, snapAt: 0, snapGap: 33,
   roster: null,
-  menu: 0, stageSel: 0, remote: Net.remoteInputs(), guestNames: {}, lobbyDirty: true, paused: false, acc: 0, last: 0, sendTick: 0, pendingEv: [], t: 0,
+  menu: 0, stageSel: 0, remote: Net.remoteInputs(), guestNames: {}, guests: Net.guestBook(), lobbyDirty: true, paused: false, acc: 0, last: 0, sendTick: 0, pendingEv: [], t: 0,
   hub: { kind: 'offline', label: 'OFFLINE', balance: null, confirming: false, message: '' },
   pauseMenu: null, // pause menu while open: { dev: pad id or 'keys', sel, held }
   joinCursor: 0,
   runId: '', // one id per local/hosted run, or per relay run a guest watches; keys the Relic report
+  runNo: 0, hostRun: 0, // a host counts its runs; hostRun is the one a guest last saw
+  token: '', greet: 0, // how the host knows this guest again; since when it is back, until it has seen its seat
+  hubRoom: { code: '', since: 0 }, // when this device first saw its server room
+  leftSeat: '', // 'id:seat' that a guest of this host gave up last
+  hubBack: null, // { code, devs }: the server room that was lost, and the devices that played there
   killLatch: null, // { run, si, out }: was this device's account out when the stage's boss fell
   // Stage unlocks and the best run, owned by the live hub player or by this browser (audio.js).
   // A hub visit holds them in memory until hub-link.js knows the player. Change them only through
@@ -161,9 +166,10 @@ function stageClear(stageIdx, god, players) {
 // The 640x360 canvas fills the window at the largest scale that fits; the spare bars show the page
 // background. Pixels stay square (no stretch) and nothing is cropped.
 function fit() {
-  const k = Math.min(innerWidth / S.W, innerHeight / S.H);
+  const room = PH.room(), k = Math.min(room.w / S.W, room.h / S.H);
+  PH.setScale(k);
   // Keep gameplay coordinates at 640×360, but show the extra source pixels on larger displays.
-  const density = k * (window.devicePixelRatio || 1) > 1 ? 2 : 1;
+  const density = PH.density(k);
   if (cv.width !== S.W * density) {
     cv.width = S.W * density; cv.height = S.H * density;
   }
@@ -214,14 +220,24 @@ cv.addEventListener('mousemove', e => {
 const actionPanel = document.getElementById('pier-actions');
 let actionKey = '',
   actionHits = [];
+// The buttons stay as they were pressed until the click of that press has run. The first finger after a
+// key brings the touch layout, and online a menu can change at any time: both would lose the tap.
+let press = null; // { screen, until }
+if (actionPanel) {
+  actionPanel.addEventListener('pointerdown', () => { press = { screen: app.screen, until: Infinity }; });
+  addEventListener('pointerup', () => { if (press) press.until = performance.now() + 400; });
+  for (const type of ['pointercancel', 'blur']) addEventListener(type, () => { press = null; });
+}
 function syncActions() {
+  if (press && press.screen === app.screen && !app.frozen && performance.now() < press.until) return;
+  press = null;
   actionHits = app.frozen || app.screen === 'join' ? [] : hits.filter((h) => h.label);
   if (!actionPanel) return;
   const key = actionHits.map((h) => h.label + ':' + [h.x, h.y, h.w, h.h].join(',')).join('|');
   if (key === actionKey) return;
   const focus = document.activeElement;
   const previous = focus?.getAttribute('aria-label');
-  const sameAction = (label) => label?.replace(/: (?:ON|OFF|\d+%)$/, '');
+  const sameAction = (label) => label?.split(': ')[0]; // its value may have changed
 
   actionKey = key;
   actionPanel.replaceChildren();
@@ -236,6 +252,7 @@ function syncActions() {
     b.style.setProperty('--w', (h.w / S.W) * 100 + '%');
     b.style.setProperty('--h', (h.h / S.H) * 100 + '%');
     b.addEventListener('click', (e) => {
+      press = null;
       if (!app.frozen && actionHits[i]) {
         snd('ensure');
         actionHits[i].act();
@@ -261,36 +278,61 @@ function syncActions() {
 }
 
 const cpuSeat = s => s.ctrl === 'cpu' || s.ctrl === 'none';
+// The owner value of the seats played on this device.
+const ownerId = () => (app.role === 'guest' ? app.myId : app.role === 'banked' && app.authority ? app.authority.accountId() : 0);
 function slotOf(owner, dev) { return app.slots.findIndex(s => !cpuSeat(s) && s.owner === owner && s.dev === dev); }
+const byTouch = dev => PH.touch() && dev === 'k1'; // a finger plays the WASD side: no key names for it
 function claimSlot(ctrl, owner, dev) {
   if (slotOf(owner, dev) >= 0) return -1;
   // In a local run a new device first takes over the seat of a pad that went away.
   const lost = app.sim && app.role === 'local' ? app.slots.findIndex(s => s.ctrl === 'local' && padGone(s.dev)) : -1;
   if (lost >= 0) {
     Object.assign(app.slots[lost], { dev, label: I.DEVICE_NAMES[dev] });
-    sfx('join'); toast(`${I.DEVICE_NAMES[dev]} took over P${lost + 1}`);
+    sfx('join'); toast(`${byTouch(dev) ? 'You' : I.DEVICE_NAMES[dev]} took over P${lost + 1}`);
     return lost;
   }
-  let i = app.slots.findIndex((seat, index) => cpuSeat(seat) && (!app.sim || S.alive(app.sim.players[index])));
-  if (i < 0) i = app.slots.findIndex(cpuSeat);
+  // A living Sproto first, and a seat that no guest is still to come back to before one that is waited for.
+  // Of equal ones the seat that this guest has just left, for another device.
+  const free = [0, 1, 2, 3].filter(i => cpuSeat(app.slots[i])), rank = i => (!app.sim || S.alive(app.sim.players[i]) ? 0 : 2) + (owner && app.leftSeat === owner + ':' + i ? -0.5 : app.guests.awaited(i) ? 1 : 0);
+  const i = free.length ? free.reduce((best, next) => (rank(next) < rank(best) ? next : best)) : -1;
   if (i < 0) return -1;
+  takeSeat(i, ctrl, owner, dev);
+  sfx('join');
+  toast(`P${i + 1} joined` + (ctrl === 'remote' ? ` (${app.guestNames[owner] || 'online'})` : byTouch(dev) ? '' : ` (${I.DEVICE_NAMES[dev]})`));
+  return i;
+}
+function takeSeat(i, ctrl, owner, dev) {
   Object.assign(app.slots[i], { ctrl, owner, dev, label: ctrl === 'remote' ? (app.guestNames[owner] || 'Online') + ' · ' + (I.DEVICE_NAMES[dev] || dev) : I.DEVICE_NAMES[dev] });
   // A drop-in after the stage's human count was taken grows what is left of the stage to match.
   if (app.sim) { S.seatIn(app.sim, i, { ctrl, owner }); S.rescaleHumans(app.sim); }
-  app.lobbyDirty = true; sfx('join');
-  toast(`P${i + 1} joined (${ctrl === 'remote' ? (app.guestNames[owner] || 'online') : I.DEVICE_NAMES[dev]})`);
-  return i;
+  app.lobbyDirty = true;
+}
+// A guest is back on a new link: its own seats go to its new id, unless somebody else took one.
+function giveBack(id, was) {
+  app.remote.drop(was.id);
+  for (const { i, dev } of was.seats) {
+    const s = app.slots[i];
+    if (cpuSeat(s) || (s.ctrl === 'remote' && s.owner === was.id)) takeSeat(i, 'remote', id, dev);
+  }
 }
 function nextCrewDevice() {
-  if (!app.slots.some(cpuSeat)) return null;
+  if (!app.slots.some(cpuSeat) && !hiddenPads().length) return null;
   const owner = app.role === 'guest' ? app.myId : app.role === 'banked' ? app.authority?.accountId() : 0;
   return I.devices().find((d) => slotOf(owner, d) < 0) || null;
 }
 function claimCrewDevice(dev) {
   if (dev !== nextCrewDevice()) return;
   if (app.role === 'banked') app.authority?.claim(dev);
-  else if (app.role === 'guest') app.net?.send({ t: 'want', dev });
+  else if (app.role === 'guest') wantSeat(dev);
   else claimSlot('local', 0, dev);
+}
+// This guest's seats on a pad that the page has not seen since a reload. It may be off for good, so
+// another device of this guest takes its place: one player, one seat.
+const hiddenPads = () => (app.role === 'guest' ? mySeats().map(i => app.slots[i].dev).filter(dev => I.isPad(dev) && !seenPads.has(dev)) : []);
+function wantSeat(dev) {
+  if (!app.net) return;
+  hiddenPads().forEach(pad => app.net.send({ t: 'leave', dev: pad }));
+  app.net.send({ t: 'want', dev });
 }
 function releaseCrewSeat(i) {
   const seat = app.slots[i];
@@ -351,7 +393,7 @@ function selectFighter(i, fid) {
   if (app.role === 'banked') {
     if (cpuSeat(s)) app.authority.pickCpu(i, 'fid', fid);
     else app.authority.pick(s.dev, 'fid', fid);
-  } else if (app.role === 'guest' && app.net) app.net.send({ t: 'pick', dev: s.dev, key: 'fid', fid });
+  } else if (app.role === 'guest') app.net?.send({ t: 'pick', dev: s.dev, key: 'fid', fid });
   else applyLobbyPick(i, 'fid', fid, tierForSlot(s));
 }
 function pickLobby(i, key, d) {
@@ -362,7 +404,7 @@ function pickLobby(i, key, d) {
   if (app.role === 'banked' && app.authority) {
     if (cpuSeat(s)) app.authority.pickCpu(i, key, nextLobbyPick(s, key, d, tier));
     else app.authority.cycle(s.dev, key, d, tier);
-  } else if (app.role === 'guest' && app.net) app.net.send({ t: 'pick', dev: s.dev, key, d, tier });
+  } else if (app.role === 'guest') app.net?.send({ t: 'pick', dev: s.dev, key, d, tier });
   else cycle(i, key, d, tier);
 }
 
@@ -370,15 +412,21 @@ function pickLobby(i, key, d) {
 // One relay connection at a time. A connection that was left can still close, fail or deliver a
 // message a round trip later, so its events count only while it is the current one.
 function openLink(on) {
-  dropLink();
+  closeLink();
   const mine = fn => (...args) => { if (app.net === link) fn(...args); };
   const link = Net.connect({ open: mine(on.open), message: mine(on.message), error: mine(on.error), close: mine(on.close) });
   app.net = link;
 }
-function dropLink() {
+function closeLink() {
   const link = app.net;
-  app.net = null; app.code = ''; app.hostChoosing = null; app.remote.clear();
+  app.net = null;
   if (link) link.close();
+}
+function dropLink() {
+  closeLink();
+  rejoin.stop(); lostSeats.clear();
+  app.code = ''; app.hostChoosing = null; app.inRoom = false; app.heardAt = app.wakeBy = 0; app.remote.clear();
+  app.guests.clear(); me.left(); app.token = ''; app.greet = 0; app.hostRun = 0;
 }
 // The connection is of no use: back to the title with the reason.
 function linkFailed(why) {
@@ -387,18 +435,24 @@ function linkFailed(why) {
   closePauseMenu();
   toast(why); sfx('error');
 }
+function hostLost() {
+  toast('Disconnected from server — playing locally'); sfx('disconnect');
+  // No guest can reach this host any more: hand their seats to the CPU.
+  app.slots.forEach((s, i) => { if (s.ctrl === 'remote') releaseSlot(i); });
+  dropLink(); // the room is gone with the server
+  app.role = 'local';
+  // On a phone this mostly shows on coming back to it: hold the run until the player is ready.
+  if (!runLive()) return;
+  if (PH.touch()) openPauseMenu('keys');
+  if (app.pauseMenu) { app.pauseMenu.lost = 'ROOM'; app.paused = true; } // also a menu that was open already
+}
 function hostOnline() {
+  dropLink();
   openLink({
     open: n => n.send({ t: 'host' }),
     message: onHostMessage,
     error: linkFailed,
-    close: () => {
-      toast('Disconnected from server — playing locally'); sfx('disconnect');
-      // No guest can reach this host any more: hand their seats to the CPU.
-      app.slots.forEach((s, i) => { if (s.ctrl === 'remote') releaseSlot(i); });
-      dropLink(); // the room is gone with the server
-      app.role = 'local';
-    },
+    close: hostLost,
   });
   app.msg = 'Connecting…'; app.msgT = 9999;
   app.role = 'host'; app.screen = 'lobby'; app.slots = defaultSlots();
@@ -406,10 +460,21 @@ function hostOnline() {
 function onHostMessage(m) {
   if (m.t === 'room') { app.code = m.code; app.myId = m.id; toast('Room ' + m.code + ' — share this code'); sfx('connect'); app.lobbyDirty = true; }
   else if (m.t === 'error') linkFailed(m.error); // no room was opened
-  else if (m.t === 'peer') { app.guestNames[m.id] = m.name; toast(m.name + ' connected'); sfx('connect'); app.lobbyDirty = true; }
-  else if (m.t === 'left') { app.slots.forEach((s, i) => { if (s.ctrl === 'remote' && s.owner === m.id) releaseSlot(i); }); app.remote.drop(m.id); toast((app.guestNames[m.id] || 'Guest') + ' left'); sfx('disconnect'); }
+  else if (m.t === 'peer') {
+    app.guestNames[m.id] = m.name;
+    const was = app.guests.arrive(m.id, m.token, app.slots);
+    if (was) giveBack(m.id, was);
+    toast(m.name + (was ? ' is back' : ' connected')); sfx('connect'); app.lobbyDirty = true;
+  }
+  else if (m.t === 'left') {
+    const gone = app.guests.leave(m.id, app.slots);
+    app.remote.drop(m.id);
+    app.slots.forEach((s, i) => { if (s.ctrl === 'remote' && s.owner === m.id) releaseSlot(i); });
+    if (!gone) return; // only the old link of a guest that is back
+    toast((app.guestNames[m.id] || 'Guest') + ' left'); sfx('disconnect');
+  }
   else if (m.t === 'want') claimSlot('remote', m.from, String(m.dev));
-  else if (m.t === 'leave') { const i = slotOf(m.from, String(m.dev)); if (i >= 0 && (app.screen === 'lobby' || app.screen === 'game')) { releaseSlot(i); sfx('leave'); } }
+  else if (m.t === 'leave') { const i = slotOf(m.from, String(m.dev)); if (i >= 0 && (app.screen === 'lobby' || app.screen === 'game')) { releaseSlot(i); app.leftSeat = m.from + ':' + i; sfx('leave'); } }
   else if (m.t === 'pick') {
     const i = slotOf(m.from, String(m.dev));
     if (i >= 0 && app.screen === 'lobby') {
@@ -420,31 +485,96 @@ function onHostMessage(m) {
   else if (m.t === 'in') app.remote.set(m.from, m.inp, performance.now());
   else if (m.t === 'god' && app.sim) S.toggleGod(app.sim);
 }
-function joinOnline(code, name) {
+function guestLink(code, name) {
   openLink({
-    open: n => n.send({ t: 'join', code, name }),
+    open: n => n.send({ t: 'join', code, name, token: app.token }),
     message: onGuestMessage,
-    error: linkFailed,
-    close: () => { linkFailed('Connection closed'); },
+    error: guestLinkFailed,
+    close: () => guestLinkFailed('Connection closed'),
   });
+}
+// A guest whose link drops goes back into the same room by itself (comeback.js). The host knows it by
+// its token and gives it the seats it had; they are asked for as well, in case somebody took one.
+const rejoin = CB.createRejoin({ join: room => guestLink(room.code, room.name), gaveUp: noRoom });
+function guestLinkFailed(why) {
+  if (rejoin.room) { closeLink(); rejoin.failed(why); }
+  else if (app.inRoom && why === 'Connection closed') startRejoin();
+  else noRoom(why);
+}
+// No way in. For a reason that can pass, such as a room that still counts this guest's dead link, the
+// join dialog keeps the code.
+function noRoom(why) {
+  const code = app.code;
+  linkFailed(why);
+  if (CB.RETRY.test(why || '')) tryLater('practice', code, why);
+}
+// Devices whose seats went with an old link. The host may be asleep, or the old link may still hold
+// the seat for up to 25 s, so they are asked for until a lobby or snapshot shows them seated.
+const lostSeats = new Set();
+let askedAt = 0;
+function askSeats(now, wait = 1500) {
+  for (const dev of lostSeats) if (slotOf(app.myId, dev) >= 0) lostSeats.delete(dev);
+  if (!lostSeats.size || now - askedAt < wait || !app.net) return;
+  if (wait && !app.slots.some(cpuSeat)) return;
+  askedAt = now;
+  for (const dev of lostSeats) app.net.send({ t: 'want', dev });
+}
+function startRejoin() {
+  if (rejoin.room) return;
+  for (const seat of app.slots.filter(mySeat())) lostSeats.add(seat.dev);
+  closeLink();
+  app.wakeBy = 0;
+  sfx('disconnect');
+  rejoin.start({ code: app.code, name: app.guestName });
+}
+// This guest's token for each room it goes back to, also by hand (comeback.js).
+const me = CB.createIdentity(Net.newToken);
+function joinOnline(code, name) {
+  dropLink();
+  app.greet = me.knows(code) ? 1 : 0;
+  app.token = me.token(code);
+  guestLink(code, name);
+  app.guestName = name;
   app.role = 'guest'; app.screen = 'lobby'; app.code = code; app.slots = defaultSlots(); app.msg = 'Joining ' + code + '…'; app.msgT = 9999;
   app.snap = app.prevSnap = null; app.played = null;
 }
 const KNOWN = { fighters: M.fighters.length, bosses: M.bosses.length, weapons: S.WEAPONS.length, foeWeapons: S.ENEMY_WEAPONS.length };
 function onGuestMessage(m) {
-  if (m.t === 'joined') { app.myId = m.id; toast('Joined room ' + m.code + ' — press ATTACK to take a slot'); sfx('connect'); }
-  else if (m.t === 'error') linkFailed(m.error);
+  app.heardAt = performance.now(); app.wakeBy = 0;
+  if (m.t === 'joined') {
+    app.myId = m.id; app.inRoom = true; sfx('connect'); // first: the seats asked for next are this id's
+    if (rejoin.done()) { app.back = true; app.greet = 1; askSeats(app.heardAt, 0); }
+    me.joined(app.code, app.token);
+    if (app.greet) { app.greet = app.heardAt; toast('Back in room ' + m.code); }
+    else toast('Joined room ' + m.code + (PH.touch() ? '. Take a seat to play' : ' — press ATTACK to take a slot'));
+  }
+  else if (m.t === 'error') guestLinkFailed(m.error);
   else if (m.t === 'lobby') {
     if (!Net.slotsOk(m.slots, KNOWN)) return;
     app.slots = m.slots; app.screen = 'lobby'; app.hostChoosing = m.choosing ? m.sel : null;
+    askSeats(app.heardAt);
     if (m.choosing) app.roster = null;
   }
   else if (m.t === 'snap') {
     if (!Net.snapshotOk(m.s, KNOWN) || (m.slots && !Net.slotsOk(m.slots, KNOWN))) return;
     app.prevSnap = app.snap; app.snap = m.s; const now = performance.now();
     app.snapGap = app.snapAt ? Math.min(100, Math.max(16, now - app.snapAt)) : 33; app.snapAt = now;
-    if (app.screen !== 'game') app.runId = newRunId();
+    // After a drop the host may be in another run already. An older relay does not pass the number
+    // on: then only a clock that went back tells.
+    const run = Number.isInteger(m.run) ? m.run : 0;
+    const other = run && app.hostRun ? run !== app.hostRun : app.back && app.prevSnap && m.s.t < app.prevSnap.t;
+    if (app.screen !== 'game' || other) app.runId = newRunId();
+    app.hostRun = run;
+    app.back = false;
     app.slots = m.slots || app.slots; app.screen = 'game';
+    askSeats(now);
+    // The CPU may have lost the Sproto's last life meanwhile. It is still this guest's own. And the
+    // seat may be gone: somebody else has it, or the guest never had one.
+    if (app.greet && m.s.mode !== 'gameover' && m.s.mode !== 'victory' && (mySeats().length || (now - app.greet > 3000 && !lostSeats.size && app.slots.some(cpuSeat)))) {
+      app.greet = 0;
+      if (!mySeats().length) { if (PH.touch()) toast('Take a seat to play'); }
+      else if (mySeats().every(i => m.s.players[i].st === 'dead')) toast('Your Sproto is out. It is back at the next stage');
+    }
     noteGuestPlay(m.s, now);
     for (const e of m.ev || []) { snd('event', e, m.s); if (e === 'bossdown') latchKill(m.s.si, m.s.players); if (e === 'clear' && guestEarned(m.s.si)) stageClear(m.s.si, m.s.god === 1, m.s.players); }
     noteStory(m.s);
@@ -488,7 +618,7 @@ function startGame() {
   const cfg = app.slots.map(s => ({ fid: s.fid, weapon: s.weapon, classId: s.classId, ctrl: s.ctrl, owner: s.owner, name: fname(s.fid), picked: s.picked }));
   if (window.Story && storyQuery().story && app.role !== 'banked') window.Story.coverOriginals(cfg);
   app.sim = S.create(cfg, (Math.random() * 2 ** 31) | 0, app.stageSel, { cpuParty: true });
-  app.runId = newRunId();
+  app.runId = newRunId(); app.runNo = app.runNo % 0xffff + 1;
   app.story = null;
   ensureStory(app.stageSel);
   app.screen = 'game'; app.paused = false; app.acc = 0;
@@ -512,7 +642,7 @@ function hostStep() {
   noteStory(snap);
   sim.events.length = 0;
   if (app.role === 'host' && app.net && app.net.open && ++app.sendTick % 2 === 0) {
-    app.net.send({ t: 'snap', s: S.snapshot(sim), ev: app.pendingEv.splice(0), slots: app.slots });
+    app.net.send({ t: 'snap', s: S.snapshot(sim), ev: app.pendingEv.splice(0), slots: app.slots, run: app.runNo });
   } else if (app.role !== 'host') app.pendingEv.length = 0;
 }
 
@@ -524,7 +654,7 @@ const HIDDEN_BEAT_MS = 1000 / 60;
 const hiddenBeat = C.frameLoop(hiddenStep, crash, () => {});
 let stopBeat = null;
 function hiddenStep(now) {
-  const dt = Math.min(1100, now - (app.last || now)); app.last = now;
+  const dt = Math.min(1100, now - (app.last || now)); app.last = now; aliveAt = Date.now();
   if (app.role !== 'host') { syncHiddenHost(); return true; }
   let judged = true;
   if (app.screen === 'game' && app.sim) {
@@ -552,18 +682,90 @@ document.addEventListener('visibilitychange', () => {
   syncHiddenHost();
   // A guest's frames stop too: let go of its keys now, so the Sproto does not walk on.
   if (document.hidden && app.role === 'guest' && app.net && app.screen === 'game') sendGuestInput(performance.now(), true);
+  if (document.hidden) wentAway(); else cameBack();
 });
+
+// ---------- leaving and coming back ----------
+// Locking a phone or opening another app hides the page, and most phones then stop it altogether:
+// no timers, and links that are dead without a word. Date.now() counts that time; the page's own
+// clock may not.
+const RELAY_DEAD_MS = 25000; // the relay drops a silent client after this long
+const WAKE_MS = 3500; // a host in a room speaks at least once a second
+const SEARCH_AWAY_MS = 15000;
+let awayAt = 0, aliveAt = 0;
+function wentAway() {
+  awayAt = aliveAt = Date.now();
+  if (PH.touch() && app.role === 'local' && runLive()) openPauseMenu('keys'); // the run waits for the player
+}
+function cameBack() {
+  const now = Date.now(), away = awayAt ? now - awayAt : 0;
+  awayAt = 0;
+  if (app.role === 'guest' && app.inRoom && away > 3000) { app.heardAt = performance.now(); app.wakeBy = app.heardAt + WAKE_MS; }
+  else if (app.role === 'host' && app.net && now - aliveAt > RELAY_DEAD_MS) hostLost();
+  else if (app.role === 'banked' && app.authority && PH.touch() && away > SEARCH_AWAY_MS && waiting(app.authority.view())) {
+    const queued = app.queued;
+    toMainMenu(true);
+    toast(queued ? 'The search stopped while you were away. Search again.' : 'The room did not open while you were away. Try again.');
+  }
+}
+const waiting = view => view.phase === 'queue' && !view.matchId; // for a match, or for a room to open
+// What stands between this device and its match right now, or null. Asked once a frame.
+function linkPanel(now) {
+  if (app.role === 'banked') {
+    if (!app.authority) return null;
+    const view = app.authority.view(), at = Date.now();
+    if (view.code && view.code !== app.hubRoom.code) app.hubRoom = { code: view.code, since: at };
+    return app.screen === 'game' ? CB.serverPanel(view, PH.touch(), CB.afterLoss(view, app.hubRoom.since, at)) : null;
+  }
+  if (app.role !== 'guest' || (app.screen !== 'game' && app.screen !== 'lobby')) return null;
+  if (app.wakeBy && now > app.wakeBy && !rejoin.room) startRejoin();
+  return CB.guestPanel({ left: rejoin.room ? Math.max(1, rejoin.msLeft()) : 0, quiet: app.heardAt ? now - app.heardAt : 0, touch: PH.touch() });
+}
+// The seat in a server match is gone, but its room may still be open: join it again by its code, with
+// the devices that played. The old controller is let go first, so nothing of the lost match is carried over.
+function rejoinServer() {
+  const view = app.authority && app.authority.view(), code = (view && view.code) || app.code, devs = view ? view.slots.filter(s => s.ctrl === 'local').map(s => s.dev) : [];
+  if (app.authority) app.authority.leave();
+  app.authority = null;
+  if (code.length !== 12) { toMainMenu(true); return; }
+  app.hubBack = { code, devs };
+  enterRoom({ kind: 'hub', code });
+}
+const LINK_ACTIONS = {
+  rejoin: ['REJOIN', () => { if (app.role === 'guest') startRejoin(); else rejoinServer(); }],
+  practice: ['PRACTICE RUN', () => abandonBanked()],
+  menu: ['MAIN MENU', () => toMainMenu(true)],
+};
+let saidPanel = ''; // read out once per panel, not with every second of its countdown
+function drawLinkPanel(p) {
+  modal();
+  if (saidPanel !== p.title) { saidPanel = p.title; say(p.title + '. ' + p.text); }
+  g.fillStyle = 'rgba(4,6,18,.72)'; g.fillRect(0, 0, S.W, S.H);
+  g.fillStyle = '#14112a'; g.fillRect(70, 92, S.W - 140, 176);
+  g.fillStyle = '#ffd23d'; g.fillRect(70, 92, S.W - 140, 3);
+  const big = TAP.stacked(); // held upright, with the buttons under the picture
+  TAP.words(g, p.title, S.W / 2, big ? 136 : 122, big ? 24 : 16, '#ffd23d', S.W - 170, 2);
+  TAP.words(g, p.text, S.W / 2, big ? 210 : 166, big ? 18 : 12, '#fff', S.W - 180, 3);
+  const n = p.actions.length, w = Math.min(210, Math.floor((S.W - 164 - (n - 1) * 10) / n)), x0 = (S.W - n * (w + 10) + 10) / 2;
+  p.actions.forEach((key, i) => {
+    const [label, act] = LINK_ACTIONS[key];
+    TAP.tap(g, { hit }, x0 + i * (w + 10), 206, w, 46, label, () => { sfx('confirm'); act(); }, { main: !i });
+  });
+}
 
 // ---------- per-frame device handling ----------
 // A pad that goes away in a run (flat battery, sleep, unplugged) while it holds a seat. Local play
 // pauses; online the seat goes to the CPU. Either way any device can take the seat back.
-const lostPads = new Set();
+// After a reload the browser hides a connected pad until one of its buttons is pressed, so only a pad
+// that this page has seen can be lost.
+const lostPads = new Set(), seenPads = new Set();
 function watchPads() {
+  I.devices().forEach(dev => seenPads.add(dev));
   if (app.screen !== 'game') { lostPads.clear(); return; }
   const account = app.role === 'banked' && app.authority ? app.authority.accountId() : null;
   const mine = app.role === 'banked' ? s => s.owner === account : mySeat();
   app.slots.forEach((s, i) => {
-    if (cpuSeat(s) || !mine(s) || !padGone(s.dev)) { lostPads.delete(s.dev); return; }
+    if (cpuSeat(s) || !mine(s) || !seenPads.has(s.dev) || !padGone(s.dev)) { lostPads.delete(s.dev); return; }
     if (lostPads.has(s.dev)) return;
     lostPads.add(s.dev);
     const name = devName(s.dev);
@@ -596,7 +798,7 @@ function takePauseMenu(d) {
 }
 function runLive() {
   if (app.screen !== 'game') return false;
-  const mode = app.role === 'guest' ? (app.snap && app.snap.mode) : (app.sim && app.sim.mode);
+  const run = app.role === 'guest' || app.role === 'banked' ? app.snap : app.sim, mode = run && run.mode;
   return mode === 'play' || mode === 'boss' || (!!mode && mode !== 'gameover' && mode !== 'victory');
 }
 function syncHub(state) {
@@ -641,10 +843,8 @@ function hubReady() {
   if (session && (session.kind === 'account' || session.kind === 'guest')) return true;
   return typeof window.SPROTO_COOP_REALTIME === 'function';
 }
-function startHub(item, dev) {
-  if (!window.NetHub) { toast('Hub client missing'); sfx('error'); return; }
-  if (!hubReady()) { toast('Hub session required — local play stays practice'); sfx('error'); return; }
-  sfx(item === 'JOIN HUB' ? 'open' : 'confirm');
+// A controller for a server match, in no room yet, with this device in a seat.
+function attachHub(dev) {
   app.role = 'banked';
   app.sim = null;
   app.snap = null;
@@ -653,6 +853,14 @@ function startHub(item, dev) {
   const refreshBalance = () => { const hub = window.CoopHub && window.CoopHub.session; if (hub && hub.refreshBalance) hub.refreshBalance(); };
   const ctl = NetHub.attach(app, { toast, accountId: app._hubPlayer || '', refreshBalance });
   ctl.claim(dev);
+  return ctl;
+}
+function startHub(item, dev) {
+  if (!window.NetHub) { toast('Hub client missing'); sfx('error'); return; }
+  if (!hubReady()) { toast('Hub session required — local play stays practice'); sfx('error'); return; }
+  sfx(item === 'JOIN HUB' ? 'open' : 'confirm');
+  const ctl = attachHub(dev);
+  app.queued = item === 'HUB QUICK';
   const job = item === 'HUB QUICK' ? ctl.quickQueue() : item === 'HUB ROOM' ? ctl.createRoom() : Promise.resolve();
   if (item === 'JOIN HUB') { showJoin('hub'); return; }
   job.catch(err => {
@@ -687,7 +895,7 @@ function openRoster(slot, dev) {
 function closeRoster() { app.roster = null; sfx('back'); }
 function confirmLobby() {
   if (app.role === 'banked') {
-    const ready = () => { if (app.authority) { app.authority.ready(); sfx('confirm'); } };
+    const ready = () => { if (app.authority) { app.authority.ready(); sfx('confirm'); toast('You are ready. Waiting for the others.'); } };
     if (storyQuery().story && !app.briefSeen) { openBriefing(ready); return; }
     ready();
     return;
@@ -718,7 +926,7 @@ function localDevicesInput() {
     }
     return;
   }
-  const owner = app.role === 'guest' ? app.myId : app.role === 'banked' && app.authority ? app.authority.accountId() : 0;
+  const owner = ownerId();
   // In a run these boxes read the battle keys: Space is a jump there, so it cancels like Jump does.
   const ask = app.screen === 'game' ? 'game' : 'menu';
   if (app.hub.confirming) {
@@ -744,7 +952,7 @@ function localDevicesInput() {
   if (app.controls) { controlsInput(devs); return; }
   if (app.radio && (app.screen!==app.radio.screen || (app.radio.dev!=='keys' && !devs.includes(app.radio.dev)))) app.radio=null;
   if (app.radio) { radioInput(devs); return; }
-  if (app.roster) { rosterInput(devs); return; }
+  if (app.roster && !app.cutOff) { rosterInput(devs); return; }
   const keysMenu = !!(app.pauseMenu && app.pauseMenu.dev === 'keys');
   if (keysMenu) {
     // Both keyboard layouts drive the menu as one device, so a shared Enter counts once.
@@ -766,6 +974,7 @@ function localDevicesInput() {
       if (p.d || p.r) { app.menu = (app.menu + 1) % n; sfx('move'); }
       if (p.ok || p.start) { snd('ensure'); chooseMenu(app.menu, d); return; }
     } else if (app.screen === 'lobby') {
+      if (app.cutOff) continue; // there is nobody to ask
       if (p.s && !p.back) {
         const editable = i >= 0 ? i : app.slots.findIndex(seat => cpuSeat(seat) && canEditSeat(seat));
         if (editable >= 0) { openRoster(editable, d); return; }
@@ -785,13 +994,13 @@ function localDevicesInput() {
         continue;
       }
       if (app.role === 'guest') {
-        if (i < 0 && (p.a || p.ok) && app.net) { app.net.send({ t: 'want', dev: d }); sfx('join'); }
+        if (i < 0 && (p.a || p.ok) && app.net) { wantSeat(d); sfx('join'); }
         if (i < 0 && I.isPad(d) && p.back) { leaveLobby(); return; }
         if (i >= 0) {
           if (p.l || p.r) pickLobby(i, 'fid', p.r ? 1 : -1);
           if (p.p) pickLobby(i, 'classId', 1);
           else if (p.u || p.d) pickLobby(i, 'weapon', p.d ? 1 : -1);
-          if (p.back) { app.net.send({ t: 'leave', dev: d }); sfx('leave'); }
+          if (p.back) { app.net?.send({ t: 'leave', dev: d }); sfx('leave'); }
         }
       } else {
         if (i < 0 && (p.a || p.ok)) { snd('ensure'); claimSlot('local', 0, d); continue; }
@@ -828,7 +1037,7 @@ function localDevicesInput() {
       // A pad can also press A: a fresh pad has nothing else to do here.
       if (i < 0 && (p.a || (I.isPad(d) && p.ok))) {
         if (app.role !== 'guest') claimSlot('local', 0, d);
-        else if (app.net) { app.net.send({ t: 'want', dev: d }); sfx('join'); }
+        else if (app.net) { wantSeat(d); sfx('join'); }
         I.latch(d); // the join press must not also swing or jump
       }
       const mode = app.role === 'guest' ? app.snap && app.snap.mode : app.sim && app.sim.mode;
@@ -841,16 +1050,24 @@ function localDevicesInput() {
         else if (p.ok || p.a) window.Story.cutsceneAdvance(app.story, 'next');
         return;
       }
-      if (p.start && over && app.role !== 'guest') {
-        // A lost run continues from the stage it ended on: the stage select opens there, not on
-        // the stage the run began from (when that stage is open to this player).
-        const reached = app.sim ? app.sim.stageIdx : -1;
-        if (mode === 'gameover' && reached >= 0 && P.isOpen(app.progress.get(), reached, app.settings.freePlay)) app.stageSel = reached;
-        app.screen = 'lobby'; app.sim = null; app.lobbyDirty = true; sfx('confirm'); return;
-      }
+      if (p.start && over && app.role !== 'guest') { backToLobby(); return; }
       if (I.isPad(d) && p.start) { openPauseMenu(d); return; }
     }
   }
+}
+// Game over or victory -> lobby, for a local run and the relay host.
+function backToLobby() {
+  // A lost run continues from the stage it ended on: the stage select opens there, not on
+  // the stage the run began from (when that stage is open to this player).
+  const reached = app.sim ? app.sim.stageIdx : -1;
+  if (app.sim && app.sim.mode === 'gameover' && P.isOpen(app.progress.get(), reached, app.settings.freePlay)) app.stageSel = reached;
+  app.screen = 'lobby'; app.sim = null; app.lobbyDirty = true; sfx('confirm');
+}
+// 9 twice on a keyboard, GOD MODE in the pause menu on touch.
+function toggleGod() {
+  if (app.role === 'banked' && app.authority) app.authority.command('god');
+  else if (app.role === 'guest') app.net && app.net.send({ t: 'god' });
+  else if (app.sim) S.toggleGod(app.sim);
 }
 // Lobby -> title (Esc on a keyboard, B on a pad that holds no slot).
 function leaveLobby() {
@@ -872,6 +1089,8 @@ function pauseMenuItems() {
   const game = app.screen === 'game';
   const items = [game ? 'RESUME' : 'BACK', 'SETTINGS'];
   if (game && F && F.ready() && app.hub.kind === 'account') items.push('SEND FEEDBACK'); // signed-in hub players only
+  // A keyboard presses 9 twice instead. Not in a server match: its God Mode run pays nothing.
+  if (PH.touch() && app.role !== 'banked' && runLive()) items.push('GOD MODE: ' + (app.view && app.view.god ? 'ON' : 'OFF'));
   return items.concat(sharedItems(), ['MAIN MENU', 'RETURN TO BAR']);
 }
 function openPauseMenu(dev) {
@@ -920,6 +1139,7 @@ function pauseMenuChoose(item) {
   }
   else if (item === 'CONTROLLER SETTINGS') openControls(m.dev);
   else if (item.startsWith('FULL SCREEN')) toggleFullscreen();
+  else if (item.startsWith('GOD MODE')) { toggleGod(); sfx('toggle'); }
   else if (item === 'MAIN MENU') toMainMenu(false);
   else if (item === 'RETURN TO BAR') { closePauseMenu(); requestHubReturn(runLive()); }
 }
@@ -957,10 +1177,12 @@ function closeRadio() { app.radio = null; sfx('back'); }
 const VOLUMES = [['MASTER', 'master'], ['MUSIC', 'music'], ['AMBIENCE', 'ambience'], ['SFX', 'sfx'], ['UI', 'ui']];
 function radioItems() {
   const i = app.radio.pad;
+  const zone = ['GAMEPAD ' + (i + 1) + ' DEAD ZONE: ' + Math.round(CC.get().dz[i] * 100) + '%'];
+  const last = PH.touch() && !I.devices().some(I.isPad); // no pad is connected to a phone in use
   return ['SOUND: ' + (aud('isMuted') ? 'OFF' : 'ON')]
     .concat(VOLUMES.flatMap(([name, bus]) => { const v = aud('volume', bus); return v === undefined ? [] : [name + ' VOLUME: ' + Math.round(v * 100) + '%']; }),
-      ['GAMEPAD ' + (i + 1) + ' DEAD ZONE: ' + Math.round(CC.get().dz[i] * 100) + '%'],
-      fsAvail() ? [fsLabel()] : [], ['CONTROLLER SETTINGS', 'BACK']);
+      last ? [] : zone, PH.settingsItems(), window.TouchControls ? window.TouchControls.settingsItems() : [],
+      fsAvail() ? [fsLabel()] : [], ['CONTROLLER SETTINGS'], last ? zone : [], ['BACK']);
 }
 function adjustRadioZone(dir, wrap) {
   const i = app.radio.pad,
@@ -978,6 +1200,7 @@ function radioNudge(i, dir, wrap) {
     snd('volume', vol[1], (v > 10 ? (wrap ? 0 : 10) : Math.max(0, v)) / 10);
     sfx('tick');
   } else if (item.includes('DEAD ZONE')) adjustRadioZone(dir, wrap);
+  else if (PH.choose(item, dir) || (window.TouchControls && window.TouchControls.choose(item, dir))) sfx('tick');
   else return false;
   return true;
 }
@@ -1147,7 +1370,7 @@ function joinPadInput() {
       return;
     }
     if (p.u || p.d || p.l || p.r || p.a) {
-      const r = PadMap.editCode(code.value, app.joinCursor, { u: p.u, d: p.d, l: p.l, r: p.r, del: p.a }, CODE_ALPHABET, code.maxLength);
+      const r = PadMap.editCode(code.value, app.joinCursor, { u: p.u, d: p.d, l: p.l, r: p.r, del: p.a }, CODE_ALPHABET, joinLength());
       code.value = r.value; app.joinCursor = r.cursor; sfx('type');
       code.focus();
       code.setSelectionRange(r.cursor, Math.min(r.value.length, r.cursor + 1));
@@ -1175,49 +1398,126 @@ function chooseMenu(k, dev) {
   else if (item === 'HUB QUICK' || item === 'HUB ROOM' || item === 'JOIN HUB') startHub(item, dev);
 }
 
+// ---------- entering a room by its code ----------
+// The join dialog, a rejoin and any other code handed to the game all come through here; no dialog
+// has to be open. kind: 'practice' (the relay, 4 characters) or 'hub' (a server match, 12).
+// Resolves true when the join went out (relay) or went through (hub), and false when it failed and
+// the player has been told. A player who goes back to a server room gets the same devices.
+function enterRoom({ kind, code, name }) {
+  if (kind !== 'hub') {
+    const asked = me.ask(code), from = app.screen, go = () => { joinOnline(code, name || 'Guest'); return true; };
+    return asked ? asked.then(() => app.screen === from && go()) : Promise.resolve(go()); // unless the player went elsewhere
+  }
+  const back = app.hubBack && app.hubBack.code === code ? app.hubBack : null;
+  if (app.role !== 'banked' || !app.authority) {
+    if (!window.NetHub || !hubReady()) {
+      if (app.role === 'banked' || app.screen === 'join') { app.role = 'local'; app.screen = 'title'; }
+      if (back) tryLater('hub', code); else toast('Hub session required — local play stays practice');
+      sfx('error');
+      return Promise.resolve(false);
+    }
+    dropLink();
+    const here = back ? back.devs.filter(dev => !padGone(dev)) : [];
+    attachHub(here[0] || 'k1');
+    here.slice(1).forEach(dev => app.authority.claim(dev));
+  }
+  app.queued = false;
+  const ctl = app.authority;
+  return ctl.joinCode(code).then(() => { app.hubBack = null; return true; }, err => {
+    const why = (err && err.message) || 'Room not found', gone = /(room|match).(not.found|ended|expired|finished)/i.test((err && err.code) + ' ' + why); // a sign-in can end too
+    const mine = app.authority === ctl && !ctl.view().matchId; // not when the player has left
+    if (mine) { // close the socket the lookup opened, and leave the server role
+      ctl.leave(); app.authority = null; app.role = 'local'; app.screen = 'title';
+    }
+    // A hub that is dark or of another version was let go before this (attach in net-hub.js).
+    if (!gone && (mine || (!app.authority && app.screen === 'title' && /dark|version/i.test(why)))) tryLater('hub', code, why);
+    else toast(back && gone ? 'That room is closed now' : why);
+    sfx('error');
+    return false;
+  });
+}
+// Not now, for a reason that can pass (no network, a full room): the code stays in the join dialog.
+function tryLater(kind, code, why = '') {
+  showJoin(kind, code);
+  joinError.textContent = (/full/i.test(why) ? 'That room is full.' : /dark|version/i.test(why) ? why + '.' : 'Could not join just now.') + ' Your code is kept: try again in a moment.';
+  joinError.hidden = false;
+}
+
 // ---------- join dialog (DOM) ----------
-const joinBox = document.getElementById('join');
-function showJoin(kind) {
+const joinBox = document.getElementById('join'), codeField = document.getElementById('code'), joinError = document.getElementById('joinError');
+const joinLength = () => (app.joinKind === 'hub' ? 12 : 4);
+// A code as people send it: spaces, dashes and lower case are fine.
+const tidyCode = text => text.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, joinLength());
+let codeWas = '';
+function showJoin(kind, given = '') {
   app.joinKind = kind === 'hub' ? 'hub' : 'practice';
   joinBox.hidden = false; app.screen = 'join';
-  const code = document.getElementById('code');
+  const code = codeField, length = joinLength();
   const title = document.getElementById('joinTitle');
   const note = document.getElementById('joinNote');
-  code.maxLength = app.joinKind === 'hub' ? 12 : 4;
-  code.minLength = code.maxLength;
-  code.pattern = '[A-HJ-NP-Za-hj-np-z2-9]{' + code.maxLength + '}';
-  code.title = 'Enter the '+code.maxLength+' letters or digits from the room code.';
-  code.setCustomValidity('');
-  code.value = app.joinKind === 'hub' ? '' : (new URLSearchParams(location.search).get('room') || '');
+  // Longer than the code, or the browser cuts a pasted ABCD-EFGH-JKLM before tidyCode sees it.
+  code.maxLength = 64;
+  code.minLength = length;
+  code.pattern = '[A-HJ-NP-Za-hj-np-z2-9]{' + length + '}';
+  code.title = 'Enter the '+length+' letters or digits from the room code.';
+  code.setCustomValidity(''); joinError.hidden = true;
+  code.value = codeWas = tidyCode(given || (app.joinKind !== 'hub' && launchOptions.get('room')) || '');
+  // The low layout has no room for the labels.
+  code.placeholder = PH.touch() ? 'ROOM CODE' : ''; document.getElementById('name').placeholder = PH.touch() ? 'NAME' : 'Guest';
   if (title) title.textContent = app.joinKind === 'hub' ? 'JOIN HUB ROOM' : 'JOIN ONLINE';
   if (note) note.textContent = app.joinKind === 'hub' ? '12-character code. It finds the match. It does not sign you in.' : 'Practice relay. No Tickets.';
-  app.joinCursor = Math.min(code.value.length, code.maxLength - 1);
+  app.joinCursor = Math.min(code.value.length, length - 1);
   const padHint = document.getElementById('joinPad');
   if (padHint) padHint.hidden = !I.devices().some(I.isPad);
+  placeJoin();
   code.focus();
 }
-document.getElementById('code').addEventListener('input', e=>{ e.target.setCustomValidity(''); sfx('type'); });
+// A phone's keyboard covers half of the screen without resizing the page: the dialog keeps to the
+// part that is left, in one row when that is low and wide.
+const inSight = window.visualViewport;
+function placeJoin() {
+  if (joinBox.hidden) return;
+  const on = !!inSight && PH.touch(), px = n => (on ? Math.round(n) + 'px' : '');
+  Object.assign(joinBox.style, on ? { top: px(inSight.offsetTop), left: px(inSight.offsetLeft), width: px(inSight.width), height: px(inSight.height), right: 'auto', bottom: 'auto' }
+    : { top: '', left: '', width: '', height: '', right: '', bottom: '' });
+  joinBox.classList.toggle('touch', on);
+  joinBox.classList.toggle('low', on && inSight.height < 260 && inSight.width > 540);
+}
+if (inSight) for (const type of ['resize', 'scroll']) inSight.addEventListener(type, placeJoin);
+codeField.addEventListener('input', e => {
+  codeField.setCustomValidity(''); joinError.hidden = true; sfx('type');
+  // One more letter in a full field is not taken, as with a maxlength of the code's size.
+  const extra = e.inputType === 'insertText' && codeWas.length === joinLength() && codeField.value.length > codeWas.length;
+  const want = extra ? codeWas : tidyCode(codeField.value);
+  // A phone keyboard may still be composing the word: leave plain letters alone until it is done.
+  if (want !== (e.isComposing ? codeField.value.toUpperCase() : codeField.value)) {
+    const atEnd = codeField.selectionStart >= codeField.value.length, at = codeField.selectionStart;
+    codeField.value = want;
+    if (!atEnd) codeField.setSelectionRange(at, at);
+  }
+  codeWas = codeField.value;
+});
+// By touch the dialog says what is wrong itself: the browser's bubble hides behind the keyboard.
+codeField.addEventListener('invalid', e => {
+  if (!PH.touch()) return;
+  e.preventDefault();
+  const odd = Array.from(tidyCode(codeField.value)).find(ch => !CODE_ALPHABET.includes(ch));
+  joinError.textContent = odd ? 'Codes have no ' + odd + '. Check the code.' : 'Enter all ' + joinLength() + ' characters of the room code.';
+  joinError.hidden = false; codeField.focus(); sfx('error');
+});
 document.getElementById('joinForm').addEventListener('submit', e => {
   e.preventDefault();
-  const code = document.getElementById('code').value.trim().toUpperCase(), name = document.getElementById('name').value.trim() || 'Guest';
-  const len=app.joinKind==='hub'?12:4, field=document.getElementById('code');
+  const code = tidyCode(codeField.value), name = document.getElementById('name').value.trim() || 'Guest';
+  const len = joinLength();
   if (code.length!==len || Array.from(code).some(ch=>!CODE_ALPHABET.includes(ch))) {
-    field.setCustomValidity('Enter the '+len+'-character room code.'); field.reportValidity(); field.focus(); sfx('error'); return;
+    codeField.setCustomValidity('Enter the '+len+'-character room code.'); codeField.reportValidity(); codeField.focus(); sfx('error'); return;
   }
-  hideJoin(); snd('ensure'); sfx('confirm');
-  if (app.joinKind === 'hub' && app.authority) {
-    const ctl = app.authority;
-    ctl.joinCode(code).catch(err => {
-      toast((err && err.message) || 'Room not found'); sfx('error');
-      if (app.authority !== ctl) return; // already let go (a dark hub, or the player left)
-      if (!ctl.view().matchId) {
-        // A wrong code: close the socket the lookup opened, and leave the server role.
-        ctl.leave(); app.authority = null; app.role = 'local'; app.screen = 'title';
-      }
-    });
+  if (app.joinKind === 'hub' && !app.authority && !hubReady()) { // after a reload the sign-in may still be on its way
+    joinError.textContent = 'Not signed in to the hub yet. Try again in a moment.'; joinError.hidden = false; sfx('error');
     return;
   }
-  joinOnline(code, name);
+  hideJoin(); snd('ensure'); sfx('confirm');
+  enterRoom({ kind: app.joinKind, code, name });
 });
 document.getElementById('cancelJoin').addEventListener('click', () => {
   hideJoin(); app.screen = 'title'; sfx('back');
@@ -1287,9 +1587,7 @@ function onKeyDown(e) {
   if ((e.code === 'Digit9' || e.code === 'Numpad9') && !e.repeat && app.screen === 'game') {
     if (e.timeStamp - lastNine <= 750) {
       lastNine = -Infinity;
-      if (app.role === 'banked' && app.authority) app.authority.command('god');
-      else if (app.role === 'guest') app.net && app.net.send({ t: 'god' });
-      else if (app.sim) S.toggleGod(app.sim);
+      toggleGod();
     } else lastNine = e.timeStamp;
   } else if (!e.repeat) lastNine = -Infinity;
   if (e.code === 'Escape' && app.screen === 'brief') { closeBrief(true); return; }
@@ -1312,6 +1610,7 @@ addEventListener('keydown', onKeyDown);
 // ---------- drawing screens ----------
 const T = R.text;
 const padUI = () => I.lastKind() === 'pad'; // the last device used picks the prompts
+const TAP = PierMenus.phone; // the large buttons and texts for a finger
 function drawTitle() {
   PierMenus.title(
     g,
@@ -1342,16 +1641,34 @@ const lobbyUI = {
   selectFighter,
   bankedPayLine,
   sfx,
+  shareCode,
   practiceTag: 'PRACTICE — NO TICKETS'
 };
+// SHARE CODE on the crew board. A browser shares or copies only inside the tap's own handler.
+function shareCode() {
+  const code = app.code, nav = navigator;
+  if (!code) return;
+  sfx('confirm');
+  const copy = () => {
+    const show = () => toast('Room code: ' + code);
+    try { nav.clipboard.writeText(code).then(() => toast('Code copied: ' + code), show); } catch (err) { show(); }
+  };
+  if (!nav.share) { copy(); return; }
+  const data = { title: 'Sproto Coop Battle', text: 'Join my Sproto Coop Battle room. Code: ' + code };
+  // The ?room= link opens the join dialog of the practice relay, so a hub code goes without it.
+  if (code.length === 4) data.url = location.origin + location.pathname + '?room=' + code;
+  try { nav.share(data).catch(err => { if (!err || err.name !== 'AbortError') copy(); }); } catch (err) { copy(); }
+}
 
 function drawLobby() {
   if (window.PartyPicker) PartyPicker.draw(g, app, lobbyUI);
   else {
     T(g, 'LOADING PARTY…', S.W / 2, S.H / 2, 9, '#fff', 'center');
     if (app.partyLoadFailed) {
+      const again = () => { app.partyLoadFailed = false; app.partyLoading = false; };
+      if (PH.touch()) { TAP.tap(g, { hit }, 220, 200, 200, 56, 'TAP TO RETRY', again, { main: true, size: 12 }); return; }
       T(g, 'CLICK TO RETRY', S.W / 2, S.H / 2 + 26, 7, '#ffd23d', 'center');
-      hit(200, 149, 240, 90, () => { app.partyLoadFailed = false; app.partyLoading = false; });
+      hit(200, 149, 240, 90, again);
     }
   }
 }
@@ -1424,7 +1741,7 @@ function drawGame() {
   let banked = null;
   if (app.role === 'banked') {
     banked = app.authority ? app.authority.view() : null;
-    if (!banked || !banked.snapshot) return;
+    if (!banked || !banked.snapshot) { app.view = null; return; } // drawLinkPanel says why
     noteStory(banked.snapshot);
     snap = lerpSnap(banked.prevSnapshot, banked.snapshot, (performance.now() - banked.snapAt) / (banked.snapGap || 100));
   } else if (app.role === 'guest') {
@@ -1459,35 +1776,48 @@ function drawGame() {
   if (over && !cut) {
     let why = String((snap.banner && snap.banner.sub) || '').replace(' · press START', '');
     if (snap.mode === 'gameover' && app.story && app.story.sting) why = (why ? why + ' · ' : '') + app.story.sting;
+    if (PH.touch()) TAP.summary(g, { hit }, app.summary.sum, { why, local: mine, best: app.summary.res.best, newBest: app.summary.res.newBest, god: app.godSeen,
+      wait: app.role === 'guest' ? 'WAITING FOR THE HOST' : '', lobby: app.role === 'guest' || app.role === 'banked' ? null : backToLobby, practice: banked && banked.offerPractice ? abandonBanked : null });
     const menuKey = (padUI() ? 'VIEW' : 'ESC') + ': MENU';
     const prompt = app.role === 'guest' ? 'WAITING FOR THE HOST · ' + menuKey : app.role === 'banked' ? menuKey : (padUI() ? 'START' : I.Controls.startLabel('k1')) + ': BACK TO THE LOBBY · ' + menuKey;
-    R.drawSummary(g, app.summary.sum, { why, prompt, local: mine, best: app.summary.res.best, newBest: app.summary.res.newBest, god: app.godSeen, blink: Math.floor(app.t / 30) % 2 });
+    if (!PH.touch()) R.drawSummary(g, app.summary.sum, { why, prompt, local: mine, best: app.summary.res.best, newBest: app.summary.res.newBest, god: app.godSeen, blink: Math.floor(app.t / 30) % 2 });
   }
   if (app.role === 'banked' && banked) {
-    T(g, banked.payout || bankedPayLine(), S.W / 2, 46, 6, '#ffd23d', 'center'); // under the player panels
+    T(g, banked.payout || bankedPayLine(), S.W / 2, 46, PH.compact() ? 8 : 6, '#ffd23d', 'center'); // under the player panels
     const note = banked.background ? 'TAB IN BACKGROUND — MATCH CONTINUES' : banked.held ? 'YOUR INPUTS ARE HELD — MATCH CONTINUES' : banked.phase === 'reconnecting' ? (banked.restarting ? 'SERVER RESTARTING — RECONNECTING' + (banked.resumeMs > 0 ? ' IN ' + Math.ceil(banked.resumeMs / 1000) + 's' : '…') : 'RECONNECTING ' + Math.ceil((banked.reconnectMs || 0) / 1000) + 's — NOT A LOCAL HOST') : banked.stalledMs > 0 ? 'NO SIGNAL FROM THE SERVER. WAITING ' + Math.floor(banked.stalledMs / 1000) + 's' : '';
     if (note) drawNote(note);
-    if (banked.offerPractice) T(g, 'START BEGINS A NEW PRACTICE RUN', S.W / 2, 88, 6, '#fff', 'center');
+    // By touch the link panel and the end of the run have a button for it.
+    if (banked.offerPractice && !PH.touch()) T(g, 'START BEGINS A NEW PRACTICE RUN', S.W / 2, 88, 6, '#fff', 'center');
   } else if (app.paused && !app.pauseMenu) { g.fillStyle = 'rgba(0,0,0,.5)'; g.fillRect(0, 0, S.W, S.H); T(g, 'PAUSED', S.W / 2, S.H / 2, 20, '#fff', 'center'); }
   if (app.role === 'guest' && performance.now() - app.snapAt > STALL_MS) drawNote('NO SIGNAL FROM THE HOST. WAITING ' + Math.floor((performance.now() - app.snapAt) / 1000) + 's');
   const free = app.slots.some(cpuSeat);
-  if (free && !over && Math.floor(app.t / 40) % 2) T(g, padUI() ? 'PRESS A TO JOIN' : 'PRESS ATTACK TO JOIN', S.W / 2, S.H - 30, 6, '#7aff8a', 'center');
-  if (app.code) T(g, 'ROOM ' + app.code, S.W - 6, S.H - 6, 6, '#7aff8a', 'right');
+  if (free && !over && !PH.touch() && Math.floor(app.t / 40) % 2) T(g, padUI() ? 'PRESS A TO JOIN' : 'PRESS ATTACK TO JOIN', S.W / 2, S.H - 30, 6, '#7aff8a', 'center');
+  // One finger player: the offer is for the WASD side, whose attack button reads JOIN meanwhile.
+  if (free && !over && PH.touch() && nextCrewDevice() === 'k1' && Math.floor(app.t / 40) % 2) T(g, 'TAP JOIN TO PLAY', S.W / 2, S.H - 26, 12, '#7aff8a', 'center');
+  // The touch controls have the lower corners.
+  if (app.code && !PH.touch()) T(g, 'ROOM ' + app.code, S.W - 6, S.H - 6, 6, '#7aff8a', 'right');
+  else if (app.code && !over) T(g, 'ROOM ' + app.code, S.W / 2, S.H - 7, 8, '#7aff8a', 'center');
 }
 
 // A strip under the player panels for the state of the connection.
 const STALL_MS = 1500;
-function drawNote(note) { g.fillStyle = 'rgba(0,0,0,.75)'; g.fillRect(0, 64, S.W, 16); T(g, note, S.W / 2, 72, 6, '#ffd23d', 'center'); }
+function drawNote(note) {
+  if (PH.compact()) { TAP.message(g, note, 62); return; }
+  g.fillStyle = 'rgba(0,0,0,.75)'; g.fillRect(0, 64, S.W, 16); T(g, note, S.W / 2, 72, 6, '#ffd23d', 'center');
+}
 function drawCallout(line) {
-  const rows = wrapStory(line.text, 7, S.W - 40);
+  const big = PH.compact(), tall = TAP.stacked(), size = tall ? 14 : big ? 10 : 7, step = tall ? 19 : big ? 15 : 12;
+  // In landscape the MENU button of the touch controls has the right end of the strip.
+  const w = PH.touch() && !tall ? S.W - 96 : S.W - 24;
+  const rows = wrapStory(line.text, size, w - 16);
   // Between the player panels and the stage banner (from y 138), clear of the boss's head.
   const head = [line.cap, line.name && line.name.toUpperCase()].filter(Boolean).join('  ·  ');
-  const h = 12 + (head ? 12 : 0) + rows.length * 12, y = 66;
-  g.fillStyle = 'rgba(8,6,16,.92)'; g.fillRect(12, y, S.W - 24, h);
+  const h = 12 + ((head ? 1 : 0) + rows.length) * step, y = 66;
+  g.fillStyle = 'rgba(8,6,16,.92)'; g.fillRect(12, y, w, h);
   g.fillStyle = line.color || '#ffd23d'; g.fillRect(12, y, 3, h);
-  let yy = y + 11;
-  if (head) { T(g, head, 24, yy, 6, line.color || '#ffd23d', 'left', S.W - 40); yy += 12; }
-  rows.forEach(row => { T(g, row, 24, yy, 7, '#fff', 'left', S.W - 40); yy += 12; });
+  let yy = y + 5 + step / 2;
+  if (head) { T(g, head, 24, yy, big ? size : 6, line.color || '#ffd23d', 'left', w - 16); yy += step; }
+  rows.forEach(row => { T(g, row, 24, yy, size, '#fff', 'left', w - 16); yy += step; });
 }
 function drawStoryFx(snap, over, cut) {
   try { drawStoryFxNow(snap, over, cut); } catch (err) { console.warn('[story]', err); }
@@ -1497,8 +1827,8 @@ function drawStoryFxNow(snap, over, cut) {
   if (seen && seen.flicker && !calm.matches) { g.fillStyle = 'rgba(255,250,240,.22)'; g.fillRect(0, 0, S.W, S.H); }
   if (seen && seen.orbit && !cut) {
     g.fillStyle = 'rgba(4,6,18,.78)'; g.fillRect(0, 0, S.W, S.H);
-    T(g, 'A PRESS. A LEDGER.', S.W / 2, S.H / 2 - 8, 10, '#d2c4ff', 'center');
-    T(g, 'NO FACE. NO NAME.', S.W / 2, S.H / 2 + 14, 8, '#fff', 'center');
+    T(g, 'A PRESS. A LEDGER.', S.W / 2, S.H / 2 - 8, PH.compact() ? 14 : 10, '#d2c4ff', 'center');
+    T(g, 'NO FACE. NO NAME.', S.W / 2, S.H / 2 + 14, PH.compact() ? 12 : 8, '#fff', 'center');
   }
   if (cut) { drawCutscene(); return; }
   if (!over && seen && seen.line) drawCallout(seen.line);
@@ -1507,6 +1837,13 @@ function drawCutscene() {
   const card = window.Story && window.Story.card(app.story);
   if (!card) return;
   say((card.name ? card.name + ': ' : '') + card.text);
+  const go = how => () => { sfx('story'); window.Story.cutsceneAdvance(app.story, how); };
+  const take = index => () => { app.story.cutscene.choice = index; window.Story.cutsceneAdvance(app.story, 'next'); };
+  if (PH.touch()) {
+    TAP.page(g, { hit }, { name: card.name, color: card.color, text: card.text, choices: card.choice ? [['WALK OUT', take(0)], ['THE BAR', take(1)]] : null,
+      next: card.choice ? null : ['NEXT', go('next'), 'Next'], skip: card.choice ? ['END THE SCENE', go('skip'), 'Finish'] : [card.revealed ? 'SKIP AHEAD' : 'SKIP TO THE REVEAL', go('skip'), 'Skip ahead'] });
+    return;
+  }
   g.fillStyle = '#0a0816'; g.fillRect(0, 0, S.W, S.H); // the whole view, so no player panel shows cut in half
   g.fillStyle = '#ffd23d'; g.fillRect(24, 28, S.W - 48, 3);
   const rows = wrapStory(card.text, 8, S.W - 80);
@@ -1519,12 +1856,12 @@ function drawCutscene() {
       g.fillStyle = card.choiceAt === index ? '#ffd23d' : '#241c38';
       g.fillRect(x, 250, 120, 22);
       T(g, label, x + 60, 261, 7, card.choiceAt === index ? '#1a1208' : '#fff', 'center');
-      hit(x, 250, 120, 22, () => { app.story.cutscene.choice = index; window.Story.cutsceneAdvance(app.story, 'next'); }, null, label);
+      hit(x, 250, 120, 22, take(index), null, label);
     });
     T(g, 'LEFT / RIGHT CHOOSES  ·  ATTACK CONFIRMS', S.W / 2, 292, 6, '#c8c6e0', 'center');
   }
-  else hit(200, 286, 240, 40, () => { sfx('story'); window.Story.cutsceneAdvance(app.story, 'next'); }, null, 'Next');
-  hit(24, 330, S.W - 48, 24, () => { sfx('story'); window.Story.cutsceneAdvance(app.story, 'skip'); }, null, card.choice ? 'Finish' : 'Skip ahead');
+  else hit(200, 286, 240, 40, go('next'), null, 'Next');
+  hit(24, 330, S.W - 48, 24, go('skip'), null, card.choice ? 'Finish' : 'Skip ahead');
   T(g, card.choice ? 'START ENDS THE SCENE' : 'ATTACK NEXT  ·  START SKIPS ' + (card.revealed ? 'AHEAD' : 'TO THE REVEAL'), S.W / 2, S.H - 46, 6, '#ffd23d', 'center');
 }
 function drawBrief() {
@@ -1532,6 +1869,12 @@ function drawBrief() {
   if (!brief) return;
   const row = brief.rows[brief.index];
   if (row) say((row.name ? row.name + ': ' : '') + row.text);
+  const go = how => { window.Story.advanceBrief(app.brief, how); if (app.brief && app.brief.done) closeBrief(false); };
+  if (PH.touch()) {
+    TAP.page(g, { hit }, { head: 'THE BAR IS CLOSED', sub: 'SAME FLOORS. WRONG LIGHT.', name: row && row.name, color: row && row.color, text: row ? row.text : '', foot: (brief.index + 1) + ' / ' + brief.rows.length,
+      next: ['NEXT', () => { sfx('story'); go('next'); }, 'Next'], skip: ['SKIP', () => { sfx('confirm'); go('skip'); }, 'Skip briefing'], back: ['BACK', () => closeBrief(true), 'Back'] });
+    return;
+  }
   g.fillStyle = '#100c1c'; g.fillRect(0, 0, S.W, S.H);
   g.fillStyle = '#ffd23d'; g.fillRect(0, 0, S.W, 3);
   T(g, 'THE BAR IS CLOSED', S.W / 2, 36, 12, '#ffd23d', 'center');
@@ -1540,7 +1883,6 @@ function drawBrief() {
   wrapStory(row ? row.text : '', 8, S.W - 80).forEach((text, i) => T(g, text, S.W / 2, 140 + i * 18, 8, '#fff', 'center', S.W - 80));
   T(g, (brief.index + 1) + ' / ' + brief.rows.length, S.W / 2, 250, 7, '#c8c6e0', 'center');
   T(g, padUI() ? 'A NEXT  ·  START SKIPS  ·  B BACK' : 'ATTACK NEXT  ·  ENTER SKIPS  ·  ESC BACK', S.W / 2, 300, 7, '#ffd23d', 'center');
-  const go = how => { window.Story.advanceBrief(app.brief, how); if (app.brief && app.brief.done) closeBrief(false); };
   // Over the words of the line above.
   hit(165, 270, 110, 42, () => go('next'), null, 'Next');
   hit(275, 270, 110, 42, () => go('skip'), null, 'Skip briefing');
@@ -1590,8 +1932,14 @@ function drawRadioSettings() {
 function drawMenuButton() {
   if (app.pauseMenu || app.controls || app.roster || MENU_SCREENS.indexOf(app.screen) < 0) return;
   const game = app.screen === 'game';
+  if (PH.touch() && (game || PH.compact())) {
+    // The touch controls have their own MENU button during a run; this one is for before and after.
+    const mode = game && app.view ? app.view.mode : '', cut = app.story && app.story.cutscene && !app.story.cutscene.done;
+    if (!game || !app.view || ((mode === 'gameover' || mode === 'victory') && !cut)) TAP.menuButton(g, { hit }, () => openPauseMenu('keys'));
+    return;
+  }
   if (game && matchMedia('(pointer: fine)').matches && performance.now() - app.mouseAt > 3000) return; // in a run only while the mouse is used
-  const label = (padUI() ? 'VIEW' : game ? 'ESC' : 'TAB') + ' MENU', w = label.length * 5 + 10, x = S.W - w - 2, y = game ? 54 : 1;
+  const label = (padUI() ? 'VIEW ' : PH.touch() ? '' : game ? 'ESC ' : 'TAB ') + 'MENU', w = label.length * 5 + 10, x = S.W - w - 2, y = game ? 54 : 1;
   g.fillStyle = 'rgba(10,8,22,.85)'; g.fillRect(x, y, w, 12);
   g.strokeStyle = '#ffd23d'; g.lineWidth = 1; g.strokeRect(x + 0.5, y + 0.5, w - 1, 11);
   T(g, label, x + w / 2, y + 6, 5, '#ffd23d', 'center');
@@ -1600,6 +1948,7 @@ function drawMenuButton() {
 // A yes / no question in the style of the RETURN TO THE BAR? box, with mouse buttons.
 function drawConfirm(title, yes, no) {
   modal();
+  if (PH.touch()) { TAP.ask(g, { hit }, title, yes, no); return; }
   g.fillStyle = 'rgba(10,8,22,.97)'; g.fillRect(48, 140, S.W - 96, 72);
   g.fillStyle = '#ffd23d'; g.fillRect(48, 140, S.W - 96, 3);
   T(g, title, S.W / 2, 156, 10, '#ffd23d', 'center');
@@ -1614,6 +1963,7 @@ function drawControls() {
   const c = app.controls, d = CTRL_TABS[c.tab], pad = I.isPad(d), rows = controlsRows(), cfg = CC.get();
   if (c.row >= rows.length) c.row = rows.length - 1;
   modal();
+  if (PH.compact()) { drawControlsPhone(c, d, pad, rows, cfg); return; }
   g.fillStyle = '#0a0816'; g.fillRect(0, 0, S.W, S.H);
   g.fillStyle = '#ffd23d'; g.fillRect(0, 0, S.W, 3);
   T(g, 'CONTROLLER SETTINGS', 12, 16, 12, '#ffd23d');
@@ -1654,6 +2004,22 @@ function drawControls() {
     : pad && !CC.padPresent(+d.slice(2)) ? devName(d) + ' IS NOT CONNECTED. PRESS ANY BUTTON ON IT.' : c.msg;
   if (msg) T(g, msg, S.W / 2, 300, 7, c.cap ? '#ff8a8a' : '#7aff8a', 'center', S.W - 24);
   T(g, padUI() ? 'UP/DOWN CHOOSE · LEFT/RIGHT DEVICE · A CHANGE · B BACK' : 'UP/DOWN CHOOSE · LEFT/RIGHT DEVICE · ENTER / ATTACK CHANGE · ESC BACK', S.W / 2, 340, 6, '#c8c6e0', 'center');
+}
+
+// The same bindings for a finger: tap an action, then press the key or pad button to give it.
+function drawControlsPhone(c, d, pad, rows, cfg) {
+  const list = pad ? cfg.pads[+d.slice(2)] : cfg.keys[d], turn = (i, dir) => { c.row = i; nudgeDeadzone(dir, false); };
+  TAP.bindings(g, { hit }, {
+    tabs: CTRL_TABS.map((t, i) => ({ name: devName(t), on: i === c.tab, pick: () => { c.tab = i; c.row = 0; c.cap = null; c.msg = ''; } })),
+    rows: rows.map((r, i) => ({
+      name: r === 'back' ? 'BACK' : r === 'reset' ? 'RESET TO DEFAULTS' : r === 'dz' ? 'DEAD ZONE ' + Math.round(cfg.dz[+d.slice(2)] * 100) + '%' : ACTION_NAMES[r].replace(/ \/ .*/, ''),
+      label: ACTION_NAMES[r] ? 'Rebind ' + ACTION_NAMES[r] : r === 'back' ? 'Back to menu' : r === 'reset' ? 'Reset bindings' : 'Adjust dead zone',
+      keys: ACTION_NAMES[r] ? (list[r] || []).slice(0, 2).map(b => bindLabel(d, b)).join(' ') || 'NONE' : '',
+      capping: !!c.cap && c.cap.action === r, act: () => { c.row = i; controlsChoose(r); }, nudge: r === 'dz' ? dir => turn(i, dir) : null,
+    })),
+    note: c.cap ? 'PRESS THE NEW ' + (pad ? 'BUTTON' : 'KEY') + ' FOR ' + ACTION_NAMES[c.cap.action] : pad && !CC.padPresent(+d.slice(2)) ? devName(d) + ' IS NOT CONNECTED. PRESS ANY BUTTON ON IT.' : c.msg,
+    info: 'FOR A KEYBOARD OR PAD CONNECTED TO THIS PHONE',
+  });
 }
 
 // ---------- main loop ----------
@@ -1702,7 +2068,12 @@ function frameStep(now) {
   const density = cv.width / S.W;
   g.setTransform(density, 0, 0, density, 0, 0); g.imageSmoothingEnabled = false;
   g.fillStyle = '#000'; g.fillRect(0, 0, S.W, S.H);
-  if (app.screen === 'loading') {
+  if (app.screen === 'loading' && PH.touch()) {
+    T(g, app.loadErr ? 'COULD NOT LOAD ART' : 'LOADING SPROTOS…', S.W / 2, S.H / 2 - 20, 18, '#fff', 'center');
+    if (app.loadErr) TAP.tap(g, { hit }, 200, 200, 240, 60, 'TAP TO RETRY', bootAssets, { main: true, size: 14 });
+    else { g.fillStyle = '#3a3558'; g.fillRect(120, S.H / 2 + 16, 400, 12); g.fillStyle = '#ffd23d'; g.fillRect(120, S.H / 2 + 16, 400 * (app.loadK || 0), 12); }
+  }
+  else if (app.screen === 'loading') {
     T(g, app.loadErr ? 'COULD NOT LOAD ART' : 'LOADING SPROTOS…', S.W / 2, S.H / 2 - 8, 10, '#fff', 'center');
     if (!app.loadErr && storyQuery().story && window.Story) T(g, window.Story.loadingLine(), S.W / 2, S.H / 2 - 26, 7, '#7aff8a', 'center', S.W - 40);
     g.fillStyle = '#3a3558'; g.fillRect(170, S.H / 2 + 16, 300, 6);
@@ -1715,30 +2086,58 @@ function frameStep(now) {
   else if (app.screen === 'stages') drawStages();
   else if (app.screen === 'game') drawGame();
   if (!app.controls && (app.screen==='game' || app.hub.kind==='account' || app.hub.kind==='guest')) drawHubStatus();
-  drawMenuButton();
+  const cut = linkPanel(now);
+  app.cutOff = !!cut;
+  if (cut) drawLinkPanel(cut); else { saidPanel = ''; drawMenuButton(); }
+  if (app.role === 'banked' && app.authority && app.msgT < 30 && waiting(app.authority.view())) { app.msg = app.queued ? 'Finding a server run…' : 'Opening the server room…'; app.msgT = 30; }
   if (app.pauseMenu) drawPauseMenu();
   if (app.radio) drawRadioSettings();
   if (app.controls) drawControls();
   if (app.confirmMain) drawConfirm('LEAVE THE RUN FOR THE MAIN MENU?', () => toMainMenu(true), () => { app.confirmMain = false; sfx('back'); });
-  // Touch menus work, but a fight needs keys or a pad: say so on every screen before and in a run.
-  const touch = app.msgT <= 0 && touchOnly();
-  if (app.msgT > 0 || touch) {
+  if (app.msgT > 0) {
     app.msgT -= dt * 60 / 1000;
-    if (!app.radio && !app.controls && !app.pauseMenu && !app.roster) {
+    if (cut) { /* its panel says what is going on */ }
+    else if (PH.compact()) {
+      // Clear of the buttons on every screen; in a run between the two thumbs.
+      if (!app.radio && !app.controls && !app.pauseMenu && !app.roster) TAP.message(g, app.msg, { title: 94, join: 94, lobby: 244, stages: 278, game: 300 }[app.screen] || 262, app.screen === 'game' ? 300 : 640);
+    } else if (!app.radio && !app.controls && !app.pauseMenu && !app.roster) {
       // The title menu fills the lower screen, so its messages go above the Sprotos instead of
       // over a menu item.
       const my = app.screen === 'title' ? 93 : app.screen==='lobby' ? 46 : S.H - 52;
-      g.fillStyle = 'rgba(0,0,0,.7)'; g.fillRect(0, my, S.W, touch ? 20 : 16);
-      if (touch) { say(TOUCH_NOTE); T(g, TOUCH_NOTE, S.W / 2, my + 10, 10, '#ffd23d', 'center', S.W - 16); }
-      else T(g, app.msg, S.W / 2, my + 8, 6, '#fff', 'center');
+      g.fillStyle = 'rgba(0,0,0,.7)'; g.fillRect(0, my, S.W, 16);
+      T(g, app.msg, S.W / 2, my + 8, 6, '#fff', 'center');
     }
   }
   if (app.hub.confirming) drawConfirm('RETURN TO THE BAR?', () => requestHubReturn(true), cancelHubReturn);
   syncActions();
+  syncPhone(now, dt);
   return judged;
 }
-const TOUCH_NOTE = 'YOU NEED A KEYBOARD OR GAMEPAD TO PLAY';
-const touchOnly = () => !app.keySeen && !!window.matchMedia && matchMedia('(pointer: coarse)').matches && !matchMedia('(any-pointer: fine)').matches && !I.devices().some(I.isPad);
+// The on-screen battle controls and the phone settings follow what this frame showed. Touch plays
+// the WASD side, so the sim and both online modes see an ordinary keyboard seat.
+// Their script is fetched only where a finger is used: with the title on a phone, else on the first touch.
+const loadTouch = () => loadGameScript('touch', 'TouchControls');
+let touchRetryAt = 0;
+const ABILITY = { mage: 'ORB', healer: 'MEND', ranged: 'SHOT' };
+function syncPhone(now, dt) {
+  const snap = app.screen === 'game' ? app.view : null;
+  const over = !!snap && (snap.mode === 'gameover' || snap.mode === 'victory');
+  const covered = !!(app.pauseMenu || app.radio || app.controls || app.confirmMain || app.hub.confirming || app.frozen || app.cutOff);
+  const seat = snap ? slotOf(ownerId(), 'k1') : -1;
+  const player = (snap && snap.players.find(p => p.s === seat)) || null;
+  const choosing = app.screen === 'lobby' || app.screen === 'stages';
+  PH.sync({ screen: app.screen, playing: !!snap && !over, live: !!snap && !over && !app.paused,
+    waiting: app.role !== 'local' && !over, // for the others: a phone that locks itself would lose the room
+    party: choosing ? app.slots.filter(s => s.ctrl !== 'none').map(s => s.fid) : null,
+    stage: app.role === 'guest' ? app.hostChoosing || 0 : app.role === 'banked' ? 0 : app.stageSel });
+  PH.frame(now, dt);
+  CB.remember(app.role !== 'local' && ['lobby', 'stages', 'brief', 'game'].includes(app.screen) || app.screen === 'game' ? { role: app.role, code: app.code, name: app.role === 'guest' ? app.guestName : '', link: launchOptions.get('room') || '' } : null);
+  if (!window.TouchControls) {
+    if (PH.touch() && now >= touchRetryAt) loadTouch().catch(() => { touchRetryAt = performance.now() + 2000; });
+    return;
+  }
+  window.TouchControls.sync({ on: !!snap && !over && !covered && PH.touch(), player, ability: (player && ABILITY[player.cl]) || '', online: app.role === 'guest' || app.role === 'banked', menu: () => openPauseMenu('keys') });
+}
 function bankedPayLine() {
   const view = app.authority && app.authority.view && app.authority.view();
   if (window.NetHub && window.NetHub.payoutCopy) return window.NetHub.payoutCopy(view && view.receipt);
@@ -1749,7 +2148,10 @@ function drawHubStatus() {
   const who = h.kind === 'account' ? 'ACCOUNT ' + h.label : h.kind === 'guest' ? 'GUEST' : h.kind === 'error' ? 'HUB ERROR' : 'OFFLINE';
   const bal = (h.kind === 'account' || h.kind === 'guest') && typeof h.balance === 'number' ? '   TICKETS ' + h.balance : '';
   const mode = app.role === 'banked' ? '   ·   ' + bankedPayLine() : '   ·   PRACTICE';
-  if (app.screen === 'game') {
+  if (PH.compact()) {
+    // The crew board and the stage select show the mode and the pay line themselves.
+    if (app.screen === 'title' && who !== 'OFFLINE') T(g, who + bal, S.W - 8, 62, 10, '#f8e6c2', 'right', 370);
+  } else if (app.screen === 'game') {
     // In a run the strip is a short tag under the player panels, so it never hides the P1-P6 labels.
     // The banked payout line is already drawn by drawGame.
     const line = who + bal + (app.role === 'banked' ? '' : mode);
@@ -1808,15 +2210,27 @@ function bootAssets() {
   app.loadErr = '';
   app.loadK = 0;
   app.screen = 'loading';
-  return Promise.all([R.preload(k => (app.loadK = k)), fontReady]).then(() => {
+  return Promise.all([R.preload(k => (app.loadK = k)), fontReady, PH.touch() ? loadTouch() : null]).then(() => {
     if (app.booted) return;
     app.booted = true;
     app.screen = 'title';
-    if (launchOptions.get('room')) showJoin();
+    // The same address as before the reload: the room the player was in comes before the link's.
+    const spot = CB.recall(), link = launchOptions.get('room') || '';
+    if (link && !(PH.touch() && spot && spot.code && spot.link === link)) showJoin(); else reloaded(spot);
   }, err => {
     app.loadErr = (err && err.message) || 'asset failed'; app.screen = 'loading';
     crash.report(err, 'boot'); // the same panel, with Retry
   });
+}
+// The phone threw the page away in the background and loaded it again.
+function reloaded(spot) {
+  if (!spot || !PH.touch()) return;
+  const hub = spot.role === 'banked';
+  if ((hub && spot.code.length === 12) || (spot.role === 'guest' && spot.code.length === 4)) {
+    showJoin(hub ? 'hub' : 'practice', spot.code);
+    if (!hub) document.getElementById('name').value = spot.name;
+    document.getElementById('joinNote').textContent = 'The page was reloaded. Join again to go back to your room.';
+  } else toast(hub ? 'The page was reloaded. The server match went on.' : 'The page was reloaded. That run is over.');
 }
 C.setRetry(bootAssets);
 P.onSaveFailed(why => { toast(why === 'full' ? 'Browser storage is full. Progress and settings will not be kept.' : 'This browser blocks storage. Progress and settings will not be kept.'); sfx('error'); });

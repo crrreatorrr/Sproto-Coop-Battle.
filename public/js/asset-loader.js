@@ -19,6 +19,15 @@ const STALL_MS = 20000;
 const LOAD_SLOTS = 4;
 const DECODE_SLOTS = 2;
 const STAGE_EXTRA = 8;
+// The graphics setting (phone.js). HIGH is the desktop's: a stage brings its boss and the next stage
+// at once, before the fighters. The other levels fetch what the first seconds show, then the boss,
+// and the next stage only after NEXT_STAGE_MS; LOW leaves the next boss until its stage begins.
+const LEVELS = {
+  high: { nativePages: NATIVE_PAGE_LIMIT, lean: false, nextBoss: true },
+  medium: { nativePages: 4, lean: true, nextBoss: true },
+  low: { nativePages: 0, lean: true, nextBoss: false },
+};
+const NEXT_STAGE_MS = 15000;
 const UFO_EXTRA = 12;
 const PORTRAITS = 'assets/fighters/portraits.png';
 const FIGHTER_PROJECTILES = 'assets/fx/fighter-projectiles.webp';
@@ -143,12 +152,17 @@ function canPrefetchNext(manifest, i) {
   return i + 1 < manifest.bosses.length && !deferBossBanks(manifest, i + 1);
 }
 
-function stagePaths(manifest, i) {
-  const paths = scenery(i, manifest).concat(bossPaths(manifest, i));
+function shadowPaths(manifest, i) {
   const shadow = manifest.shadows?.sheets[manifest.bosses[i].shadowStage ?? i];
-  if (shadow) paths.push(shadowSheet(shadow));
-  return paths;
+  return shadow ? [shadowSheet(shadow)] : [];
 }
+
+function stagePaths(manifest, i) {
+  return scenery(i, manifest).concat(bossPaths(manifest, i), shadowPaths(manifest, i));
+}
+
+// What a stage shows before its boss arrives.
+function openingPaths(manifest, i) { return scenery(i, manifest).concat(shadowPaths(manifest, i)); }
 
 // Drawn by render-fx.js. The unused idle/muzzle/red-laser/thrust art lives in art/ufo-unused/.
 const UFO = ['cockpit-front', 'cockpit-rear', 'laser', 'beach-ball', 'shield1', 'shield2', 'shield3', 'shield4']
@@ -334,7 +348,8 @@ function create(opts) {
   let clock = 0;
   let startupAt = -Infinity;
   let stagePins = new Set(), transformPins = new Set(), actionPins = new Set();
-  let stageIndex = -1, stageManifest;
+  let stageIndex = -1, stageManifest, stageAt = 0;
+  let level = LEVELS.high;
   let pendingStageArt = [];
   const timings = [];
 
@@ -364,6 +379,7 @@ function create(opts) {
 
   function startLoad(rec) {
     rec.state = 'loading';
+    rec.began = now();
     loadSlots++;
     if (loadSlots > peakLoad) peakLoad = loadSlots;
     const token = ++rec.token;
@@ -385,6 +401,8 @@ function create(opts) {
     };
     img.onload = ok;
     img.onerror = fail;
+    // On a slow link the browser sends the art of the moment before music and later art.
+    if (level.lean) img.fetchPriority = rec.priority ? 'low' : 'high';
     try { img.src = resolve(rec.src, base); }
     catch (err) { fail(); return; }
     if (img.complete && img.naturalWidth > 0) ok();
@@ -501,7 +519,7 @@ function create(opts) {
 
   function retainedImage(src, prefetch) {
     const rec = records.get(src);
-    return rec.state === 'error' && now() >= rec.retryAt ? image(src, { prefetch }) : rec.img;
+    return !rec || (rec.state === 'error' && now() >= rec.retryAt) ? image(src, { prefetch }) : rec.img;
   }
 
   function fighterImage(owners, id, src) {
@@ -564,7 +582,7 @@ function create(opts) {
   }
 
   function nativePage(fighter, index) {
-    if (!Number.isInteger(index) || index < 0 || index >= fighter.nativePages) return null;
+    if (!level.nativePages || !Number.isInteger(index) || index < 0 || index >= fighter.nativePages) return null;
     const path = 'assets/fighters/' + fighter.id + '/native-' + index + '.webp';
     if (nativePages.delete(path)) {
       nativePages.set(path, true);
@@ -576,7 +594,7 @@ function create(opts) {
       if (pendingStageArt.some(src => !loaded(src) && records.get(src)?.state !== 'error')) return null;
       pendingStageArt = [];
     }
-    if (nativePages.size >= NATIVE_PAGE_LIMIT) {
+    if (nativePages.size >= level.nativePages) {
       const oldest = nativePages.keys().next().value;
       drop(records.get(oldest));
       nativePages.delete(oldest);
@@ -665,17 +683,76 @@ function create(opts) {
   function enterStage(index, manifest, entering) {
     if (index < 0 || index >= manifest.bosses.length) return;
     entering = !!entering || stageIndex !== index;
+    if (entering) stageAt = now();
     if (stageIndex !== index) { transformPins = new Set(); actionPins = new Set(); }
     stageIndex = index;
     stageManifest = manifest;
-    const current = stagePaths(manifest, index);
+    const opening = level.lean ? openingPaths(manifest, index) : null;
+    const current = opening ? unique(opening.concat(stagePaths(manifest, index))) : stagePaths(manifest, index);
     pendingStageArt = current;
-    const next = !transformPins.size && !actionPins.size && canPrefetchNext(manifest, index) ? stagePaths(manifest, index + 1) : [];
+    // The next boss never shares memory with this one's transformation and action pages.
+    const room = !transformPins.size && !actionPins.size;
+    const ahead = canPrefetchNext(manifest, index) && (level.lean ? now() - stageAt >= NEXT_STAGE_MS : room);
+    const next = ahead ? (room && level.nextBoss ? stagePaths : openingPaths)(manifest, index + 1) : [];
     stagePins = new Set(current.concat(next));
     retryFailed(entering);
-    for (let i = 0; i < current.length; i++) request(current[i], { pin: 'stage' }).promise.catch(function () {});
+    const bossDue = !opening || opening.every(src => loaded(src) || records.get(src)?.state === 'error');
+    for (let i = 0; i < current.length; i++) {
+      const later = !!opening && !opening.includes(current[i]);
+      if (!later || bossDue) request(current[i], { pin: 'stage', prefetch: later }).promise.catch(function () {});
+    }
     for (let i = 0; i < next.length; i++) request(next[i], { pin: 'stage', prefetch: true }).promise.catch(function () {});
     evict();
+  }
+
+  // Take on a graphics level. Going down gives the high-resolution fighter art back at once; what the
+  // new level still draws is asked for again and comes from the browser's cache.
+  function setLevel(name) {
+    const next = LEVELS[name] || LEVELS.high;
+    if (next === level) return;
+    if (next.nativePages < level.nativePages) {
+      for (const src of nativePages.keys()) forget(src);
+      nativePages.clear();
+      for (const pages of fighterDetails.values()) pages.forEach(forget);
+      fighterDetails.clear();
+    }
+    level = next;
+    pump();
+  }
+
+  function forget(src) { const rec = records.get(src); if (rec) drop(rec); }
+
+  // Back online, or back from the background: ask for failed art now instead of after its delay,
+  // start downloads again that have hung since before, and let go of images the browser emptied.
+  function revive() {
+    retryFailed(true);
+    nativeMetadata.forEach(function (record) { if (!record.data && record.retryAt < Infinity) record.retryAt = 0; });
+    records.forEach(function (rec) {
+      if (rec.state === 'ready' && !(rec.img.naturalWidth > 0)) drop(rec); // the next draw asks again
+      else if (rec.state === 'loading' && now() - rec.began >= STALL_MS) {
+        rec.token++;
+        loadSlots = Math.max(0, loadSlots - 1);
+        rec.img.onload = rec.img.onerror = null;
+        try { rec.img.src = ''; } catch (err) { /* fake images may reject an empty src */ }
+        rec.state = 'queued';
+        enqueue(rec);
+      }
+    });
+    pump();
+  }
+
+  // How much of what a stage shows before its boss is here: its scenery, Shadows and the fighters.
+  function openingProgress() {
+    let done = 0, total = 0;
+    const count = function (src) {
+      const rec = records.get(src);
+      if (!rec || rec.state === 'error') return;
+      total++;
+      if (rec.state === 'ready') done++;
+    };
+    if (stageIndex >= 0) openingPaths(stageManifest, stageIndex).forEach(count);
+    records.forEach(function (rec) { if (rec.group === 'fighter' && /\/atlas\.webp$/.test(rec.src)) count(rec.src); });
+    return total ? done / total : 1;
   }
 
   function setTransformPages(paths) {
@@ -727,7 +804,7 @@ function create(opts) {
   }
 
   return { request: request, image: image, fighterAtlas: fighterAtlas, fighterDetail: fighterDetail, nativeMeta: nativeMeta, nativePortrait: nativePortrait, nativePage: nativePage, loaded: loaded, preload: preload, prefetch: prefetch,
-    enterStage: enterStage, setTransformPages: setTransformPages, setActionPages: setActionPages, status: status, debug: debug };
+    enterStage: enterStage, setLevel: setLevel, revive: revive, openingProgress: openingProgress, setTransformPages: setTransformPages, setActionPages: setActionPages, status: status, debug: debug };
 }
 
 let singleton = null;
@@ -735,6 +812,10 @@ function shared() {
   if (!singleton) {
     const base = root.document && root.document.baseURI ? root.document.baseURI : undefined;
     singleton = create({ base: base });
+    if (root.addEventListener) root.addEventListener('online', singleton.revive);
+    if (root.document && root.document.addEventListener) root.document.addEventListener('visibilitychange', function () {
+      if (root.document.visibilityState !== 'hidden') singleton.revive();
+    });
   }
   return singleton;
 }
@@ -770,6 +851,8 @@ root.AssetLoader = {
   bossActorFrame: bossActorFrame,
   barActorPageRows: BAR_ACTOR_PAGE_ROWS,
   canPrefetchNext: canPrefetchNext,
+  openingPaths: openingPaths,
+  NEXT_STAGE_MS: NEXT_STAGE_MS,
   resolve: resolve,
   pageScripts: pageScripts,
   budgetOf: budgetOf,

@@ -941,7 +941,7 @@
       state.phase = 'ended';
       state.endReason = 'reconnect_timeout';
       state.reconnectUntil = 0;
-      state.message = 'Reconnect timed out. The server run went on without this tab.';
+      state.message = 'Reconnect timed out. The server gave your seats up.';
       emit();
       return true;
     }

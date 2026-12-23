@@ -76,18 +76,31 @@ export function fxScripts() {
   return files;
 }
 
+// The scripts fetched one by one: by main.js when a screen needs them (loadGameScript), and by
+// audio.js after the first key or tap (loadScript).
+export function lazyScripts() {
+  const read = name => fs.readFileSync(path.join(pub, 'js', name), 'utf8');
+  const found = (name, pattern, file) => {
+    const files = Array.from(read(name).matchAll(pattern), match => file(match[1]));
+    if (!files.length) throw new Error(name + ' loads no script that this build knows');
+    return files;
+  };
+  return [...new Set(found('main.js', /loadGameScript\('([a-z0-9-]+)'/g, name => 'js/' + name + '.js')
+    .concat(found('audio.js', /loadScript\('(js\/[a-z0-9-]+\.js)'/g, rel => rel)))];
+}
+
 // Minify each classic script on its own (no module wrapping, no down-levelling: esbuild keeps
 // top-level names and each file's own 'use strict'), then join them in load order. A bundle runs
 // exactly like the separate tags did; public/ itself is unchanged, so npm start still serves
 // the readable files.
+const minify = (text, rel, loader = 'js') => transformSync(text, { loader, minify: true, target: 'esnext', charset: 'utf8', legalComments: 'none', sourcefile: rel }).code;
 const bundleCache = new Map();
 export function makeBundle(bundlePath, sources, overrides = {}) {
   const texts = sources.map(rel => overrides[rel] ?? fs.readFileSync(path.join(pub, rel), 'utf8'));
   const key = bundlePath + '\0' + crypto.createHash('sha256').update(sources.join('\0') + '\0' + texts.join('\0')).digest('hex');
   if (bundleCache.has(key)) return bundleCache.get(key);
   const code = sources.map((rel, i) => {
-    const out = transformSync(texts[i], { loader: 'js', minify: true, target: 'esnext', charset: 'utf8', legalComments: 'none', sourcefile: rel }).code;
-    return '/* ' + rel + ' */\n' + out.trimEnd() + '\n;\n';
+    return '/* ' + rel + ' */\n' + minify(texts[i], rel).trimEnd() + '\n;\n';
   }).join('');
   const buf = Buffer.from(code);
   const bundle = { path: bundlePath, sources: sources.slice(), code, bytes: buf.length,
@@ -95,6 +108,16 @@ export function makeBundle(bundlePath, sources, overrides = {}) {
     sourceBytes: texts.reduce((n, text) => n + Buffer.byteLength(text), 0) };
   bundleCache.set(key, bundle);
   return bundle;
+}
+
+// The lazy scripts keep their own paths in dist/, minified.
+let lazyCache = null;
+export function minifiedLazyScripts() {
+  if (!lazyCache) lazyCache = lazyScripts().map(rel => {
+    const code = minify(fs.readFileSync(path.join(pub, rel), 'utf8'), rel);
+    return { path: rel, code, bytes: Buffer.byteLength(code) };
+  });
+  return lazyCache;
 }
 
 export function runtimeBundles(overrides) {
@@ -123,6 +146,8 @@ export function runtimeIndex(report, sdkHash = SDK_IIFE_SHA256, settings = UNKEY
   });
   html = html.replace(/<script src="((?:js|vendor)\/[^"]+\.js)"/g,
     (_, source) => `<script src="${source}?v=${version}"`);
+  html = html.replace(/<!--(?!\[)[\s\S]*?-->\n?/g, '')
+    .replace(/<style>([\s\S]*?)<\/style>/, (_, css) => `<style>${minify(css, 'index.html', 'css').trim()}</style>`);
   html = html.replace('<script src=', `<script>globalThis.CoopAssetVersion="${version}";globalThis.CoopFxBundle="${path.posix.basename(fx.path)}";</script>\n<script src=`);
   return { version, html, bytes: Buffer.byteLength(html), sha256: crypto.createHash('sha256').update(html).digest('hex'), bundles, hubConfig };
 }
@@ -169,6 +194,8 @@ export function buildDist(settings = buildSettings()) {
   const index = runtimeIndex(report, sdk.hash, settings);
   fs.writeFileSync(path.join(dist, 'index.html'), index.html);
   fs.writeFileSync(path.join(dist, HUB_CONFIG), index.hubConfig);
+  const lazy = new Map(minifiedLazyScripts().map(script => [script.path, script]));
+  for (const script of lazy.values()) fs.writeFileSync(path.join(dist, script.path), script.code);
   const configRow = report.files.find(file => file.path === HUB_CONFIG);
   const configBytes = Buffer.byteLength(index.hubConfig);
   for (const bundle of index.bundles) {
@@ -199,9 +226,18 @@ export function buildDist(settings = buildSettings()) {
       row.sha256 = crypto.createHash('sha256').update(index.hubConfig).digest('hex');
       if (row.gzipBytes != null) row.gzipBytes = zlib.gzipSync(index.hubConfig).length;
     }
+    if (lazy.has(file.path)) {
+      const { code, bytes } = lazy.get(file.path);
+      row.sourceBytes = row.bytes;
+      row.sourceSha256 = row.sha256;
+      row.bytes = bytes;
+      row.sha256 = crypto.createHash('sha256').update(code).digest('hex');
+      if (row.gzipBytes != null) row.gzipBytes = zlib.gzipSync(code).length;
+    }
     return row;
   });
-  const rewrittenBytes = index.bytes - report.files.find(file => file.path === 'index.html').bytes + configBytes - configRow.bytes;
+  const lazyBytes = report.files.reduce((n, file) => n + (lazy.has(file.path) ? lazy.get(file.path).bytes - file.bytes : 0), 0);
+  const rewrittenBytes = index.bytes - report.files.find(file => file.path === 'index.html').bytes + configBytes - configRow.bytes + lazyBytes;
   const manifest = {
     kind: 'sproto-coop-battle-runtime',
     practiceRelay: true,

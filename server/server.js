@@ -43,6 +43,7 @@ const GZIP_TYPES = new Set(['.html', '.js', '.css', '.json', '.svg', '.txt']);
 const GZIP_MIN = 1024;
 const gzipCache = new Map(); // path + etag -> gzipped bytes; bounded below
 const GZIP_CACHE_MAX = 64;
+const TOKEN_RE = /^[0-9a-f]{32}$/; // how a host knows a guest that comes back (public/js/net.js)
 const GUEST_TYPES = new Set(['want', 'leave', 'pick', 'in', 'god']);
 const HOST_TYPES = new Set(['lobby', 'snap']);
 const HIGH_RATE_TYPES = new Set(['in', 'snap', 'lobby']);
@@ -394,7 +395,8 @@ function sanitizeHost(msg) {
     if (msg.slots != null && (!Array.isArray(msg.slots) || msg.slots.length !== 4)) return null;
     if (msg.ev != null && !Array.isArray(msg.ev)) return null;
     const ev = (msg.ev || []).filter(item => typeof item === 'string' && item.length > 0 && item.length <= 24).slice(0, MAX_EVENTS);
-    return { t: 'snap', s: msg.s, ev, slots: msg.slots || null, practice: true, economy: 'none' };
+    const run = Number.isInteger(msg.run) && msg.run > 0 && msg.run <= 0xffff ? msg.run : undefined;
+    return { t: 'snap', s: msg.s, ev, slots: msg.slots || null, run, practice: true, economy: 'none' };
   }
   return null;
 }
@@ -495,7 +497,9 @@ wss.on('connection', (ws, req) => {
       ws.room = code;
       const name = String(msg.name || 'Guest').replace(/[\u0000-\u001f]/g, '').slice(0, limits.maxName) || 'Guest';
       send(ws, { t: 'joined', code, id: ws.id, practice: true, economy: PRACTICE.economy, hubRewards: false });
-      send(found.host, { t: 'peer', id: ws.id, name, practice: true, economy: 'none' });
+      // The token goes to the host and to nobody else: whoever has it can take that guest's seats.
+      const token = typeof msg.token === 'string' && TOKEN_RE.test(msg.token) ? msg.token : undefined;
+      send(found.host, { t: 'peer', id: ws.id, name, token, practice: true, economy: 'none' });
       return;
     }
     if (!room) { noteAbuse(ws); return; }

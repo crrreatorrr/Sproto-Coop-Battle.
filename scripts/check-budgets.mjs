@@ -6,7 +6,7 @@ import vm from 'node:vm';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { inventory, loadAssetLoader, loadManifest } from './check-assets.mjs';
-import { buildDist, runtimeIndex, FX_BUNDLE } from './build.mjs';
+import { buildDist, minifiedLazyScripts, runtimeIndex, FX_BUNDLE } from './build.mjs';
 import { MEDIA_LIMITS } from './streamed-media-budget.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -34,6 +34,10 @@ const SYNTAX = [
   'public/js/manifest.js',
   'public/js/net.js',
   'public/js/party-picker.js',
+  'public/js/pier.js',
+  'public/js/phone.js',
+  'public/js/touch.js',
+  'public/js/comeback.js',
   'public/js/asset-loader.js',
   'public/js/crash.js',
   'public/js/feedback-link.js',
@@ -119,7 +123,13 @@ export function runtimeBudget(report) {
   const bytes = new Map(report.files.map(file => [file.path, file.bytes]));
   for (const bundle of index.bundles) bytes.set(bundle.path, bundle.bytes);
   const bundleBytes = index.bundles.reduce((n, bundle) => n + bundle.bytes, 0);
-  // After the title the built page fetches the fx bundle, then ai.js and party-picker.js.
+  let lazyBytes = 0; // what minifying the lazy scripts saves (negative)
+  for (const script of minifiedLazyScripts()) {
+    lazyBytes += script.bytes - bytes.get(script.path);
+    bytes.set(script.path, script.bytes);
+  }
+  // After the title the built page fetches the fx bundle, then ai.js and party-picker.js. A device
+  // used by touch also fetches touch.js: see touchFirstStageBytes.
   const deferred = [FX_BUNDLE, 'js/ai.js', 'js/party-picker.js'];
   const budget = loader.budgetOf(manifest, rel => {
     if (!bytes.has(rel)) throw new Error('budget missing ' + rel);
@@ -131,8 +141,11 @@ export function runtimeBudget(report) {
     .filter(dir => dir.isDirectory())
     .reduce((count, dir) => count + fs.readdirSync(path.join(poses, dir.name)).filter(name => /^(?:\d\d|w0\d)\.png$/.test(name)).length, 0);
   return Object.assign(budget, {
-    staticBytes: report.publicBytes + bundleBytes + index.bytes - bytes.get('index.html'),
-    baseStaticBytes: report.basePublicBytes + bundleBytes + index.bytes - bytes.get('index.html'),
+    staticBytes: report.publicBytes + bundleBytes + lazyBytes + index.bytes - bytes.get('index.html'),
+    baseStaticBytes: report.basePublicBytes + bundleBytes + lazyBytes + index.bytes - bytes.get('index.html'),
+    // A phone set to GRAPHICS HIGH: the same art, and touch.js on top. Reported, not gated: by
+    // default a phone runs on MEDIUM or LOW, which leaves out most high-resolution fighter art.
+    touchFirstStageBytes: budget.firstStageBytes + bytes.get('js/touch.js'),
     bundleBytes,
     optionalMediaBytes: report.optionalMediaBytes,
     nativeLibraryBytes: report.streamedMedia.nativeLibraryBytes,
@@ -279,5 +292,5 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     process.exit(1);
   }
   const live = runtimeBudget(report);
-  console.log(`budgets ok: assets ${report.assetCount} (${report.assetBytes} bytes), startup images ${report.preloadCount}, title ${live.titleBytes}, first stage ${live.firstStageBytes}, critical requests ${live.criticalRequests}, total public ${live.staticBytes}, base ${live.baseStaticBytes} <= ${STATIC_BUDGET_BYTES}, core optional ${live.optionalMediaBytes - live.nativeLibraryBytes - live.audioBytes} <= ${MEDIA_LIMITS.optionalBytes}, audio ${live.audioCount} files ${live.audioBytes} <= ${MEDIA_LIMITS.audioBytes}, native library ${live.nativeLibraryBytes} <= ${MEDIA_LIMITS.nativeLibraryBytes}, presentation decoded ${live.maxPresentationDecodedBytes} <= ${MEDIA_LIMITS.presentationBytes}, FX scratch ${live.fxScratchDecodedBytes}`);
+  console.log(`budgets ok: assets ${report.assetCount} (${report.assetBytes} bytes), startup images ${report.preloadCount}, title ${live.titleBytes}, first stage ${live.firstStageBytes} (with touch.js ${live.touchFirstStageBytes}), critical requests ${live.criticalRequests}, total public ${live.staticBytes}, base ${live.baseStaticBytes} <= ${STATIC_BUDGET_BYTES}, core optional ${live.optionalMediaBytes - live.nativeLibraryBytes - live.audioBytes} <= ${MEDIA_LIMITS.optionalBytes}, audio ${live.audioCount} files ${live.audioBytes} <= ${MEDIA_LIMITS.audioBytes}, native library ${live.nativeLibraryBytes} <= ${MEDIA_LIMITS.nativeLibraryBytes}, presentation decoded ${live.maxPresentationDecodedBytes} <= ${MEDIA_LIMITS.presentationBytes}, FX scratch ${live.fxScratchDecodedBytes}`);
 }

@@ -575,7 +575,7 @@ function createStandin(opts) {
   function rpc(ws, cid, id, body) {
     const presence = ws.presence;
     if (id === 'coop.version') {
-      const version = { protocol: PROTOCOL, fingerprint: FINGERPRINT, enabled: true, rewards: 0, hostTakeover: 0, match: 'sproto_coop', loopHz: 20, substeps: 3, snapshotHz: 10 };
+      const version = { protocol: PROTOCOL, fingerprint: FINGERPRINT, enabled: !dark, rewards: 0, hostTakeover: 0, match: 'sproto_coop', loopHz: 20, substeps: 3, snapshotHz: 10 };
       if (features) version.features = { inputBatch: true, snapshotDelta: true };
       return version;
     }
@@ -742,6 +742,7 @@ function createStandin(opts) {
     });
   });
   let paused = false;
+  let dark = false;
   // Like Nakama's ticker: loops stay on a fixed 50 ms grid, and one that comes too late is skipped.
   let timer = null;
   let nextLoop = performance.now() + LOOP_MS;
@@ -790,6 +791,7 @@ function createStandin(opts) {
     }),
     pause: () => { paused = true; },
     resume: () => { paused = false; },
+    setDark: on => { dark = on; },
     shutdownMatch: shutdownMatch,
     setLatency: (ms, jitter) => { latency.ms = ms; latency.jitter = jitter || 0; },
   };

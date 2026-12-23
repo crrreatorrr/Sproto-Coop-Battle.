@@ -6,7 +6,9 @@ const P = root.PadMap;
 const keys = new Set();
 const tapped = new Set(); // keydowns since the last menu poll, so quick taps between frames still count
 const ignored = new Set(); // keys just bound in the controller settings: ignored until released
-let lastKind = 'keys'; // which device family the player used last, for on-screen prompts
+// Which device family the player used last ('keys', 'pad' or 'touch'), for on-screen prompts and the
+// touch controls. A device whose main pointer is a finger starts on 'touch'.
+let lastKind = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches ? 'touch' : 'keys';
 const typing = t => !!t && (/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName) || t.isContentEditable === true);
 const isBound = code => ['k1', 'k2'].some(dev => DEVICE_CODES[dev].includes(code));
 // A browser or system shortcut (Ctrl+P, Cmd+B), not a game key. Ctrl and the right Alt (AltGr also
@@ -16,7 +18,8 @@ function isShortcut(e) {
   return !!e.metaKey || (!!e.ctrlKey && !['ControlLeft', 'ControlRight', 'AltRight'].some(isBound));
 }
 function keyDown(e) {
-  lastKind = 'keys';
+  // A phone's own keyboard sends key events too, but only while the player types.
+  if (!(lastKind === 'touch' && typing(e.target))) lastKind = 'keys';
   if (typing(e.target) || isShortcut(e)) return;
   if (ignored.has(e.code)) { if (e.preventDefault) e.preventDefault(); return; }
   if (!e.repeat) { tapped.add(e.code); strike(e.code); }
@@ -32,13 +35,14 @@ function keyUp(e) {
   keys.delete(e.code); ignored.delete(e.code);
   if (/^(Meta|OS)/.test(e.code || '')) letGo();
 }
-function letGo() { keys.clear(); tapped.clear(); for (const dev in struck) struck[dev].clear(); }
+function letGo() { holdOff(); keys.clear(); tapped.clear(); for (const dev in struck) struck[dev].clear(); }
 // Drop a key that the controller settings just captured, so it does not also act as a menu press.
 function swallow(code) { keys.delete(code); tapped.delete(code); for (const dev in struck) struck[dev].delete(code); ignored.add(code); }
 if (typeof addEventListener === 'function') {
   addEventListener('keydown', keyDown);
   addEventListener('keyup', keyUp);
   addEventListener('blur', letGo);
+  addEventListener('pointerdown', e => { lastKind = e.pointerType === 'mouse' ? 'keys' : 'touch'; }, { capture: true, passive: true });
 }
 
 // Menu layouts: what each key means on the title, lobby, stage select and pause menu.
@@ -57,7 +61,12 @@ const DEFAULT_KEYS = JSON.parse(JSON.stringify(LAYOUTS)); // before any saved co
 const DEVICE_NAMES = { k1: 'Keys WASD', k2: 'Keys Arrows', gp0: 'Pad 1', gp1: 'Pad 2', gp2: 'Pad 3', gp3: 'Pad 4' };
 const codesOf = layout => Object.keys(layout).reduce((all, k) => all.concat(layout[k]), []);
 const DEVICE_CODES = {};
-const deviceCodes = () => { for (const dev in LAYOUTS) DEVICE_CODES[dev] = Array.from(new Set(codesOf(LAYOUTS[dev]).concat(codesOf(GAME_LAYOUTS[dev])))); };
+// The on-screen controls (touch.js) play the WASD side with made-up key codes, one per action. They
+// are in no layout, so rebinding and the controller settings never see them, while a short tap, a
+// blur, muting and latching work as they do for keys. They count in battle only.
+const TOUCH = { l: 'Touch:l', r: 'Touch:r', u: 'Touch:u', d: 'Touch:d', a: 'Touch:a', j: 'Touch:j', s: 'Touch:s', p: 'Touch:p' };
+const touchCodes = dev => (dev === 'k1' ? Object.values(TOUCH) : []);
+const deviceCodes = () => { for (const dev in LAYOUTS) DEVICE_CODES[dev] = Array.from(new Set(codesOf(LAYOUTS[dev]).concat(codesOf(GAME_LAYOUTS[dev]), touchCodes(dev)))); };
 deviceCodes();
 
 // A press can start and end between two sim steps. While a side is in play (its read() is being
@@ -80,14 +89,64 @@ function strike(code) {
 function readKeys(dev) {
   const o = {}, layout = GAME_LAYOUTS[dev], wait = struck[dev], down = new Set();
   lastRead[dev] = { at: clock, frames: 0 };
-  for (const c of new Set(codesOf(layout))) {
+  for (const c of new Set(codesOf(layout).concat(touchCodes(dev)))) {
     if (wait.get(c)) { wait.set(c, false); continue; }
     if (wait.delete(c) || keys.has(c)) down.add(c);
   }
   given[dev] = down;
   for (const k in layout) o[k] = layout[k].some(c => down.has(c)) ? 1 : 0;
+  if (dev === 'k1') {
+    for (const k in TOUCH) if (down.has(TOUCH[k])) o[k] = 1;
+    playMoves(o);
+  }
   return o;
 }
+// ---------- touch ----------
+// Moves that one finger cannot press by hand (a double tap for a dash, Down + Power together): a few
+// steps, each setting some bits until a read has reported them and `ms` have passed since. A slow
+// display makes many reads at once, so a step also ends after MOST_READS: two make under 14 ticks.
+let moves = [];
+const MOST_READS = 5;
+let lastOut = null; // what the last read of k1 reported
+function playMoves(o) {
+  while (moves.length) {
+    const m = moves[0];
+    // A first step that asks for what the last read reported already (released, say) is done.
+    const done = m.reads ? clock - m.at >= m.ms || m.reads >= MOST_READS : m.skip && lastOut && Object.keys(m.bits).every(k => lastOut[k] === m.bits[k]);
+    if (!done) break;
+    moves.shift();
+  }
+  if (moves.length) {
+    const m = moves[0];
+    if (!m.reads++) m.at = clock;
+    Object.assign(o, m.bits);
+  }
+  lastOut = Object.assign({}, o);
+}
+function dropMoves() { moves = []; lastOut = null; }
+// What a finger holds now stops counting until it is lifted.
+function holdOff() {
+  dropMoves();
+  for (const c of touchCodes('k1')) if (keys.delete(c)) ignored.add(c);
+}
+const touch = {
+  // The actions held on screen now, for example { r: 1, a: 1 }. A missing one is up.
+  set(held) {
+    for (const k in TOUCH) {
+      const c = TOUCH[k];
+      if (!held[k]) { keys.delete(c); ignored.delete(c); }
+      else if (!keys.has(c) && !ignored.has(c)) { tapped.add(c); strike(c); keys.add(c); }
+    }
+  },
+  // steps: [{ bits, ms, skip }]. Ignored while another move is still playing.
+  play(steps) { if (!moves.length) moves = steps.map(s => ({ bits: s.bits, ms: s.ms || 0, skip: !!s.skip, reads: 0, at: 0 })); },
+  // Everything up at once, a press that still waits for a read included.
+  clear() {
+    touch.set({});
+    for (const c of touchCodes('k1')) { tapped.delete(c); struck.k1.delete(c); }
+    dropMoves();
+  },
+};
 // ---------- gamepads ----------
 const PADS = 4;
 const trackers = Array.from({ length: PADS }, () => P.createTracker());
@@ -120,10 +179,13 @@ function read(dev) {
 function setMuted(dev, on) {
   if (on) muted.add(dev); else muted.delete(dev);
   if (struck[dev]) struck[dev].clear();
+  if (dev === 'k1') dropMoves();
 }
 // Ignore whatever this pad holds now until it is released (after closing a menu, after joining).
-// On a keyboard only a press still waiting for play is dropped.
+// On a keyboard only a press still waiting for play is dropped; on the touch controls also what is
+// held, because a finger is still down when the frame that acts on its tap runs.
 function latch(dev) {
+  if (dev === 'k1') holdOff();
   if (struck[dev]) struck[dev].clear();
   else if (isPad(dev) && trackers[+dev.slice(2)]) P.latch(trackers[+dev.slice(2)]);
 }
@@ -136,6 +198,7 @@ function endFrame() {
     if (lastRead[dev]) lastRead[dev].frames++;
     if (!inPlay(dev)) struck[dev].clear();
   }
+  if (!inPlay('k1')) dropMoves();
   for (const dev in DEVICE_CODES) prevKeys[dev] = new Set(DEVICE_CODES[dev].filter(c => keys.has(c)));
 }
 function devices() {
@@ -163,6 +226,12 @@ function pressed(dev, ctx) {
   for (const k in lay) if (k !== 'start') for (const c of lay[k]) tapped.delete(c);
   prevKeys[dev] = new Set(DEVICE_CODES[dev].filter(c => keys.has(c)));
   out.ok = out.a; out.back = out.j;
+  // The touch controls are only on screen in battle, and never answer a menu or a yes / no box.
+  if (dev === 'k1') for (const k in TOUCH) {
+    const c = TOUCH[k];
+    if (ctx === 'game' && ((keys.has(c) && !prev.has(c)) || tapped.has(c))) out[k] = 1;
+    tapped.delete(c);
+  }
   return out;
 }
 // ---------- controller settings ----------
@@ -381,7 +450,7 @@ function sendGate(opts) {
     reset() { lastKey = null; lastAt = -Infinity; nextAt = -Infinity; },
   };
 }
-const Input = { poll, endFrame, read, devices, pressed, pack, unpack, sendGate, keys, DEVICE_NAMES, LAYOUTS, GAME_LAYOUTS, isPad, latch, setMuted, keyDown, keyUp, isShortcut, swallow, Controls, lastKind: () => lastKind, padPressed: () => padPress };
+const Input = { poll, endFrame, read, devices, pressed, pack, unpack, sendGate, keys, DEVICE_NAMES, LAYOUTS, GAME_LAYOUTS, isPad, latch, setMuted, keyDown, keyUp, isShortcut, swallow, touch, Controls, lastKind: () => lastKind, padPressed: () => padPress };
 root.Input = Input;
 if (typeof module !== 'undefined' && module.exports) module.exports = Input;
 })(typeof window !== 'undefined' ? window : globalThis);
