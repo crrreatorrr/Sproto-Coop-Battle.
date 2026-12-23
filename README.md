@@ -30,6 +30,24 @@ Two people can share one keyboard, so WASD and the arrows are two separate playe
 
 **N twice: send feedback.** When the hub opened the game and you are signed in, pressing N twice (or SEND FEEDBACK in the pause menu) opens the hub's feedback window with a screenshot. Local play freezes and resumes exactly where it was; online and server matches keep running. Without the hub it does nothing. See `docs/coop-hub.md`.
 
+**On a phone or tablet.** Every action works by touch, alone and online. The controls appear once a finger is used, and go away again when a key or a pad button is pressed. A phone plays one Sproto, on the WASD side.
+
+| Touch | Does |
+|---|---|
+| Left thumb anywhere on the left | A stick that appears under the thumb, eight directions. Two flicks to one side dash |
+| ATTACK, JUMP | As on a keyboard; with the stick up or down they give the launcher and the slam, together the diving strike. ATTACK reads JOIN while a CPU seat is free for you |
+| BLOCK | Hold to block, quick tap to spin |
+| ORB / MEND / SHOT | The class ability, with its cooldown |
+| ITEM | Uses a saved power-up (shown while you have one, with the count) |
+| DASH | Dashes where the stick points, or where the Sproto looks |
+| MENU | The pause menu, with GOD MODE in it (not in a server match) |
+
+Any number of fingers count at once, and a thumb may slide from one button to the next. Turning the phone, a call, or opening a menu lets go of everything. To revive, stand over the fallen Sproto. SETTINGS has TOUCH BUTTONS (size), TOUCH SIDES (swapped for left-handed play) and GRAPHICS. Held upright, the picture is at the top and the controls are under it; held sideways, the picture is larger and the controls lie over its edges, clear of the notch.
+
+**GRAPHICS** is AUTO, HIGH, MEDIUM or LOW, kept in that browser. HIGH is what a computer shows. MEDIUM loads the high-resolution fighter art only for your own Sproto, and LOW never does and draws at 640×360; both load a stage's boss and the next stage later. AUTO is HIGH on a computer; on a phone it starts from what the browser reports (memory, cores, link, data saver), usually MEDIUM, and steps down by itself if a run stays slow. It never changes the rules of a fight or what is sent online.
+
+**Locked phone, other app, lost link.** A run on the phone itself waits in the pause menu. A guest in a relay room goes back to the same room by itself for up to 45 seconds and gets a free seat again. In a server match the seat is held for 15 seconds; after that the panel offers REJOIN (by the same room code), PRACTICE RUN and MAIN MENU. A phone that hosts a relay room must stay on: away for more than 25 seconds, the room closes and its guests are told that the host left. If the browser reloaded the page meanwhile, the join dialog opens with the last room code filled in.
+
 **Full screen and menus.** The game fills the browser window at the largest size that keeps its 16:9 shape (dark bars fill the rest; nothing is stretched or cut off). Every menu (the title, the lobby and stage select through their menu, the pause menu, and the game-over screen through it) offers MAIN MENU (not on the title; a live run asks first), RETURN TO BAR (the hub), CONTROLLER SETTINGS and FULL SCREEN, which turns the browser's full screen on and off (it is hidden when the browser does not allow it). The mouse works too: click a menu item, or the small MENU box at the top right of the lobby and stage select (and in a run while the mouse moves). In full screen, Esc only leaves full screen; P or Tab still opens the menu.
 
 **Controller settings** show every action for each device (both keyboard sides and pads 1 to 4) and let you rebind it: pick the action, then press the new key, or the new button on that pad. Esc cancels a key; View or Esc cancels a button. A key or button already in use moves: the action it leaves keeps its other keys, or takes over the old one (a swap). Esc, Tab, P, B, M, N, 9 and the F keys are reserved. Each pad also has its left-stick dead zone (5–50%, default 20%). Reset to defaults resets both keyboard sides together, or one pad. Settings apply at once and are saved in this browser (`localStorage` key `sproto-coop-battle.controls.v1`). They only change what the input layer reports, so online play and the pinned sim are unaffected. The game has no rumble, so there is no vibration switch. Menus always use A to confirm and B to back out on a pad.

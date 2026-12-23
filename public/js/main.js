@@ -1,7 +1,7 @@
 // Sproto Coop Battle — app shell: title, lobby (local / host / guest), game loop and netcode glue.
 (function () {
 'use strict';
-const S = Sim, R = Render, I = Input, A = Audio2, M = MANIFEST, P = Progress, PH = Phone, TC = TouchControls, CB = Comeback;
+const S = Sim, R = Render, I = Input, A = Audio2, M = MANIFEST, P = Progress, PH = Phone, CB = Comeback;
 const cv = document.getElementById('game'), g = cv.getContext('2d');
 g.imageSmoothingEnabled = false;
 const STEP = 1000 / 60;
@@ -265,13 +265,14 @@ const cpuSeat = s => s.ctrl === 'cpu' || s.ctrl === 'none';
 // The owner value of the seats played on this device.
 const ownerId = () => (app.role === 'guest' ? app.myId : app.role === 'banked' && app.authority ? app.authority.accountId() : 0);
 function slotOf(owner, dev) { return app.slots.findIndex(s => !cpuSeat(s) && s.owner === owner && s.dev === dev); }
+const byTouch = dev => PH.touch() && dev === 'k1'; // a finger plays the WASD side: no key names for it
 function claimSlot(ctrl, owner, dev) {
   if (slotOf(owner, dev) >= 0) return -1;
   // In a local run a new device first takes over the seat of a pad that went away.
   const lost = app.sim && app.role === 'local' ? app.slots.findIndex(s => s.ctrl === 'local' && padGone(s.dev)) : -1;
   if (lost >= 0) {
     Object.assign(app.slots[lost], { dev, label: I.DEVICE_NAMES[dev] });
-    sfx('join'); toast(`${I.DEVICE_NAMES[dev]} took over P${lost + 1}`);
+    sfx('join'); toast(`${byTouch(dev) ? 'You' : I.DEVICE_NAMES[dev]} took over P${lost + 1}`);
     return lost;
   }
   let i = app.slots.findIndex((seat, index) => cpuSeat(seat) && (!app.sim || S.alive(app.sim.players[index])));
@@ -281,7 +282,7 @@ function claimSlot(ctrl, owner, dev) {
   // A drop-in after the stage's human count was taken grows what is left of the stage to match.
   if (app.sim) { S.seatIn(app.sim, i, { ctrl, owner }); S.rescaleHumans(app.sim); }
   app.lobbyDirty = true; sfx('join');
-  toast(`P${i + 1} joined (${ctrl === 'remote' ? (app.guestNames[owner] || 'online') : I.DEVICE_NAMES[dev]})`);
+  toast(`P${i + 1} joined` + (ctrl === 'remote' ? ` (${app.guestNames[owner] || 'online'})` : byTouch(dev) ? '' : ` (${I.DEVICE_NAMES[dev]})`));
   return i;
 }
 function nextCrewDevice() {
@@ -402,7 +403,9 @@ function hostLost() {
   dropLink(); // the room is gone with the server
   app.role = 'local';
   // On a phone this mostly shows on coming back to it: hold the run until the player is ready.
-  if (PH.touch() && runLive()) { openPauseMenu('keys'); if (app.pauseMenu) app.pauseMenu.lost = 'ROOM'; }
+  if (!runLive()) return;
+  if (PH.touch()) openPauseMenu('keys');
+  if (app.pauseMenu) { app.pauseMenu.lost = 'ROOM'; app.paused = true; } // also a menu that was open already
 }
 function hostOnline() {
   dropLink();
@@ -469,7 +472,7 @@ function onGuestMessage(m) {
     const back = rejoin.done();
     app.myId = m.id; app.inRoom = true; sfx('connect');
     if (back) { app.back = true; for (const dev of back.devs) app.net.send({ t: 'want', dev }); toast('Back in room ' + m.code); }
-    else toast('Joined room ' + m.code + (PH.touch() ? ' — tap JOIN to take a slot' : ' — press ATTACK to take a slot'));
+    else toast('Joined room ' + m.code + (PH.touch() ? '. Take a seat to play' : ' — press ATTACK to take a slot'));
   }
   else if (m.t === 'error') guestLinkFailed(m.error);
   else if (m.t === 'lobby') {
@@ -645,14 +648,13 @@ function drawLinkPanel(p) {
   g.fillStyle = 'rgba(4,6,18,.72)'; g.fillRect(0, 0, S.W, S.H);
   g.fillStyle = '#14112a'; g.fillRect(70, 92, S.W - 140, 176);
   g.fillStyle = '#ffd23d'; g.fillRect(70, 92, S.W - 140, 3);
-  T(g, p.title, S.W / 2, 122, 14, '#ffd23d', 'center', S.W - 160);
-  wrapStory(p.text, 10, S.W - 180).forEach((row, i) => T(g, row, S.W / 2, 152 + i * 18, 10, '#fff', 'center'));
-  const w = Math.min(210, Math.floor((S.W - 164 - (p.actions.length - 1) * 10) / p.actions.length)), x0 = (S.W - p.actions.length * (w + 10) + 10) / 2;
+  const big = TAP.stacked(); // held upright, with the buttons under the picture
+  TAP.words(g, p.title, S.W / 2, big ? 136 : 122, big ? 24 : 16, '#ffd23d', S.W - 170, 2);
+  TAP.words(g, p.text, S.W / 2, big ? 210 : 166, big ? 18 : 12, '#fff', S.W - 180, 3);
+  const n = p.actions.length, w = Math.min(210, Math.floor((S.W - 164 - (n - 1) * 10) / n)), x0 = (S.W - n * (w + 10) + 10) / 2;
   p.actions.forEach((key, i) => {
-    const [label, act] = LINK_ACTIONS[key], x = x0 + i * (w + 10);
-    g.fillStyle = i ? '#463222' : '#ffd24a'; g.fillRect(x, 206, w, 46);
-    T(g, label, x + w / 2, 230, 10, i ? '#fff0be' : '#0a1830', 'center', w - 8);
-    hit(x, 206, w, 46, () => { sfx('confirm'); act(); }, null, label);
+    const [label, act] = LINK_ACTIONS[key];
+    TAP.tap(g, { hit }, x0 + i * (w + 10), 206, w, 46, label, () => { sfx('confirm'); act(); }, { main: !i });
   });
 }
 
@@ -794,7 +796,7 @@ function openRoster(slot, dev) {
 function closeRoster() { app.roster = null; sfx('back'); }
 function confirmLobby() {
   if (app.role === 'banked') {
-    const ready = () => { if (app.authority) { app.authority.ready(); sfx('confirm'); } };
+    const ready = () => { if (app.authority) { app.authority.ready(); sfx('confirm'); toast('You are ready. Waiting for the others.'); } };
     if (storyQuery().story && !app.briefSeen) { openBriefing(ready); return; }
     ready();
     return;
@@ -1079,7 +1081,7 @@ function radioItems() {
   const last = PH.touch() && !I.devices().some(I.isPad); // no pad is connected to a phone in use
   return ['SOUND: ' + (aud('isMuted') ? 'OFF' : 'ON')]
     .concat(VOLUMES.flatMap(([name, bus]) => { const v = aud('volume', bus); return v === undefined ? [] : [name + ' VOLUME: ' + Math.round(v * 100) + '%']; }),
-      last ? [] : zone, PH.settingsItems(), TC.settingsItems(),
+      last ? [] : zone, PH.settingsItems(), window.TouchControls ? window.TouchControls.settingsItems() : [],
       fsAvail() ? [fsLabel()] : [], ['CONTROLLER SETTINGS'], last ? zone : [], ['BACK']);
 }
 function adjustRadioZone(dir, wrap) {
@@ -1098,7 +1100,7 @@ function radioNudge(i, dir, wrap) {
     snd('volume', vol[1], (v > 10 ? (wrap ? 0 : 10) : Math.max(0, v)) / 10);
     sfx('tick');
   } else if (item.includes('DEAD ZONE')) adjustRadioZone(dir, wrap);
-  else if (PH.choose(item, dir) || TC.choose(item, dir)) sfx('tick');
+  else if (PH.choose(item, dir) || (window.TouchControls && window.TouchControls.choose(item, dir))) sfx('tick');
   else return false;
   return true;
 }
@@ -1683,16 +1685,18 @@ function drawNote(note) {
   g.fillStyle = 'rgba(0,0,0,.75)'; g.fillRect(0, 64, S.W, 16); T(g, note, S.W / 2, 72, 6, '#ffd23d', 'center');
 }
 function drawCallout(line) {
-  const big = PH.compact(), size = big ? 10 : 7, step = big ? 15 : 12;
-  const rows = wrapStory(line.text, size, S.W - 40);
+  const big = PH.compact(), tall = TAP.stacked(), size = tall ? 14 : big ? 10 : 7, step = tall ? 19 : big ? 15 : 12;
+  // In landscape the MENU button of the touch controls has the right end of the strip.
+  const w = PH.touch() && !tall ? S.W - 96 : S.W - 24;
+  const rows = wrapStory(line.text, size, w - 16);
   // Between the player panels and the stage banner (from y 138), clear of the boss's head.
   const head = [line.cap, line.name && line.name.toUpperCase()].filter(Boolean).join('  ·  ');
   const h = 12 + ((head ? 1 : 0) + rows.length) * step, y = 66;
-  g.fillStyle = 'rgba(8,6,16,.92)'; g.fillRect(12, y, S.W - 24, h);
+  g.fillStyle = 'rgba(8,6,16,.92)'; g.fillRect(12, y, w, h);
   g.fillStyle = line.color || '#ffd23d'; g.fillRect(12, y, 3, h);
   let yy = y + 5 + step / 2;
-  if (head) { T(g, head, 24, yy, big ? 10 : 6, line.color || '#ffd23d', 'left', S.W - 40); yy += step; }
-  rows.forEach(row => { T(g, row, 24, yy, size, '#fff', 'left', S.W - 40); yy += step; });
+  if (head) { T(g, head, 24, yy, big ? size : 6, line.color || '#ffd23d', 'left', w - 16); yy += step; }
+  rows.forEach(row => { T(g, row, 24, yy, size, '#fff', 'left', w - 16); yy += step; });
 }
 function drawStoryFx(snap, over, cut) {
   try { drawStoryFxNow(snap, over, cut); } catch (err) { console.warn('[story]', err); }
@@ -1971,7 +1975,8 @@ function frameStep(now) {
   if (app.confirmMain) drawConfirm('LEAVE THE RUN FOR THE MAIN MENU?', () => toMainMenu(true), () => { app.confirmMain = false; sfx('back'); });
   if (app.msgT > 0) {
     app.msgT -= dt * 60 / 1000;
-    if (PH.compact()) {
+    if (cut) { /* its panel says what is going on */ }
+    else if (PH.compact()) {
       // Clear of the buttons on every screen; in a run between the two thumbs.
       if (!app.radio && !app.controls && !app.pauseMenu && !app.roster) TAP.message(g, app.msg, { title: 94, join: 94, lobby: 244, stages: 278, game: 300 }[app.screen] || 262, app.screen === 'game' ? 300 : 640);
     } else if (!app.radio && !app.controls && !app.pauseMenu && !app.roster) {
@@ -1989,6 +1994,9 @@ function frameStep(now) {
 }
 // The on-screen battle controls and the phone settings follow what this frame showed. Touch plays
 // the WASD side, so the sim and both online modes see an ordinary keyboard seat.
+// Their script is fetched only where a finger is used: with the title on a phone, else on the first touch.
+const loadTouch = () => loadGameScript('touch', 'TouchControls');
+let touchRetryAt = 0;
 const ABILITY = { mage: 'ORB', healer: 'MEND', ranged: 'SHOT' };
 function syncPhone(now, dt) {
   const snap = app.screen === 'game' ? app.view : null;
@@ -1999,7 +2007,11 @@ function syncPhone(now, dt) {
   PH.sync({ screen: app.screen, playing: !!snap && !over, live: !!snap && !over && !app.paused });
   PH.frame(now, dt);
   CB.remember(app.role !== 'local' && ['lobby', 'stages', 'brief', 'game'].includes(app.screen) || app.screen === 'game' ? { role: app.role, code: app.code, name: app.role === 'guest' ? app.guestName : '' } : null);
-  TC.sync({ on: !!snap && !over && !covered && PH.touch(), player, ability: (player && ABILITY[player.cl]) || '', menu: () => openPauseMenu('keys') });
+  if (!window.TouchControls) {
+    if (PH.touch() && now >= touchRetryAt) loadTouch().catch(() => { touchRetryAt = performance.now() + 2000; });
+    return;
+  }
+  window.TouchControls.sync({ on: !!snap && !over && !covered && PH.touch(), player, ability: (player && ABILITY[player.cl]) || '', online: app.role === 'guest' || app.role === 'banked', menu: () => openPauseMenu('keys') });
 }
 function bankedPayLine() {
   const view = app.authority && app.authority.view && app.authority.view();
@@ -2073,7 +2085,7 @@ function bootAssets() {
   app.loadErr = '';
   app.loadK = 0;
   app.screen = 'loading';
-  return Promise.all([R.preload(k => (app.loadK = k)), fontReady]).then(() => {
+  return Promise.all([R.preload(k => (app.loadK = k)), fontReady, PH.touch() ? loadTouch() : null]).then(() => {
     if (app.booted) return;
     app.booted = true;
     app.screen = 'title';

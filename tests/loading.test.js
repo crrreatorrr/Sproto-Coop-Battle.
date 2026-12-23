@@ -453,17 +453,26 @@ async function testGraphicsLevels() {
     const fighter = M.fighters.find(f => f.cell === 64), sheet = lean.AssetLoader.atlasPath(fighter);
     const draw = () => { L.enterStage(0, M); L.fighterAtlas(fighter); };
     draw();
-    L.prefetch(['assets/fx/burst.png']);
+    const effects = names(AssetLoader.groups(manifest).ufo);
+    L.prefetch(effects);
     assert.ok(L.openingProgress() < 1);
     await lean.finish(draw);
     assert.strictEqual(L.openingProgress(), 1);
-    assert.deepStrictEqual(lean.asked, [...opening, sheet, 'assets/fx/burst.png', ...banks], level + ': what the first seconds show comes first');
+    assert.deepStrictEqual(lean.asked, [...opening, sheet, ...effects, ...banks], level + ': what the first seconds show comes first');
     lean.asked.length = 0;
     lean.clock.t = lean.AssetLoader.NEXT_STAGE_MS - 1; draw();
     assert.deepStrictEqual(lean.asked, [], 'the next stage waits');
     lean.clock.t++; draw(); await lean.finish(draw);
     const later = level === 'medium' ? [...nextOpening.slice(0, 2), ...next, ...nextOpening.slice(2)] : nextOpening;
     assert.deepStrictEqual(lean.asked, later, level + ' next stage');
+    // A boss that streams its own pages keeps the next one out, but not the next scenery.
+    const busy = wire(level);
+    busy.loader.enterStage(0, M);
+    busy.loader.setTransformPages(['assets/bosses/transformations/test-0.webp']);
+    busy.clock.t = busy.AssetLoader.NEXT_STAGE_MS;
+    busy.loader.enterStage(0, M); await busy.finish(() => busy.loader.enterStage(0, M));
+    assert.ok(nextOpening.every(src => busy.loader.loaded(src)));
+    assert.ok(next.every(src => !busy.asked.includes(src)));
     // The boss may arrive before the queue gets to it: drawing it puts it first.
     const early = wire(level);
     early.loader.enterStage(0, M);

@@ -259,12 +259,12 @@ const STICK = [150, 250];
   console.log('labels and settings ok');
 }
 
-// ---- the player panels, the boss bar and the end-of-run table on a phone, and untouched elsewhere ----
+// ---- the player panels and the boss bar on a phone, and untouched elsewhere ----
 {
   const vm = require('vm'), fs = require('fs');
   const words = [], g = new Proxy({}, { get: (t, k) => (k in t ? t[k] : k === 'measureText' ? s => ({ width: s.length * 8 }) : () => {}), set: (t, k, v) => { t[k] = v; return true; } });
   let phone = false;
-  const world = { Sim, MANIFEST: globalThis.MANIFEST, Phone: { compact: () => phone }, AssetLoader: { lru: () => new Map() }, Progress: { clock: () => '3:21' },
+  const world = { Sim, MANIFEST: globalThis.MANIFEST, Phone: { compact: () => phone }, AssetLoader: { lru: () => new Map() },
     Render: { img: () => ({}), ready: () => false, text: (_g, s, x, y, size) => { if (s) words.push([String(s), size, x, y]); }, playableFrame: () => null, drawFighter() {}, drawBackground() {}, drawNativeHead: () => true } };
   world.window = world.globalThis = world;
   vm.runInNewContext(fs.readFileSync(js('render-fx'), 'utf8'), world);
@@ -272,13 +272,11 @@ const STICK = [150, 250];
   Sim.step(state);
   const snap = Object.assign(Sim.snapshot(state), { god: 1, enemies: [], boss: { bi: 6, ph: 1, hp: 50, mh: 100, x: 400, y: 60, fc: 1, st: 'idle', t: 5 } });
   snap.players[1].st = 'down'; snap.players[1].dt = 599; snap.players[2].st = 'dead'; snap.players[3].st = 'ufo'; snap.players[3].ut = 700;
-  const sum = { victory: false, stage: 13, ticks: 1, score: 1234567, rows: [0, 1, 2, 3].map(slot => ({ slot, name: 'Sproto Sheriff the Long', cpu: slot > 0, score: 123456, kills: 123, revives: 12, parries: 123 })) };
-  const draw = () => { words.length = 0; world.RenderFx.drawWorld(g, snap, { local: [0] }); const hud = words.splice(0).filter(w => w[3] < 70 || w[3] > 330); world.RenderFx.drawSummary(g, sum, { why: 'No human is left in the run', local: [0], best: { stage: 9, score: 1234567, ticks: 5 }, prompt: 'TAP HERE: BACK TO THE LOBBY', blink: 1 }); return [hud, words.splice(0)]; };
-  const [hud, table] = draw();
-  assert.deepStrictEqual(Array.from(new Set(hud.map(w => w[1]))).sort(), [6, 7, 8], 'the desktop panels keep their sizes'); assert.strictEqual(table[0][1], 18);
+  const draw = () => { words.length = 0; world.RenderFx.drawWorld(g, snap, { local: [0] }); return words.filter(w => w[3] < 70 || w[3] > 330); };
+  assert.deepStrictEqual(Array.from(new Set(draw().map(w => w[1]))).sort(), [6, 7, 8], 'the desktop panels keep their sizes');
   phone = true;
-  const [big, sheet] = draw();
-  for (const w of big.concat(sheet)) assert.ok(w[1] >= 9, 'readable on a phone: ' + w);
+  const big = draw();
+  for (const w of big) assert.ok(w[1] >= 9, 'readable on a phone: ' + w);
   for (const s of ['YOU', 'DOWN 10', 'DEAD', 'UFO 12', 'HIGH CITADEL', 'GOD MODE']) assert.ok(big.some(w => w[0] === s), s + ' in ' + big.map(w => w[0]));
   console.log('phone HUD ok');
 }

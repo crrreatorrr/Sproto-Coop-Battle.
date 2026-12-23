@@ -690,8 +690,10 @@ function create(opts) {
     const opening = level.lean ? openingPaths(manifest, index) : null;
     const current = opening ? unique(opening.concat(stagePaths(manifest, index))) : stagePaths(manifest, index);
     pendingStageArt = current;
-    const ahead = !transformPins.size && !actionPins.size && canPrefetchNext(manifest, index) && (!level.lean || now() - stageAt >= NEXT_STAGE_MS);
-    const next = ahead ? (level.nextBoss ? stagePaths : openingPaths)(manifest, index + 1) : [];
+    // The next boss never shares memory with this one's transformation and action pages.
+    const room = !transformPins.size && !actionPins.size;
+    const ahead = canPrefetchNext(manifest, index) && (level.lean ? now() - stageAt >= NEXT_STAGE_MS : room);
+    const next = ahead ? (room && level.nextBoss ? stagePaths : openingPaths)(manifest, index + 1) : [];
     stagePins = new Set(current.concat(next));
     retryFailed(entering);
     const bossDue = !opening || opening.every(src => loaded(src) || records.get(src)?.state === 'error');

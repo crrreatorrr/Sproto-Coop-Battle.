@@ -174,6 +174,9 @@ function testStepDown() {
   });
   same('an even 30 with time to spare is low-power mode', q => { q.phone.sync(MENU); q.play(10, 1000 / 30); q.phone.sync(LIVE_VIEW); q.play(90, 1000 / 30); });
 
+  p = open({ nav: strong });
+  p.phone.sync(LIVE_VIEW); p.play(60, 250);
+  assert.strictEqual(p.phone.quality(), 'low', 'four frames a second is slow, not a gap');
   // The same 30 on a display that ran at 60 before: one try, then it counts as a cap.
   p = open({ nav: strong });
   p.phone.sync(MENU); p.play(10, 1000 / 60);
@@ -216,6 +219,9 @@ function testRoom() {
   Object.assign(p.win.visualViewport, { width: 390, height: 700 });
   assert.deepStrictEqual(plain(p.phone.room()), { w: 390, h: 619 });
   assert.strictEqual(p.doc.documentElement.style['--page-h'], '700px');
+  p.win.visualViewport.height = 650;
+  assert.strictEqual(p.phone.room().h, 569, 'a bar that comes back takes its room');
+  p.win.visualViewport.height = 700; p.phone.room();
   // Zoomed menus keep the picture's size, whatever the rounding.
   Object.assign(p.win.visualViewport, { width: 194.6, height: 350.4, scale: 2 });
   assert.deepStrictEqual(plain(p.phone.room()), { w: 390, h: 619 });
@@ -227,7 +233,6 @@ function testRoom() {
   const fits = p.fits;
   p.win.visualViewport.fire('resize');
   assert.strictEqual(p.fits, fits, 'no refit for a keyboard');
-  assert.strictEqual(p.doc.documentElement.style['--view-h'], '380px', 'dialogs can see what is left');
   assert.deepStrictEqual(plain(p.phone.room()), { w: 390, h: 619 });
   assert.ok(p.names.has('portrait'), 'and it is still a portrait page');
   // Turned while typing, then closed.
@@ -240,8 +245,12 @@ function testRoom() {
   assert.ok(p.fits > fits);
   assert.deepStrictEqual(plain(p.phone.room()), { w: 844, h: 390 });
 
-  // iOS tells the new size late.
-  const before = p.fits;
+  // iOS tells the new size late, and the keyboard closes after the field was left.
+  let before = p.fits;
+  p.doc.fire('focusout');
+  p.flush();
+  assert.ok(p.fits > before);
+  before = p.fits;
   p.win.fire('orientationchange');
   assert.ok(p.timers.some(t => t.ms === 300));
   p.flush();

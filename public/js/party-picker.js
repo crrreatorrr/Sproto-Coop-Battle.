@@ -150,7 +150,7 @@ function drawRosterPhone(g, app, ui) {
   const role = S.classOf(seat), index = S.weaponFor(role.id, seat.weapon), weapon = S.WEAPONS[index], fighter = M.fighters[focus.fid];
   const { tap, words } = TAP, target = { hit: ui.hit };
 
-  tap(g, target, 500, 4, 132, 42, 'DONE', ui.closeRoster, { main: true, size: 14 });
+  tap(g, target, 500, 4, 132, 46, 'DONE', ui.closeRoster, { main: true, size: 14 });
   const step = (dir, y, h, x, key) => tap(g, target, x, y, 46, h, dir < 0 ? '<' : '>', () => {
     if (!app.roster) return;
     app.roster.gear = key;
@@ -158,8 +158,8 @@ function drawRosterPhone(g, app, ui) {
   }, { label: (dir < 0 ? 'Previous ' : 'Next ') + (key === 'classId' ? 'class' : 'weapon'), size: 16 });
   const gear = [['classId', 'CHANGE CLASS', role.name, role.text, 194], ['weapon', 'CHANGE WEAPON', weapon.name, 'TIER ' + weapon.tier + ' · ' + S.classShotPower(role.id, index, false) + ' DMG', 276]];
   if (!tall) {
-    rect(g, 408, 50, 224, 306, PANEL);
-    rect(g, 408, 50, 224, 4, color);
+    rect(g, 408, 54, 224, 302, PANEL);
+    rect(g, 408, 54, 224, 4, color);
     preview(g, seat, focus.fid, app.t, 512, 150);
     words(g, fighter.name, 520, 172, 10, TEXT, 212, 2);
   }
@@ -182,18 +182,18 @@ function drawRosterPhone(g, app, ui) {
 
   app.slots.forEach((slot, i) => {
     const mine = ui.canEditSeat(slot), label = 'P' + (i + 1) + ' ' + seatLabel(app, slot, ui), x = 8 + i * 122;
-    tap(g, target, x, 4, 118, 42, label, () => ui.openRoster(i, focus.dev), { off: !mine, main: i === focus.slot });
-    if (!tall) rect(g, x + 5, 40, 108, 3, S.SLOT_COLORS[i]);
+    tap(g, target, x, 4, 118, 46, label, () => ui.openRoster(i, focus.dev), { off: !mine, main: i === focus.slot });
+    if (!tall) rect(g, x + 5, 44, 108, 3, S.SLOT_COLORS[i]);
   });
 
-  const cols = tall ? 6 : COLS, w = tall ? 104 : 95, h = tall ? 142 : 82;
+  const cols = tall ? 6 : COLS, w = tall ? 104 : 95, h = tall ? 142 : 80;
   roster.slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE).forEach((fid, k) => {
-    const one = M.fighters[fid], x = (tall ? 3 : 8) + k % cols * (w + (tall ? 2 : 4)), y = (tall ? 44 : 50) + Math.floor(k / cols) * (h + 4);
+    const one = M.fighters[fid], x = (tall ? 3 : 8) + k % cols * (w + (tall ? 2 : 4)), y = (tall ? 44 : 54) + Math.floor(k / cols) * (h + 4);
     const picked = seat.fid === fid;
     rect(g, x, y, w, h, picked ? color : fid === focus.fid ? GOLD : '#554863');
     rect(g, x + 3, y + 3, w - 6, h - 6, picked ? '#352545' : PANEL);
-    if (!R.drawPortrait || !R.drawPortrait(g, fid, x + w / 2, y + (tall ? 58 : 30), tall ? 84 : 46)) words(g, one.name.slice(0, 2).toUpperCase(), x + w / 2, y + 30, 14, one.color || TEXT, w - 8);
-    words(g, one.name, x + w / 2, y + (tall ? 118 : 66), tall ? 12 : 10, TEXT, w - 7, 2);
+    if (!R.drawPortrait || !R.drawPortrait(g, fid, x + w / 2, y + (tall ? 58 : 28), tall ? 84 : 46)) words(g, one.name.slice(0, 2).toUpperCase(), x + w / 2, y + 30, 14, one.color || TEXT, w - 8);
+    words(g, one.name, x + w / 2, y + (tall ? 118 : 63), tall ? 12 : 10, TEXT, w - 7, 2);
     ui.hit(x, y, w, h, () => {
       if (!app.roster) return;
       app.roster.fid = fid; app.roster.gear = null;
@@ -204,7 +204,8 @@ function drawRosterPhone(g, app, ui) {
     words(g, 'P' + (focus.slot + 1) + ' · ' + M.fighters[seat.fid].name, 320, 22, 18, color, 620);
     words(g, role.name.toUpperCase() + ' · ' + weapon.name.toUpperCase() + ' · PAGE ' + (page + 1) + '/' + pages, 320, 346, 14, TEXT, 630);
   }
-  if (app.msgT > 0 && app.msg) { TAP.shade(g, 408, 54, 224, 48, 0.95); words(g, app.msg, 520, 78, 10, TEXT, 212, 3); }
+  if (app.msgT > 0 && app.msg && tall) TAP.message(g, app.msg, 330);
+  else if (app.msgT > 0 && app.msg) { const h = app.msg.length > 21 ? 48 : 24; TAP.shade(g, 408, 58, 224, h, 0.95); words(g, app.msg, 520, 58 + h / 2, 10, TEXT, 212, 3); }
 }
 // A sideways swipe over the cards turns the page. Touch events, because the browser ends a pointer
 // as soon as it takes the finger for a scroll.

@@ -272,10 +272,12 @@ async function checkPortrait(browser, base) {
   assert.strictEqual(await page.evaluate(() => SprotoApp.screen), 'join', 'invalid practice code stays editable');
   await button('Cancel').tap();
   await button('LOCAL PLAY').tap();
+  // By touch only the one player's own seat is offered, not a second keyboard side.
+  await button(/^Release P1/).tap();
+  await page.waitForFunction(() => SprotoApp.slots[0].ctrl === 'cpu');
   await button(/^Claim seat/).tap();
-  await page.waitForFunction(() => SprotoApp.slots[1].ctrl === 'local');
-  await button(/^Release P2/).tap();
-  await page.waitForFunction(() => SprotoApp.slots[1].ctrl === 'cpu');
+  await page.waitForFunction(() => SprotoApp.slots[0].ctrl === 'local');
+  await button(/^Claim seat/).waitFor({state:'hidden'});
   await button('Edit loadout P3').tap();
   await button('Next class').tap(); await button('DONE').tap();
   await button('CHOOSE STAGE').tap();
@@ -289,7 +291,7 @@ async function checkPortrait(browser, base) {
   await button('Next stage').tap();
   await button('START STAGE').tap();
   await page.waitForFunction(() => SprotoApp.screen === 'game');
-  await button('Open crew radio').tap();
+  await page.locator('#touch .tc-menu').tap(); // the MENU button of the touch controls
   await button('SETTINGS').tap();
   const tick = await page.evaluate(() => SprotoApp.sim.t);
   await frames(page, 8);

@@ -966,8 +966,8 @@ function drawItem(g, it, camX, t) {
   }
 }
 
-// On a phone (Phone.compact) a 7 px word is too small to read, so the panels, the banner, the boss
-// bar and the end-of-run table have a second drawing with fewer and larger words.
+// On a phone (Phone.compact) a 7 px word is too small to read, so the panels, the banner and
+// the boss bar have a second drawing with fewer and larger words.
 const small = () => !!(root.Phone && root.Phone.compact());
 // The largest size up to `most` at which a line fits: every letter of the game font is one size wide.
 const fitted = (s, width, most, least) => Math.max(least, Math.min(most, Math.floor(width / Math.max(1, Array.from(s).length))));
@@ -1051,30 +1051,7 @@ function drawHud(g, snap, mine) {
 
 // End-of-run panel. sum comes from Progress.summarize; info carries the reason, the best run and
 // which seats are played here. Counters a snapshot does not carry are shown as dashes.
-function drawPhoneSummary(g, sum, info) {
-  const x = 14, y = 44, w = W - 28, h = 300, num = v => (v === undefined || v === null ? '-' : String(v)), good = '#7aff8a';
-  const line = (s, ly, most, color) => { if (s) text(g, s, W / 2, ly, fitted(s, w - 16, most, 7), color, 'center', w - 12); };
-  g.fillStyle = 'rgba(0,0,0,.7)'; g.fillRect(0, 0, W, H);
-  g.fillStyle = 'rgba(10,8,22,.97)'; g.fillRect(x, y, w, h);
-  g.fillStyle = sum.victory ? good : '#ff5a5a'; g.fillRect(x, y, w, 3);
-  text(g, sum.victory ? 'VICTORY!' : 'GAME OVER', W / 2, y + 26, 24, sum.victory ? good : '#ff5a5a', 'center');
-  line(info.why, y + 51, 10, '#c8c6e0');
-  line('STAGE ' + sum.stage + ' OF ' + M.bosses.length + '   TIME ' + root.Progress.clock(sum.ticks) + '   SCORE ' + sum.score, y + 72, 12, '#ffd23d');
-  const cols = [[356, 'SCORE'], [418, 'KOS'], [512, 'REVIVES'], [614, 'PARRIES']];
-  for (const c of cols) text(g, c[1], c[0], y + 97, 10, '#c8c6e0', 'right');
-  sum.rows.forEach((r, i) => {
-    const ry = y + 120 + i * 25, here = (info.local || []).indexOf(r.slot) >= 0;
-    if (here) { g.fillStyle = 'rgba(255,255,255,.12)'; g.fillRect(x + 6, ry - 11, w - 12, 22); }
-    text(g, 'P' + (r.slot + 1), x + 12, ry, 12, S.SLOT_COLORS[r.slot]);
-    text(g, here ? 'YOU' : r.name, x + 46, ry, 11, here ? good : r.cpu ? '#c8c6e0' : '#fff', 'left', 200);
-    [r.score, r.kills, r.revives, r.parries].forEach((v, k) => text(g, num(v), cols[k][0], ry, 12, '#e8e6f8', 'right'));
-  });
-  const b = info.best;
-  line(info.god ? 'GOD MODE RUNS ARE NOT RECORDED' : info.newBest ? 'NEW BEST RUN!' : b ? 'BEST: ' + (b.victory ? 'VICTORY' : 'STAGE ' + b.stage) + ' · SCORE ' + b.score + ' · ' + root.Progress.clock(b.ticks) : '', y + 236, 11, info.newBest && !info.god ? good : '#c8c6e0');
-  if (info.prompt && info.blink) line(info.prompt, y + 272, 12, '#fff');
-}
 function drawSummary(g, sum, info) {
-  if (small()) { drawPhoneSummary(g, sum, info); return; }
   const x = 70, y = 50, w = 500, h = 272, num = v => (v === undefined || v === null ? '-' : String(v));
   g.fillStyle = 'rgba(0,0,0,.6)'; g.fillRect(0, 0, W, H);
   g.fillStyle = 'rgba(10,8,22,.95)'; g.fillRect(x, y, w, h);

@@ -1,7 +1,7 @@
 // Browser check for phones: the canvas fits every phone size without a page scroll and stays out of
 // the safe areas, a run survives turning the phone, fingers cannot zoom a run, and the GRAPHICS
 // setting changes the canvas and the requested art at once and is kept.
-// Usage: node tests/browser-phone.cjs [screenshot dir]
+// Usage: node tests/browser-phone.cjs [sizes|graphics|desktop] [screenshot dir]
 'use strict';
 
 const assert = require('assert');
@@ -9,13 +9,16 @@ const fs = require('fs');
 const path = require('path');
 const { PHONES, startServer, launch, openPhone, frames, startRun } = require('./fixtures/phone-browser.cjs');
 
-const out = process.argv[2] && path.resolve(process.argv[2]);
+const PARTS = { sizes: checkSizes, graphics: checkGraphics, desktop: checkDesktop };
+const only = process.argv.slice(2).filter(arg => PARTS[arg]), dir = process.argv.slice(2).find(arg => !PARTS[arg]);
+const out = dir && path.resolve(dir);
 const SIZES = [PHONES.landscape, PHONES.small, { width: 568, height: 320 }, PHONES.portrait];
 const shot = (page, name) => (out ? page.screenshot({ path: path.join(out, name + '.png') }) : null);
 
 const look = page => page.evaluate(() => {
   const cv = document.getElementById('game'), r = cv.getBoundingClientRect(), el = document.scrollingElement;
   return {
+    menu: (({ left, top, width, height }) => [left, top, width, height])(document.getElementById('pier-actions').getBoundingClientRect()),
     x: r.left, y: r.top, right: r.right, bottom: r.bottom, w: r.width, h: r.height, pixels: cv.width,
     inner: { w: innerWidth, h: innerHeight }, page: { w: el.scrollWidth, h: el.scrollHeight, x: scrollX, y: scrollY },
     zoom: visualViewport.scale, classes: document.body.className.split(' '), screen: SprotoApp.screen, t: SprotoApp.view ? SprotoApp.view.t : 0,
@@ -27,6 +30,8 @@ function inside(at, size, name, edge = {}) {
   assert.ok(at.x >= left - 0.5 && at.y >= top - 0.5 && at.right <= size.width - right + 0.5 && at.bottom <= size.height - bottom + 0.5, name + ' canvas ' + JSON.stringify(at));
   const k = Math.min((size.width - left - right) / 640, (size.height - top - bottom) / 360);
   assert.ok(Math.abs(at.w - 640 * k) <= 1 && Math.abs(at.h - 360 * k) <= 1, name + ' fills the room: ' + at.w + 'x' + at.h);
+  // The named menu buttons lie on what the canvas shows. (Upright they are a list below it.)
+  if (at.menu[2] && size.width > size.height) at.menu.forEach((n, i) => assert.ok(Math.abs(n - [at.x, at.y, at.w, at.h][i]) < 0.6, name + ' menu ' + at.menu));
   assert.ok(at.page.w <= size.width && at.page.h <= size.height && !at.page.x && !at.page.y, name + ' does not scroll');
 }
 // Two fingers moving apart over the canvas, and two quick taps on one spot.
@@ -155,11 +160,40 @@ async function checkGraphics(browser, url) {
   await context.close();
 }
 
+// A desktop at the default setting: the window as before, no phone layout, and the art of the first
+// stage and the next scenery asked for at once, in the order the loader always had.
+async function checkDesktop(browser, url) {
+  const context = await browser.newContext({ viewport: { width: 1280, height: 720 } }), page = await context.newPage();
+  const asked = [], errors = [];
+  page.on('request', r => asked.push(new URL(r.url()).pathname.slice(1)));
+  page.on('pageerror', err => errors.push(err.message));
+  await page.goto(url);
+  await page.waitForFunction(() => window.SprotoApp && SprotoApp.screen === 'title', null, { timeout: 60000 });
+  await startRun(page);
+  await page.waitForFunction(() => document.body.classList.contains('live') && AssetLoader.shared().status().pending === 0, null, { timeout: 60000 });
+  const at = await look(page);
+  assert.deepStrictEqual([at.x, at.y, at.w, at.h, at.pixels], [0, 0, 1280, 720, 1280]);
+  assert.ok(!at.classes.includes('phone') && !at.classes.includes('zoomed'), at.classes.join(' '));
+  assert.deepStrictEqual(await page.evaluate(() => [Phone.handheld, Phone.quality(), Phone.settingsItems()[0], getComputedStyle(document.body).position, getComputedStyle(document.body).padding]),
+    [false, 'high', 'GRAPHICS: AUTO (HIGH)', 'static', '0px']);
+  const [stage, next] = await page.evaluate(() => {
+    const g = AssetLoader.groups(MANIFEST), of = i => AssetLoader.openingPaths(MANIFEST, i);
+    return [[...g.scenery(0), ...g.boss(0), ...of(0).slice(2)], of(1)];
+  });
+  const once = asked.filter((src, i) => asked.indexOf(src) === i);
+  assert.deepStrictEqual(once.filter(src => stage.includes(src)), stage, 'the stage art keeps its order');
+  assert.deepStrictEqual(once.filter(src => next.includes(src)), next, 'the next stage comes at once, not after a while');
+  assert.deepStrictEqual(errors, []);
+  await context.close();
+}
+
 (async () => {
   if (out) fs.mkdirSync(out, { recursive: true });
   const server = await startServer(), browser = await launch();
   try {
-    await Promise.all([checkSizes(browser, server.url), checkGraphics(browser, server.url)]);
+    const runs = await Promise.allSettled((only.length ? only : Object.keys(PARTS)).map(name => PARTS[name](browser, server.url)));
+    const failed = runs.filter(run => run.reason).map(run => run.reason);
+    if (failed.length) { failed.slice(1).forEach(err => console.error(err)); throw failed[0]; }
     console.log('phone browser ok');
   } finally { await browser.close(); server.stop(); }
 })().catch(err => { console.error(err); process.exit(1); });

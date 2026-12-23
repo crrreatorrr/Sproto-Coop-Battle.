@@ -72,7 +72,6 @@ if (handheld) {
   on(root, 'orientationchange', () => refitIn(300)); // iOS reports the new size late
   on(doc, 'focusout', () => refitIn(300)); // the keyboard is closing
   on(vv, 'resize', () => {
-    css('--view-h', Math.round(vv.height) + 'px'); // what the keyboard leaves free, for dialogs
     const before = size, after = measure();
     if (before !== after && (!before || before.w !== after.w || before.h !== after.h)) refit();
     mark();
@@ -169,8 +168,8 @@ function watchSpeed(now, dt) {
   if (!handheld || setting !== 'auto') return;
   sinceStep += dt;
   liveFor = view.live ? liveFor + dt : 0;
-  // A gap (main.js caps dt at 250 ms): the tab was hidden, or the phone did something else.
-  if (hidden() || dt >= 250 || dt <= 0) { clearWindow(); slowRun = 0; return; }
+  // A tab that was hidden comes back with one long frame, which the median below leaves out.
+  if (hidden() || dt <= 0) { clearWindow(); slowRun = 0; return; }
   // Unpacking art makes single frames long. That passes by itself.
   if (root.AssetLoader && root.AssetLoader.shared().debug().decodeSlots) return;
   frames.push(dt); spent += dt;
@@ -211,8 +210,8 @@ function keepAwake() {
 }
 on(doc, 'visibilitychange', () => { noteLive(); keepAwake(); });
 
-// view: { screen, playing, live } from main.js. live: a run is on screen and not paused.
-// Optional, before a run: party (fighter indexes) and stage. A phone fetches their art early.
+// view: { playing, live, party, stage } from main.js. live: a run is on screen and not paused.
+// party (fighter indexes) and stage: what the menus before a run show. A phone fetches their art early.
 let planKey = '', planFor = 0;
 function sync(next) {
   const changed = !!view.live !== !!next.live;
