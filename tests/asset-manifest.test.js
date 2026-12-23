@@ -37,7 +37,7 @@ async function main() {
   assert.ok(secret.some(hit => hit.includes('AKIA')));
   assert.ok(secret.some(hit => hit.includes('SPROTO_PRACTICE_RELAY')));
   assert.deepStrictEqual(assets.scanText('ordinary game source'), []);
-  const built = build.buildDist();
+  const built = build.buildDist({ release: false, serverKey: '' });
   const live = budgets.runtimeBudget(report);
   assert.strictEqual(built.manifest.publicBytes, report.publicBytes);
   assert.strictEqual(built.manifest.runtimePublicBytes, live.staticBytes);

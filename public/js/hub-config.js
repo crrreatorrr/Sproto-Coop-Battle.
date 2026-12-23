@@ -1,13 +1,17 @@
 // Hub page settings for Sproto Coop Battle. No Nakama HTTP key belongs here.
-// Loopback play fills the public dev server key in hub-link.js. A deploy may set
-// window.SPROTO_COOP_HUB.serverKey to Nakama's client server key before this file.
+// `npm run build` writes Nakama's client server key into BUILD_SERVER_KEY in dist/ from
+// NAKAMA_SERVER_KEY and empties DEV_SERVER_KEY (scripts/build.mjs rewrites those two lines).
+// A page may still set window.SPROTO_COOP_HUB.serverKey before this file, and that wins.
 (function (root) {
   'use strict';
+  var BUILD_SERVER_KEY = '';
+  var DEV_SERVER_KEY = 'defaultkey';
   var prior = root.SPROTO_COOP_HUB || {};
   root.SPROTO_COOP_HUB = {
     gameId: 'sproto-coop-battle',
     serverUrl: prior.serverUrl != null ? prior.serverUrl : '',
-    serverKey: prior.serverKey != null ? prior.serverKey : '',
+    serverKey: prior.serverKey != null ? prior.serverKey : BUILD_SERVER_KEY,
+    devServerKey: DEV_SERVER_KEY,
     hubUrl: prior.hubUrl != null ? prior.hubUrl : '',
   };
 })(typeof window !== 'undefined' ? window : globalThis);

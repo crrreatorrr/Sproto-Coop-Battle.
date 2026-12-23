@@ -35,7 +35,18 @@ What this page uses from 0.10 to 0.12 (all backward compatible, and it still wor
 
 0.9.0 added `ProgressStore.flushKeepalive()`, `writeSave(data, { keepalive })`, `InitResult.otherRelics` and `EventResult.grantedOther`, plus ESM entry points under `dist/entry/` that this page does not load. The hub also answers `coop.version` with `features: { inputBatch: true, snapshotDelta: true }`; `tests/browser-hub-online.cjs` runs its stand-in the same way (`COOP_STANDIN_FEATURES=0` turns that off) and fails unless batches and deltas were both used.
 
-Nakama's HTTP key is not in this repo. The client server key is left empty except on loopback, where the public dev value `defaultkey` is used. A deploy may set `window.SPROTO_COOP_HUB.serverKey` to the public server key before `hub-config.js`. Do not commit that value.
+Nakama's HTTP key is not in this repo.
+
+## Client server key
+
+The hub's client server key is public in the built page, but it is never committed.
+
+| Build | Command | Key in `dist/` |
+|---|---|---|
+| Release (default) | `NAKAMA_SERVER_KEY=… npm run build` | The given key. The build stops without one, or if it is a dev credential, has whitespace, or equals `NAKAMA_HTTP_KEY`. |
+| Development, CI | `COOP_ALLOW_DEV_KEY=1 npm run build` | None, or `NAKAMA_SERVER_KEY` if set. On loopback the page falls back to the public dev key. Do not deploy it. |
+
+`NAKAMA_SERVER_KEY` is the value the hub server has in `deploy/.env`. Set it on the machine that builds, for every command that writes `dist/`: `npm run check:budgets` rebuilds `dist/`, so it needs the same variables. `scripts/build.mjs` writes the key into the built `js/hub-config.js` and the startup bundle, and a new key gives a new release version for the cache. A release `dist/` contains no dev credential, which the hub's `deploy/scripts/check-dist-secrets.sh` requires. A page may still set `window.SPROTO_COOP_HUB.serverKey` before `hub-config.js`, and that wins.
 
 ## Session
 

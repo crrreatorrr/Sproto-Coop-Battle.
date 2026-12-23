@@ -691,7 +691,7 @@ async function main() {
 
   const build = await import('../scripts/build.mjs');
   const assets = await import('../scripts/check-assets.mjs');
-  const built = build.buildDist();
+  const built = build.buildDist({ release: false, serverKey: '' });
   assert.ok(built.distFiles.includes('vendor/hub-sdk/dist/hub-sdk.iife.js'));
   assert.ok(built.distFiles.includes('js/hub-link.js'));
   const distScan = assets.scanTree(path.join(root, 'dist'));

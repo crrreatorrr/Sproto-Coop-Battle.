@@ -25,7 +25,7 @@ A 4-player co-op pixel beat-'em-up on Canvas 2D, written as plain classic script
      refused with `version_mismatch` only when `contentSha256` (`FINGERPRINT`) changed.
 - `npm start` serves `public/` only. `vendor/` is outside it, so the hub SDK
   (`vendor/hub-sdk/dist/hub-sdk.iife.js`) returns 404 there and the hub link stays offline. To try
-  the hub link, run `npm run build` and serve `dist/` (`public/`, the SDK IIFE,
+  the hub link, run `COOP_ALLOW_DEV_KEY=1 npm run build` and serve `dist/` (`public/`, the SDK IIFE,
   `asset-manifest.json`, and `js/app.bundle.js` / `js/fx.bundle.js`: esbuild-minified copies of the
   startup scripts in `index.html` and of `FX_SCRIPTS` in `render.js`, which the built page loads
   instead of the separate files).
@@ -39,6 +39,7 @@ A 4-player co-op pixel beat-'em-up on Canvas 2D, written as plain classic script
 ```bash
 npm ci
 npm test
+export COOP_ALLOW_DEV_KEY=1   # a deployed build sets NAKAMA_SERVER_KEY instead (docs/coop-hub.md)
 npm run build && npm run check:assets && npm run check:budgets
 npm run test:browser
 npm run test:e2e

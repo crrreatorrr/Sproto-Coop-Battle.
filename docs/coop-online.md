@@ -21,7 +21,7 @@ Game id: `sproto-coop-battle`. Entry remains the Bar cabinet. This phase does no
 
 RPCs, game-scoped: `coop.version`, `coop.room_create`, `coop.room_join`, `coop.queue_cancel`, `coop.resume`, `coop.metrics`. No earn, score, or `session.event` call exists in this client. The banked run's Marina Anchor Relic is granted on the server; only local and relay play report it from the page (`docs/coop-hub.md`).
 
-Quick queue matchmaker properties: `game=sproto-coop-battle`, `v=1`, `sim=<fingerprint>`, count 1–6. Room codes are 12 characters from the server alphabet. A code locates a match for 600 seconds. It does not sign anyone in.
+Quick queue matchmaker properties: `game=sproto-coop-battle`, `v=1`, `sim=<fingerprint>`, count 1–4 (matches have four seats). Room codes are 12 characters from the server alphabet. A code locates a match for 600 seconds. It does not sign anyone in.
 
 Opcodes match H2-C: 1 HELLO, 2 WELCOME, 3 READY, 4 START, 10 INPUT, 11 SNAPSHOT, 12 SEATS, 13 REJECT, 14 RESUME, 15 END, 16 RELEASE, 17/18 PING/PONG, 19 COMMAND. HELLO carries `{protocol, fingerprint, devices}` where devices are `k1`, `k2`, `gp0`–`gp3`. Fighter and weapon ids are sent only after the server says the match is still in the lobby. INPUT is one frame and only the seats this account owns. COMMAND `god`, `stage`, `state`, `seed`, `earn`, `score`, and `pause` are rejected by the server and never applied locally.
 
