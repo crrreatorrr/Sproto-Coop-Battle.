@@ -405,11 +405,6 @@ async function dialog(browser, url) {
     assert.strictEqual(await app(page, () => document.getElementById('code').value), 'ABCDEFGHJKMN', 'a pasted hub code is not cut');
     assert.ok(await app(page, () => { const c = document.getElementById('code'); return c.scrollWidth <= c.clientWidth; }), size + ': the whole hub code is in sight');
     await p.shot('dialog-' + size + '-hub-code');
-    // Too early, before the hub has signed the player in (after a reload): the code stays.
-    await tapField(p, SUBMIT);
-    await until(page, () => !document.getElementById('joinError').hidden);
-    assert.match(await page.textContent('#joinError'), /not signed in/i);
-    assert.strictEqual(await app(page, () => SprotoApp.screen + document.getElementById('code').value), 'joinABCDEFGHJKMN', 'the dialog keeps the code');
     await app(page, () => { SprotoApp.joinKind = 'practice'; window.keyboard(0); });
     await dialogFits(p, size + '-closed', { x: 0, y: 0, w, h });
     await tapField(p, '#cancelJoin');
@@ -425,6 +420,16 @@ async function dialog(browser, url) {
       await tapField(p, '#cancelJoin');
       await onScreen(p, 'title');
     }
+    // A page the phone threw away during a server match: the dialog has the code again, and keeps it
+    // when JOIN comes before the hub has signed the player in.
+    await app(page, () => sessionStorage.setItem('sproto-coop-battle.room.v1', JSON.stringify({ role: 'banked', code: 'ABCDEFGHJKMN', name: '', link: '', at: Date.now() })));
+    await page.reload();
+    await until(page, () => window.SprotoApp && SprotoApp.screen === 'join');
+    await tapField(p, SUBMIT);
+    await until(page, () => !document.getElementById('joinError').hidden);
+    assert.match(await page.textContent('#joinError'), /not signed in/i);
+    assert.strictEqual(await app(page, () => SprotoApp.screen + document.getElementById('code').value), 'joinABCDEFGHJKMN', 'the dialog keeps the code');
+    await dialogFits(p, size + '-hub-early', { x: 0, y: 0, w, h });
     await p.close();
   }
   return count;
