@@ -144,6 +144,7 @@ python3 tools/build-manifest.py
 | `public/js/main.js`, `party-picker.js` | Title, party roster editor, drop-in, game loop and relay client |
 | `public/js/asset-loader.js` | Staged image loading: fighter atlases, stages, bosses, UFO |
 | `public/js/input.js`, `gamepad.js`, `audio.js`, `progress.js`, `net.js` | Keyboard layouts and devices, and the controller settings (`Input.Controls`: bindings, storage, press-to-bind; `tests/controls.test.js`); pure gamepad mapping (deadzone, latch on connect, menu repeat); synthesized SFX and music; the `Progress` module (best run and stage unlocks, owned by the device or the hub player through the hub SDK's progress store; `tests/progress.test.js`, `tests/account-progress.test.js`); relay WebSocket client |
+| `public/js/touch.js`, `phone.js`, `comeback.js` | Phone play: the on-screen battle controls (they play as the `k1` device), screen fit and the graphics setting, and what happens after a dropped link, a locked phone or a reload (`tests/touch.test.js`, `phone.test.js`, `comeback.test.js`) |
 | `public/js/hub-config.js`, `hub-link.js` | Hub settings, and the hub session (ticket redeem, balance chip, Return to Hub) |
 | `public/js/feedback-link.js` | Adapter for the hub's feedback window (N twice): freeze, context, theme |
 | `public/js/net-hub.js` | Client for the hub's authoritative `sproto_coop` match (banked play) |
@@ -156,6 +157,7 @@ The five **pinned** files are hashed into `build/coop-sim.pin.json`, which the h
 There are two kinds of online play:
 
 - **Practice relay** (`npm start`): host-authoritative. Guests send packed input bits every frame. The host simulates at 60 Hz and sends snapshots at 30 Hz, which guests interpolate between. A snapshot is usually 1.5–3.5 KB of JSON (about 2 KB typical), with busy moments near 4 KB. It never pays Tickets. When the hub opened the page, clearing stage 1 in local or relay play earns the hub's Marina Anchor Relic (God Mode counts); see `docs/coop-hub.md`. A host whose tab is hidden keeps simulating from a worker's timer. The host reads a guest that has been silent for a second as idle, and the relay drops a client that has not answered a ping for 25 seconds, which hands its seat to the CPU. A guest checks every lobby and snapshot (`net.js`) and ignores malformed ones; it banks a stage clear or a best run only for a stage it was seen to play for at least 15 seconds with the boss up.
+  A guest whose link breaks goes back to the same room by itself for up to 45 seconds and asks for its seats again (`comeback.js`); the CPU plays them meanwhile. On a phone the host's run waits in the pause menu when the room is lost.
 - **Banked** (from the hub's Bar cabinet): the hub's Nakama match `sproto_coop` runs the pinned sim at 60 Hz in a 20 Hz loop and sends snapshots at 10 Hz. Verified boss clears pay Tickets on the server, and a stage 1 clear grants the Marina Anchor there. See `docs/coop-online.md`.
 
 ## Tests

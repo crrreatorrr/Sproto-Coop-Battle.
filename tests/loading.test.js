@@ -405,7 +405,129 @@ async function main() {
     for (let i = 0; i < 20; i++) await Promise.resolve();
     assert.ok(ready, 'retry works');
   }
+  await testGraphicsLevels();
+  await testRevive();
   console.log('loading ok');
+}
+
+// A loader whose downloads finish one at a time, with the order they were asked for.
+function wire(level) {
+  const api = loadApi(), clock = { t: 0 }, asked = [], open = [];
+  class Slow {
+    constructor() { this.naturalWidth = 0; this.naturalHeight = 0; this.complete = false; }
+    set src(url) {
+      this.url = url;
+      if (!url) { this.naturalWidth = 0; this.complete = false; return; }
+      asked.push(url); open.push(this);
+    }
+    get src() { return this.url; }
+    decode() { return Promise.resolve(); }
+    done() { if (this.url) this.arrive(); } // an evicted picture is not wanted any more
+    arrive() { [this.naturalWidth, this.naturalHeight] = sizeFor(this.url); this.complete = true; this.onload(); }
+  }
+  const loader = api.AssetLoader.create({ Image: Slow, attempts: 1, now: () => clock.t, schedule: () => {} });
+  if (level) loader.setLevel(level);
+  const settle = async () => { for (let i = 0; i < 10; i++) await Promise.resolve(); };
+  const finish = async (every = () => {}) => { while (open.length) { open.shift().done(); await settle(); every(); } };
+  return { ...api, clock, asked, open, loader, settle, finish };
+}
+
+async function testGraphicsLevels() {
+  const names = list => Array.from(list);
+  const { AssetLoader, manifest } = loadApi();
+  const opening = names(AssetLoader.openingPaths(manifest, 0)), banks = names(AssetLoader.groups(manifest).boss(0));
+  const next = names(AssetLoader.groups(manifest).boss(1)), nextOpening = names(AssetLoader.openingPaths(manifest, 1));
+  assert.strictEqual(opening.length, 3, 'two pictures of scenery and a Shadow sheet');
+
+  // HIGH, which every desktop uses, asks for a stage and the next one at once, in the same order as before levels.
+  for (const level of [undefined, 'high', 'nonsense']) {
+    const high = wire(level);
+    high.loader.enterStage(0, high.manifest);
+    await high.finish();
+    const [scene, shadow] = [opening.slice(0, 2), opening.slice(2)];
+    assert.deepStrictEqual(high.asked, [...scene, ...banks, ...shadow, ...nextOpening.slice(0, 2), ...next, ...nextOpening.slice(2)]);
+  }
+
+  for (const level of ['medium', 'low']) {
+    const lean = wire(level), L = lean.loader, M = lean.manifest;
+    const fighter = M.fighters.find(f => f.cell === 64), sheet = lean.AssetLoader.atlasPath(fighter);
+    const draw = () => { L.enterStage(0, M); L.fighterAtlas(fighter); };
+    draw();
+    L.prefetch(['assets/fx/burst.png']);
+    assert.ok(L.openingProgress() < 1);
+    await lean.finish(draw);
+    assert.strictEqual(L.openingProgress(), 1);
+    assert.deepStrictEqual(lean.asked, [...opening, sheet, 'assets/fx/burst.png', ...banks], level + ': what the first seconds show comes first');
+    lean.asked.length = 0;
+    lean.clock.t = lean.AssetLoader.NEXT_STAGE_MS - 1; draw();
+    assert.deepStrictEqual(lean.asked, [], 'the next stage waits');
+    lean.clock.t++; draw(); await lean.finish(draw);
+    const later = level === 'medium' ? [...nextOpening.slice(0, 2), ...next, ...nextOpening.slice(2)] : nextOpening;
+    assert.deepStrictEqual(lean.asked, later, level + ' next stage');
+    // The boss may arrive before the queue gets to it: drawing it puts it first.
+    const early = wire(level);
+    early.loader.enterStage(0, M);
+    early.loader.image(banks[0]);
+    assert.ok(early.asked.includes(banks[0]));
+  }
+
+  // High-resolution pages: ten at HIGH, four at MEDIUM, none at LOW; a change applies at once.
+  const pages = wire('high'), P = pages.loader, big = { id: 'level-test', native: true, nativePages: 12 };
+  const resident = async () => { await pages.finish(); return P.status().resident.fighterNative || 0; };
+  for (let i = 0; i < 12; i++) P.nativePage(big, i);
+  assert.strictEqual(await resident(), 10);
+  P.fighterDetail('vamp', 0); await pages.finish();
+  P.setLevel('medium');
+  assert.strictEqual(await resident(), 0, 'the pages are given back');
+  assert.strictEqual(P.status().resident.fighterDetail || 0, 0);
+  for (let i = 0; i < 12; i++) P.nativePage(big, i);
+  assert.strictEqual(await resident(), 4);
+  P.setLevel('low');
+  assert.strictEqual(P.nativePage(big, 0), null);
+  assert.strictEqual(await resident(), 0);
+  P.setLevel('high');
+  assert.ok(P.nativePage(big, 0));
+  assert.strictEqual(await resident(), 1);
+}
+
+async function testRevive() {
+  const w = wire('medium'), L = w.loader, M = w.manifest;
+  const fail = async () => { while (w.open.length) { w.open.shift().onerror(); await w.settle(); } };
+  for (let i = 0; i < 2; i++) { L.enterStage(0, M); await fail(); } // the opening, then the boss
+  const failed = L.status().error;
+  assert.strictEqual(failed, 7);
+  w.asked.length = 0;
+  L.enterStage(0, M);
+  assert.deepStrictEqual(w.asked, [], 'before the delay is over nothing is asked again');
+  L.revive();
+  await w.finish(() => L.enterStage(0, M));
+  assert.strictEqual(L.status().error, 0, 'back online, failed art comes at once');
+  assert.ok(w.asked.length >= failed);
+
+  // A download that hung while the phone slept starts again; a young one is left alone.
+  const native = { id: 'sleepy', native: true, nativePages: 2 };
+  const page = L.nativePage(native, 0);
+  w.asked.length = 0;
+  w.clock.t += 5000; L.revive();
+  assert.deepStrictEqual(w.asked, []);
+  w.open.length = 0; // it will never answer
+  w.clock.t += 20000; L.revive();
+  assert.strictEqual(w.asked.length, 1);
+  await w.finish();
+  assert.strictEqual(L.nativePage(native, 0), page, 'the same picture, now complete');
+  assert.strictEqual(L.debug().loadSlots, 0);
+
+  // Pictures the browser threw away while the page was hidden load again with the next draw.
+  const floor = w.AssetLoader.openingPaths(M, 0)[1];
+  page.naturalWidth = 0; L.loaded(floor).naturalWidth = 0;
+  w.asked.length = 0;
+  L.revive();
+  const fresh = L.nativePage(native, 0);
+  L.enterStage(0, M);
+  await w.finish();
+  assert.ok(fresh !== page && fresh.naturalWidth > 0);
+  assert.ok(L.loaded(floor).naturalWidth > 0);
+  assert.deepStrictEqual(w.asked.filter(src => src === floor || /sleepy/.test(src)).sort(), ['assets/fighters/sleepy/native-0.webp', floor].sort());
 }
 
 const hung = setTimeout(() => {

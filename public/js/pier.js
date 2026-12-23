@@ -76,6 +76,7 @@
     if (act) ui.hit(x, y, w, h, act, opts.hover, opts.label || text);
   }
   function title(g, ui, app, items, select) {
+    if (compact()) return titlePhone(g, ui, app, items, select);
     plate(g, 'pier');
     if (ui.storyLine) {
       box(g, 57, 80, 211, 16, ink, '#a0865f');
@@ -192,6 +193,7 @@
     });
   }
   function crew(g, app, ui) {
+    if (compact()) return crewPhone(g, app, ui);
     plate(g, 'crew');
     R.text(g, 'CREW BOARD', 334, 110, 18, cream, 'center', 290);
     const network = app.code
@@ -265,11 +267,14 @@
           size: 6
         });
     });
-    const claim = ui.nextDevice();
-    let hint = ui.padUI() ? 'A TO CLAIM A CPU SEAT' : 'PRESS ATTACK TO CLAIM A CPU SEAT';
+    // A finger plays the WASD side only: with that seat taken there is nobody to offer the next one to.
+    const touch = !!root.Phone && root.Phone.touch(),
+      free = ui.nextDevice(),
+      claim = touch && free !== 'k1' ? null : free;
+    let hint = ui.padUI() ? 'A TO CLAIM A CPU SEAT' : touch ? 'TAP EDIT TO CHANGE A SPROTO' : 'PRESS ATTACK TO CLAIM A CPU SEAT';
     if (waiting) hint = 'HOST CHOOSING · ' + (root.MANIFEST.bosses[app.hostChoosing]?.stage || '');
     else if (claim) {
-      hint = 'JOIN CREW + ' + root.Input.DEVICE_NAMES[claim].toUpperCase();
+      hint = touch ? 'TAP HERE TO TAKE A SEAT' : 'JOIN CREW + ' + root.Input.DEVICE_NAMES[claim].toUpperCase();
       ui.hit(153, 269, 329, 27, () => ui.claim(claim), null, 'Claim seat · ' + root.Input.DEVICE_NAMES[claim]);
     }
     R.text(g, hint.toUpperCase(), 329, 284, 7, cream, 'center', 330);
@@ -304,6 +309,7 @@
     );
   }
   function stages(g, app, ui) {
+    if (compact()) return stagesPhone(g, app, ui);
     plate(g, 'chart');
     const bosses = root.MANIFEST.bosses,
       idx = app.stageSel,
@@ -374,6 +380,7 @@
     });
   }
   function radio(g, app, ui, head, rows, sel, pick, hover, back) {
+    if (compact()) return radioPhone(g, app, ui, head, rows, pick, back);
     plate(g, 'radio');
     R.text(g, head, 326, 119, 23, cream, 'center', 294);
     const mode =
@@ -437,5 +444,431 @@
       app.screen === 'game' ? root.MANIFEST.bosses[app.sim?.stageIdx ?? app.snap?.si ?? app.stageSel]?.stage : '';
     if (stage && settings) R.text(g, stage.toUpperCase(), 478, 311, 6.5, cream, 'center', 135);
   }
-  root.PierMenus = { title, crew, stages, radio, plate };
+  // ---------- phones ----------
+  // The same screens with text of 10 px and up and targets of 40 px and up, for a picture a finger
+  // drives at under 1.5 CSS pixels per game pixel (Phone.compact()). In narrow portrait index.html
+  // shows the named actions as a button grid under the canvas: tap() then only names them, and the
+  // canvas keeps the picture and the larger text.
+  const compact = () => !!root.Phone && root.Phone.compact();
+  const narrow = root.matchMedia ? root.matchMedia('(orientation: portrait) and (max-width: 720px)') : { matches: false };
+  const stacked = () => narrow.matches && !!root.Phone && root.Phone.touch();
+  function width(g, s, size) {
+    g.font = size + 'px ' + R.FONT;
+    return g.measureText(s).width;
+  }
+  // s in at most `max` lines of w pixels. A word longer than a line breaks; what is left over ends in …
+  function wrap(g, s, size, w, max) {
+    const out = [];
+    let line = '';
+    for (let word of String(s).split(' ')) {
+      const next = line ? line + ' ' + word : word;
+      if (width(g, next, size) <= w) {
+        line = next;
+        continue;
+      }
+      if (line) out.push(line);
+      while (width(g, word, size) > w) {
+        const letters = Array.from(word);
+        while (letters.length > 1 && width(g, letters.join(''), size) > w) letters.pop();
+        out.push(letters.join(''));
+        word = Array.from(word).slice(letters.length).join('');
+      }
+      line = word;
+    }
+    if (line) out.push(line);
+    if (out.length <= max) return out;
+    const kept = out.slice(0, max),
+      last = Array.from(kept[max - 1]);
+    while (last.length && width(g, last.join('') + '…', size) > w) last.pop();
+    kept[max - 1] = last.join('') + '…';
+    return kept;
+  }
+  // Text centred on x, y in up to `max` lines. It gets smaller (never under 8) rather than lose or
+  // break a word.
+  function words(g, s, x, y, size, color, w, max = 1, align = 'center', flat = false) {
+    if (!s) return 0;
+    let lines = wrap(g, s, size, w, max);
+    const long = String(s).split(' ').sort((a, b) => b.length - a.length)[0];
+    while (size > 8 && ((lines[lines.length - 1] || '').endsWith('…') || width(g, long, size) > w)) lines = wrap(g, s, --size, w, max);
+    const step = Math.round(size * 1.3);
+    lines.forEach((line, i) => {
+      const ty = y + (i - (lines.length - 1) / 2) * step;
+      if (!flat) return R.text(g, line, x, ty, size, color, align);
+      // Dark on light: without R.text's dark shadow, which blurs it.
+      g.save();
+      g.font = size + 'px ' + R.FONT;
+      g.textAlign = align;
+      g.textBaseline = 'middle';
+      g.fillStyle = color;
+      g.fillText(line, x, Math.round(ty));
+      g.restore();
+    });
+    return lines.length;
+  }
+  // One button. opts: main (the action that moves on), label (its name when the text is shorter),
+  // size, lines, off (drawn, not tappable).
+  function tap(g, ui, x, y, w, h, text, act, opts = {}) {
+    const label = opts.label || text,
+      go = opts.off ? null : act;
+    if (stacked()) {
+      if (go) ui.hit(0, 0, 0, 0, go, null, label);
+      return;
+    }
+    box(g, x, y, w, h, !go ? '#3d4653' : opts.main ? '#ffd24a' : '#463222', opts.main && go ? '#fff2b1' : '#ca9950');
+    const color = !go ? '#a4abb8' : opts.main ? ink : cream;
+    words(g, text, x + w / 2, y + h / 2, opts.size || 10, color, w - 12, opts.lines || 1, 'center', !!(opts.main && go));
+    if (go) ui.hit(x, y, w, h, go, null, label);
+  }
+  // A painting without the logo, whose corner holds a button here.
+  const scene = (g, name) => {
+    g.fillStyle = ink;
+    g.fillRect(0, 0, 640, 360);
+    if (!picture(g, art[name], 0, 0, 640, 360)) picture(g, art.pier, 0, 0, 640, 360);
+  };
+  const shade = (g, x, y, w, h, a) => {
+    g.fillStyle = 'rgba(10,24,48,' + a + ')';
+    g.fillRect(x, y, w, h);
+  };
+  // Where the MENU button goes on the crew board, the stage select and the end of a run.
+  const MENU_BOX = [562, 4, 70, 42];
+  const menuButton = (g, ui, open) => tap(g, ui, ...MENU_BOX, 'MENU', open, { label: 'Open crew radio' });
+  // A message strip: up to three lines, inside `w` pixels.
+  function message(g, s, y, w = 640) {
+    const size = stacked() ? 16 : 10,
+      span = stacked() ? 640 : w,
+      lines = wrap(g, s, size, span - 16, 3),
+      h = 10 + Math.round(lines.length * size * 1.3),
+      top = Math.min(y, 354 - h);
+    shade(g, 320 - span / 2, top, span, h, 0.93);
+    words(g, s, 320, top + h / 2 + 1, size, '#fff', span - 16, 3);
+  }
+
+  function titlePhone(g, ui, app, items, select) {
+    g.fillStyle = ink;
+    g.fillRect(0, 0, 640, 360);
+    picture(g, art.pier, 0, 0, 640, 360);
+    picture(g, art.logo, 8, 5, 244, 66);
+    if (ui.storyLine) {
+      shade(g, 8, 74, 244, 18, 0.85);
+      words(g, ui.storyLine, 130, 84, 10, cream, 236);
+    }
+    const at = (key) => items.findIndex((s) => s.startsWith(key));
+    const pick = (key) => (at(key) < 0 ? null : () => ((app.menu = at(key)), select(at(key), 'k1')));
+    const sign = (x, w, a, b, color) => {
+      words(g, a, x + w / 2, b ? 256 : 262, stacked() ? 14 : 11, color, w - 4);
+      if (b) words(g, b, x + w / 2, 269, 10, color, w - 4);
+    };
+    sign(77, 142, 'LOCAL PLAY', '', ink);
+    sign(243, 150, 'ONLINE', 'PRACTICE', '#b0ffed');
+    sign(420, 156, 'HUB CO-OP', '', '#fff0aa');
+    // The painted gate is part of its first button.
+    const gate = (x, w, key) => {
+      if (!stacked() && pick(key)) ui.hit(x, 196, w, 84, pick(key), null, key + ' gate');
+    };
+    gate(77, 142, 'LOCAL PLAY');
+    gate(243, 150, 'HOST ONLINE');
+    gate(420, 156, 'HUB QUICK');
+    tap(g, ui, 77, 286, 142, 48, 'PLAY', pick('LOCAL PLAY'), { label: 'LOCAL PLAY', main: true, size: 14 });
+    tap(g, ui, 243, 286, 73, 48, 'HOST', pick('HOST ONLINE'), { label: 'HOST ONLINE', size: 12 });
+    tap(g, ui, 320, 286, 73, 48, 'JOIN', pick('JOIN ONLINE'), { label: 'JOIN ONLINE', size: 12 });
+    tap(g, ui, 404, 286, 64, 48, 'QUICK', pick('HUB QUICK'), { label: 'HUB QUICK' });
+    tap(g, ui, 472, 286, 64, 48, 'ROOM', pick('HUB ROOM'), { label: 'HUB ROOM' });
+    tap(g, ui, 540, 286, 64, 48, 'JOIN', pick('JOIN HUB'), { label: 'JOIN HUB' });
+    // CONTROLLER SETTINGS is a row of SETTINGS here.
+    tap(g, ui, 262, 6, 96, 42, 'SETTINGS', pick('SETTINGS'));
+    const wide = at('FULL SCREEN');
+    if (wide >= 0) tap(g, ui, 362, 6, 126, 42, 'FULL SCREEN', pick('FULL SCREEN'), { label: items[wide] });
+    tap(g, ui, 492, 6, 142, 42, 'RETURN TO BAR', pick('RETURN TO BAR'));
+  }
+
+  function crewPhone(g, app, ui) {
+    scene(g, 'crew');
+    const tall = stacked(),
+      role = app.role,
+      code = app.code || '';
+    shade(g, 0, 0, 640, 50, 0.72);
+    if (code) {
+      words(g, 'ROOM', tall ? 320 : 264, tall ? 8 : 13, tall ? 12 : 10, '#eac995', 200);
+      words(g, code, tall ? 320 : 264, 33, tall ? 30 : 22, '#fff', tall ? 600 : 330);
+    } else {
+      const mode = role === 'banked' ? 'HUB CO-OP' : role === 'local' ? 'LOCAL PARTY' : 'ONLINE PRACTICE';
+      words(g, 'CREW BOARD', 320, tall ? 16 : 17, 18, cream, 440);
+      words(g, mode, 320, tall ? 40 : 38, tall ? 16 : 10, '#eac995', 440);
+    }
+    const waiting = role === 'guest' && app.hostChoosing != null;
+    const claim = ui.nextDevice() === 'k1', // the seat a finger plays; a second keyboard side is no use here
+      offered = role === 'banked' && app.authority?.view().offerPractice;
+    const next =
+      role === 'guest' ? 'WAITING FOR HOST' : offered ? 'LOCAL PRACTICE' : role === 'banked' ? 'READY' : 'CHOOSE STAGE';
+    const go = role === 'guest' ? null : offered ? ui.practice : ui.confirmLobby;
+    if (claim && !waiting) tap(g, ui, 8, 304, 190, 52, 'TAKE A SEAT', () => ui.claim('k1'), { label: 'Claim seat', main: true, size: 14 });
+    tap(g, ui, 420, 304, 212, 52, next, go, { main: !claim, size: go ? 14 : 10 });
+    if (code) tap(g, ui, 438, 4, 120, 42, 'SHARE CODE', ui.shareCode, {});
+    tap(g, ui, 8, 4, 84, 42, 'BACK', ui.leave, { size: 12 });
+
+    app.slots.forEach((seat, i) => {
+      const x = 7 + i * 158,
+        w = 152,
+        y = 54,
+        h = tall ? 200 : 184,
+        cpu = ui.cpuSeat(seat),
+        own = ui.canEditSeat(seat) && !cpu,
+        editable = ui.canEditSeat(seat) && !waiting;
+      const who = cpu ? 'CPU' : own ? 'YOU' : role === 'guest' && seat.ctrl === 'local' ? 'HOST' : 'ONLINE';
+      box(g, x, y, w, h, '#f3dfb4', '#8a6a4c');
+      g.fillStyle = root.Sim.SLOT_COLORS[i];
+      g.fillRect(x + 4, y + 3, w - 8, 25);
+      words(g, 'P' + (i + 1), x + 10, y + 16, 14, ink, 40, 1, 'left', true);
+      words(g, who, x + w - 9, y + 16, tall ? 14 : 10, ink, 96, 1, 'right', true);
+      const fighter = root.MANIFEST.fighters[seat.fid],
+        job = root.Sim.classOf(seat),
+        weapon = root.Sim.WEAPONS[root.Sim.weaponFor(job.id, seat.weapon)];
+      if (fighter && seat.ctrl !== 'none') {
+        const size = tall ? 14 : 10;
+        R.drawPortrait(g, seat.fid, x + (tall ? w / 2 : 35), y + (tall ? 68 : 60), tall ? 72 : 56);
+        words(g, fighter.name, x + w / 2, y + (tall ? 124 : 106), size, ink, w - 14, 2, 'center', true);
+        if (tall) {
+          words(g, job.name.toUpperCase(), x + w / 2, y + 154, size, '#6b3a14', w - 14, 1, 'center', true);
+          words(g, weapon.name.toUpperCase(), x + w / 2, y + 180, 12, '#6b3a14', w - 14, 2, 'center', true);
+        } else {
+          words(g, job.name.toUpperCase(), x + 105, y + 46, 10, '#6b3a14', 82, 1, 'center', true);
+          words(g, weapon.name.toUpperCase(), x + 105, y + 70, 10, '#6b3a14', 82, 2, 'center', true);
+        }
+      }
+      const by = y + h - 53;
+      if (editable) tap(g, ui, x + 5, by, own ? 64 : w - 10, 46, 'EDIT', () => ui.openRoster(i), { label: 'Edit loadout P' + (i + 1), size: 12 });
+      if (own && editable) tap(g, ui, x + 73, by, 74, 46, 'LEAVE', () => ui.release(i), { label: 'Release P' + (i + 1) });
+    });
+
+    const stage = waiting ? root.MANIFEST.bosses[app.hostChoosing]?.stage || '' : '';
+    const hint = waiting
+      ? 'THE HOST IS CHOOSING · ' + stage.toUpperCase()
+      : claim
+        ? tall
+          ? 'TAP CLAIM SEAT TO PLAY'
+          : 'TAP TAKE A SEAT TO PLAY'
+        : app.slots.some((s) => ui.canEditSeat(s) && !ui.cpuSeat(s))
+          ? role === 'guest'
+            ? 'YOU ARE IN. THE HOST STARTS THE RUN'
+            : 'TAP EDIT TO CHANGE A SPROTO'
+          : 'ALL SEATS ARE TAKEN';
+    shade(g, 0, tall ? 262 : 242, 640, tall ? 90 : 54, 0.72);
+    words(g, hint, 320, tall ? 286 : 256, tall ? 16 : 10, cream, 624, tall ? 2 : 1);
+    words(g, role === 'banked' ? ui.bankedPayLine() : ui.practiceTag, 320, tall ? 330 : 280, tall ? 16 : 10, '#eac995', 624);
+  }
+
+  // Thirteen stops with room for a finger on each.
+  const wideStops = [
+    [80, 257],
+    [80, 213],
+    [86, 169],
+    [130, 135],
+    [176, 135],
+    [222, 153],
+    [178, 199],
+    [142, 243],
+    [188, 257],
+    [234, 237],
+    [276, 199],
+    [310, 157],
+    [364, 173]
+  ];
+  function stagesPhone(g, app, ui) {
+    plate(g, 'chart');
+    const bosses = root.MANIFEST.bosses,
+      idx = app.stageSel,
+      open = ui.isOpen(idx),
+      tall = stacked(),
+      step = (d) => () => ui.select((idx + d + bosses.length) % bosses.length);
+    words(g, 'STAGE SELECT', 318, 87, 19, ink, 284, 1, 'center', true);
+    tap(g, ui, 414, 308, 218, 48, open ? 'START STAGE' : 'LOCKED', ui.start, { main: true, size: 14, off: !open });
+    g.save();
+    g.setLineDash([4, 3]);
+    for (const [color, wide] of [
+      ['#112132', 5],
+      ['#ffd778', 2]
+    ]) {
+      g.strokeStyle = color;
+      g.lineWidth = wide;
+      g.beginPath();
+      wideStops.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y)));
+      g.stroke();
+    }
+    g.restore();
+    const view = String(bosses[idx].scenery || idx + 1).padStart(2, '0');
+    picture(g, 'assets/stages/' + view + '-back.jpg', 452, 122, 88, 57);
+    tap(g, ui, 404, 118, 44, 66, '‹', step(-1), { label: 'Previous stage', size: 18 });
+    tap(g, ui, 544, 118, 44, 66, '›', step(1), { label: 'Next stage', size: 18 });
+    wideStops.forEach(([x, y], i) => {
+      const chosen = i === idx,
+        free = ui.isOpen(i);
+      g.beginPath();
+      g.arc(x, y, chosen ? 19 : 16, 0, 2 * Math.PI);
+      g.fillStyle = chosen ? brass : free ? cream : '#8898a4';
+      g.fill();
+      g.strokeStyle = ink;
+      g.lineWidth = 2;
+      g.stroke();
+      words(g, '' + (i + 1), x + 1, y + 1, chosen ? 14 : 11, ink, 34, 1, 'center', true);
+      ui.hit(x - 20, y - 20, 40, 40, () => ui.select(i), null, 'Stage ' + (i + 1) + ' · ' + bosses[i].stage + (free ? '' : ' · locked'));
+    });
+    words(g, bosses[idx].stage.toUpperCase(), 496, 207, tall ? 16 : 13, ink, 172, 2, 'center', true);
+    words(g, 'STAGE ' + (idx + 1) + ' / ' + bosses.length, 496, 238, tall ? 14 : 10, ink, 172, 1, 'center', true);
+    const status = open ? (app.settings.freePlay ? 'FREE PLAY' : 'OPEN') : 'CLEAR STAGE ' + idx;
+    words(g, status, 496, 260, tall ? 14 : 10, open ? '#154533' : '#701f26', 172, 1, 'center', true);
+    if (ui.storyWarn) {
+      shade(g, 0, 278, 640, 28, 0.8);
+      words(g, ui.storyWarn, 320, 292, 10, cream, 620, 2);
+    }
+    tap(g, ui, 8, 308, 110, 48, 'BACK', ui.back, { label: 'BACK TO CREW', size: 12 });
+    tap(g, ui, 122, 308, 220, 48, 'FREE PLAY: ' + (app.settings.freePlay ? 'ON' : 'OFF'), ui.toggle, { size: 12 });
+  }
+
+  // Rows in two columns; a third set of six gets its own page (portrait lists them all in the grid).
+  const ROWS = 6;
+  function radioPhone(g, app, ui, head, rows, pick, back) {
+    scene(g, 'radio');
+    const settings = !!app.radio,
+      tall = stacked(),
+      first = settings ? 'BACK' : rows[0]; // BACK, or RESUME in a run
+    const mode =
+      app.role === 'local' ? 'LOCAL PLAY' : app.role === 'banked' ? 'HUB CO-OP · LIVE' : 'ONLINE PRACTICE · LIVE';
+    const entries = rows
+      .map((row, i) => ({ row, i }))
+      .filter(({ row }) => row !== first && row !== 'BACK' && (settings || row !== 'CONTROLLER SETTINGS'));
+    const pages = tall ? 1 : Math.ceil(entries.length / (ROWS * 2)),
+      page = Math.min(app.radio?.page || 0, pages - 1),
+      shown = tall ? entries : entries.slice(page * ROWS * 2, (page + 1) * ROWS * 2);
+    shade(g, 0, 0, 640, 360, 0.55);
+    words(g, head, tall ? 320 : 12, tall ? 150 : 22, tall ? 34 : 18, cream, tall ? 600 : 400, 1, tall ? 'center' : 'left');
+    words(g, mode, tall ? 320 : 628, tall ? 200 : 22, tall ? 16 : 10, '#eac995', 300, 1, tall ? 'center' : 'right');
+    const bh = settings || shown.length > ROWS ? 41 : 56,
+      wide = 310,
+      per = Math.max(settings ? ROWS : 0, Math.ceil(shown.length / 2));
+    const resume = first === 'RESUME';
+    if (!settings) tap(g, ui, 165, 306, 310, 50, resume ? 'RESUME RUN' : 'BACK', back, { label: first, main: true, size: 14 });
+    shown.forEach(({ row, i }, j) => {
+      const x = 7 + Math.floor(j / per) * 316,
+        y = 42 + (j % per) * (bh + 3),
+        value = /\d+%$/.test(row) && ui.nudge,
+        name = row.replace(/: .*/, '').toLowerCase(),
+        nudge = (dir) => () => ui.nudge(i, dir, false);
+      const text =
+        row === 'CONTROLLER SETTINGS'
+          ? 'DEVICE BINDINGS'
+          : row === 'MAIN MENU' && app.screen === 'game'
+            ? 'LEAVE RUN'
+            : row.replace(' VOLUME: ', ' ').replace(/GAMEPAD (\d) DEAD ZONE: /, 'PAD $1 DEAD ZONE ');
+      if (value) tap(g, ui, x, y, 48, bh, '-', nudge(-1), { label: 'Lower ' + name, size: 16 });
+      tap(g, ui, value ? x + 51 : x, y, value ? wide - 102 : wide, bh, text, () => pick(i), { label: row, size: settings ? 10 : 12 });
+      if (value) tap(g, ui, x + wide - 48, y, 48, bh, '+', nudge(1), { label: 'Raise ' + name, size: 16 });
+    });
+    if (!settings) return;
+    tap(g, ui, 7, 310, 150, 46, 'BACK', back, { size: 12 });
+    if (pages > 1)
+      tap(g, ui, 483, 310, 150, 46, 'MORE ' + (page + 1) + '/' + pages, () => (app.radio.page = (page + 1) % pages), {
+        label: 'More settings',
+        size: 12
+      });
+  }
+
+  // Key and button bindings, for a phone with a keyboard or pad attached.
+  // v: tabs [{ name, live, on, pick }], rows [{ name, keys, act, nudge, capping }], note, info, back
+  function bindings(g, ui, v) {
+    scene(g, 'radio');
+    shade(g, 0, 0, 640, 360, 0.85);
+    const tall = stacked();
+    if (tall) words(g, 'DEVICE BINDINGS', 320, 60, 24, cream, 620);
+    if (tall) words(g, v.tabs.find((t) => t.on).name, 320, 100, 20, brass, 620);
+    v.tabs.forEach((t, i) => tap(g, ui, 6 + i * 105, 4, 101, 42, t.name, t.pick, { label: t.name + ' bindings', main: t.on, lines: 2 }));
+    v.rows.forEach((r, i) => {
+      const x = 6 + Math.floor(i / 6) * 316,
+        y = 50 + (i % 6) * 43,
+        w = r.nudge ? 208 : 310;
+      if (r.nudge) tap(g, ui, x, y, 48, 40, '-', () => r.nudge(-1), { label: 'Lower dead zone', size: 16 });
+      tap(g, ui, r.nudge ? x + 51 : x, y, w, 40, r.name + (r.keys ? ': ' + r.keys : ''), r.act, { label: tall && r.keys ? r.label + ': ' + r.keys : r.label, lines: 2, main: r.capping });
+      if (r.nudge) tap(g, ui, x + 262, y, 48, 40, '+', () => r.nudge(1), { label: 'Raise dead zone', size: 16 });
+    });
+    words(g, v.note || v.info, 320, tall ? 180 : 333, tall ? 18 : 10, v.note ? '#7aff8a' : cream, 620, tall ? 6 : 3);
+  }
+
+  // A question over the screen it is about.
+  function ask(g, ui, title, yes, no) {
+    shade(g, 0, 0, 640, 360, 0.6);
+    box(g, 60, 96, 520, 168, ink, brass);
+    words(g, title, 320, stacked() ? 180 : 138, stacked() ? 24 : 16, brass, 480, 3);
+    tap(g, ui, 90, 184, 220, 60, 'NO', no, { size: 16 });
+    tap(g, ui, 330, 184, 220, 60, 'YES', yes, { main: true, size: 16 });
+  }
+
+  // One page of story text. v: head, sub, name, color, text, foot, choices [[text, act]],
+  // next, skip, back: [text, act, label]
+  function page(g, ui, v) {
+    const tall = stacked();
+    g.fillStyle = '#0a0816';
+    g.fillRect(0, 0, 640, 360);
+    g.fillStyle = '#ffd23d';
+    g.fillRect(0, 0, 640, 3);
+    if (v.head) words(g, v.head, 320, 32, tall ? 20 : 16, '#ffd23d', 620);
+    if (v.sub) words(g, v.sub, 320, 58, tall ? 16 : 10, '#fff', 620);
+    if (v.name) words(g, v.name.toUpperCase(), 320, 96, tall ? 20 : 14, v.color || '#fff', 620);
+    const size = tall ? 20 : 14;
+    words(g, v.text, 320, v.choices ? 150 : 176, size, '#fff', 590, 6);
+    if (v.foot) words(g, v.foot, 320, 274, tall ? 16 : 10, '#c8c6e0', 200);
+    (v.choices || []).forEach(([text, act], i) => tap(g, ui, 100 + i * 224, 206, 216, 60, text, act, { main: true, size: 14 }));
+    if (v.next) tap(g, ui, 424, 298, 208, 56, v.next[0], v.next[1], { main: true, size: 16, label: v.next[2] });
+    if (v.skip) tap(g, ui, v.next ? 216 : 424, 298, v.next ? 204 : 208, 56, v.skip[0], v.skip[1], { size: 12, label: v.skip[2] });
+    if (v.back) tap(g, ui, 8, 298, 204, 56, v.back[0], v.back[1], { size: 12, label: v.back[2] });
+  }
+
+  // The end of a run. info: why, local, best, newBest, god, wait (a line instead of a button),
+  // lobby / practice (what the button does)
+  function summary(g, ui, sum, info) {
+    const tall = stacked(),
+      small = tall ? 16 : 10,
+      tone = sum.victory ? '#7aff8a' : '#ff5a5a';
+    g.fillStyle = 'rgba(10,8,22,.93)';
+    g.fillRect(0, 0, 640, 360);
+    g.fillStyle = tone;
+    g.fillRect(0, 0, 640, 3);
+    words(g, sum.victory ? 'VICTORY!' : 'GAME OVER', 280, 27, 24, tone, 540);
+    words(g, info.why, 320, 66, small, '#e8e6f8', 620, 2);
+    const clock = root.Progress.clock(sum.ticks);
+    words(g, 'STAGE ' + sum.stage + '/' + root.MANIFEST.bosses.length + '  TIME ' + clock + '  TEAM ' + sum.score, 320, 98, tall ? 16 : 12, '#ffd23d', 630);
+    const cols = (tall ? [[626, 'SCORE', 'score']] : [[424, 'SCORE', 'score'], [480, 'KOS', 'kills'], [556, 'REVIVES', 'revives'], [632, 'PARRIES', 'parries']]);
+    for (const [x, name] of cols) words(g, name, x, 122, small, '#c8c6e0', 90, 1, 'right');
+    sum.rows.forEach((r, i) => {
+      const y = 144 + i * 26,
+        here = (info.local || []).includes(r.slot);
+      if (here) {
+        g.fillStyle = 'rgba(255,255,255,.12)';
+        g.fillRect(4, y - 12, 632, 24);
+      }
+      words(g, 'P' + (r.slot + 1), 10, y, small, root.Sim.SLOT_COLORS[r.slot], 40, 1, 'left');
+      words(g, r.name, tall ? 52 : 42, y, small, '#fff', tall ? 380 : 230, 1, 'left');
+      words(g, r.cpu ? 'CPU' : here ? 'YOU' : '', tall ? 510 : 312, y, small, r.cpu ? '#c8c6e0' : '#7aff8a', 60, 1, 'right');
+      for (const [x, , key] of cols) words(g, String(r[key] ?? '-'), x, y, small, '#e8e6f8', 100, 1, 'right');
+    });
+    const b = info.best;
+    const line = info.god
+      ? 'GOD MODE RUNS ARE NOT RECORDED'
+      : info.newBest
+        ? 'NEW BEST RUN!'
+        : b
+          ? 'BEST: ' + (b.victory ? 'VICTORY' : 'STAGE ' + b.stage) + ' · ' + b.score + ' · ' + root.Progress.clock(b.ticks)
+          : '';
+    words(g, line, 320, 262, small, info.newBest && !info.god ? '#7aff8a' : '#c8c6e0', 620);
+    if (info.wait) words(g, info.wait, 320, 324, tall ? 20 : 14, '#fff', 620);
+    if (info.lobby) tap(g, ui, 150, 294, 340, 58, 'BACK TO THE LOBBY', info.lobby, { main: true, size: 16 });
+    if (info.practice) tap(g, ui, 150, 294, 340, 58, 'NEW PRACTICE RUN', info.practice, { main: true, size: 16 });
+  }
+  root.PierMenus = {
+    title,
+    crew,
+    stages,
+    radio,
+    plate,
+    // The rest is for touch: main.js and party-picker.js draw with the same parts.
+    phone: { compact, stacked, tap, words, shade, menuButton, message, bindings, ask, page, summary }
+  };
 })(window);

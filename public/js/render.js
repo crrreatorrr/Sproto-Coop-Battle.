@@ -11,7 +11,19 @@ if (!root.AssetLoader) throw new Error('asset-loader.js must load before render.
 const Cells = root.AssetLoader.lru(96);
 const Tints = root.AssetLoader.lru(96);
 const DetailCells = root.AssetLoader.lru(32);
-function loader() { return root.AssetLoader.shared(); }
+const NativeTints = root.AssetLoader.lru(24);
+// The graphics setting (phone.js): 'high' everywhere but on phones, unless the player picks a level.
+const quality = () => (root.Phone ? root.Phone.quality() : 'high');
+let level = 'high';
+function loader() {
+  const L = root.AssetLoader.shared();
+  if (level !== quality()) {
+    level = quality();
+    L.setLevel(level);
+    DetailCells.clear(); NativeTints.clear();
+  }
+  return L;
+}
 function img(src) { return loader().image(src); }
 const ready = im => !!(im && im.complete && im.naturalWidth > 0);
 let ufoQueued = false, fxRequested = false, lastTick = 0;
@@ -58,6 +70,17 @@ function loadFx() {
     root.document.head.appendChild(el);
   }
 }
+// A phone calls this while the player is still in the menus, so that the first fight does not begin
+// with a wait: the stage's scenery and the party's compact art.
+function prepare(si, fids) {
+  if (!M.bosses[si]) return;
+  const L = loader();
+  for (const f of new Set(fids.map(fid => M.fighters[fid]).filter(Boolean))) {
+    if (f.cell === 64) L.fighterAtlas(f);
+    else L.prefetch([root.AssetLoader.atlasPath(f)]);
+  }
+  L.prefetch(root.AssetLoader.openingPaths(M, si));
+}
 function bossImages(bi) { const b = M.bosses[bi]; return b.phases.map(p => [img(p.sheet), img(p.proj)]); }
 function loadStatus() {
   const stat = loader().status();
@@ -69,9 +92,27 @@ function loadStatus() {
   return stat;
 }
 
+// ---------- high-resolution fighter art ----------
+// HIGH draws it for every Sproto. MEDIUM fetches it only for the Sprotos played on this device and
+// for a menu preview the cursor rests on; LOW never. The others use the compact sheets, which have
+// the same poses at half the resolution.
+const PREVIEW_MS = 400;
+let own = [], inWorld = false, preview = { f: null, since: 0 };
+function sharp(f) {
+  if (quality() === 'high') return true;
+  if (quality() === 'low') return false;
+  if (own.includes(f)) return true;
+  if (inWorld) return false;
+  const t = root.performance.now();
+  if (preview.f !== f) preview = { f, since: t };
+  return t - preview.since >= PREVIEW_MS;
+}
+
 // ---------- tinted fighter frames ----------
 let filterOK = null;
-function canFilter() {
+// Other scripts tint whole boss sprites with a filter while they draw. LOW does without.
+const canFilter = () => quality() !== 'low' && hasFilter();
+function hasFilter() {
   if (filterOK === null) { const c = document.createElement('canvas').getContext('2d'); c.filter = 'hue-rotate(90deg)'; filterOK = c.filter === 'hue-rotate(90deg)'; }
   return filterOK;
 }
@@ -118,17 +159,17 @@ function copyCell(src, x, y, size, variant) {
   const g = c.getContext('2d');
   if (!variant) g.drawImage(src, x, y, size, size, 0, 0, size, size);
   else if (variant === 'shadow') {
-    if (canFilter()) g.filter = 'saturate(0.35) brightness(0.55) contrast(1.2)';
+    if (hasFilter()) g.filter = 'saturate(0.35) brightness(0.55) contrast(1.2)';
     g.drawImage(src, x, y, size, size, 0, 0, size, size); g.filter = 'none';
     g.globalCompositeOperation = 'source-atop'; g.fillStyle = 'rgba(110,30,140,0.35)'; g.fillRect(0, 0, size, size);
-  } else if (canFilter()) { g.filter = `hue-rotate(${HUES[variant]}deg) saturate(1.2)`; g.drawImage(src, x, y, size, size, 0, 0, size, size); }
+  } else if (hasFilter()) { g.filter = `hue-rotate(${HUES[variant]}deg) saturate(1.2)`; g.drawImage(src, x, y, size, size, 0, 0, size, size); }
   else { g.drawImage(src, x, y, size, size, 0, 0, size, size); g.globalCompositeOperation = 'source-atop'; g.fillStyle = S.SLOT_COLORS[variant] + '66'; g.fillRect(0, 0, size, size); }
   return c;
 }
 
 function playableFrame(fid, pose, variant, idleAge) {
   const f = M.fighters[fid];
-  if (!f || f.native || f.id === 'aktree' || variant === 'shadow') return frameCanvas(fid, pose, variant);
+  if (!f || f.native || f.id === 'aktree' || variant === 'shadow' || !sharp(f)) return frameCanvas(fid, pose, variant);
   let index = root.AssetLoader.poseIndex(pose);
   if (index < 0) return null;
   const beat = Math.floor(idleAge) % 180;
@@ -156,8 +197,8 @@ function drawNative(g, sheet, frame, facing, variant) {
   g.save();
   g.imageSmoothingEnabled = false;
   if (facing === -1) { g.translate(128, 0); g.scale(-1, 1); }
-  if (variant && canFilter()) g.filter = 'hue-rotate(' + HUES[variant] + 'deg) saturate(1.2)';
-  if (variant && !canFilter()) {
+  if (variant && hasFilter() && quality() !== 'high') g.drawImage(tintedNative(sheet, frame, variant), 0, 0, w, h, dx, dy, dw, dh);
+  else if (variant && !hasFilter()) {
     nativeTint ||= document.createElement('canvas');
     nativeTint.width = w;
     nativeTint.height = h;
@@ -167,8 +208,23 @@ function drawNative(g, sheet, frame, facing, variant) {
     tint.fillStyle = S.SLOT_COLORS[variant] + '66';
     tint.fillRect(0, 0, w, h);
     g.drawImage(nativeTint, 0, 0, w, h, dx, dy, dw, dh);
-  } else g.drawImage(sheet, x, y, w, h, dx, dy, dw, dh);
+  } else {
+    if (variant) g.filter = 'hue-rotate(' + HUES[variant] + 'deg) saturate(1.2)';
+    g.drawImage(sheet, x, y, w, h, dx, dy, dw, dh);
+  }
   g.restore();
+}
+// A filter on every draw is slow on a phone: tint each frame once and keep it.
+function tintedNative(sheet, [, x, y, w, h], variant) {
+  const key = [sheet.src, x, y, variant].join('|');
+  let c = NativeTints.get(key);
+  if (c) return c;
+  c = document.createElement('canvas'); c.width = w; c.height = h;
+  const g = c.getContext('2d');
+  g.filter = 'hue-rotate(' + HUES[variant] + 'deg) saturate(1.2)';
+  g.drawImage(sheet, x, y, w, h, 0, 0, w, h);
+  NativeTints.set(key, c);
+  return c;
 }
 
 function drawNativeHead(g, f, variant, sx, sy, sw, sh, dx, dy, dw, dh) {
@@ -190,6 +246,7 @@ function drawNativeHead(g, f, variant, sx, sy, sw, sh, dx, dy, dw, dh) {
     return true;
   }
   const frame = meta?.frames[0];
+  if (!sharp(f)) return false; // the caller draws the compact head
   loader().fighterAtlas(f);
   const sheet = frame && loader().nativePage(f, frame[0]);
   if (!ready(sheet)) return false;
@@ -272,7 +329,7 @@ function drawBody(g, o, sx, sy, variant, wpnId, wpnStats, alpha, native, P, memb
   let pose = P.pose;
   const frame = native?.frames[root.AssetLoader.poseIndex(pose)];
   if (f.native) loader().fighterAtlas(f);
-  const sheet = frame && loader().nativePage(f, frame[0]);
+  const sheet = frame && sharp(f) && loader().nativePage(f, frame[0]);
   const original = ready(sheet);
   let fr = !original && playableFrame(o.f, member ? member.compact : pose, variant, o.st === 'idle' ? o.t : undefined);
   if (!member && !original && !fr && P.fallback !== undefined) {
@@ -392,6 +449,12 @@ function drawSummary(g, sum, info) { if (root.RenderFx) root.RenderFx.drawSummar
 function drawWorld(g, snap, opts) {
   enterStage(snap.si, snap.t < lastTick); // a guest's new run shows as a clock that went back
   lastTick = snap.t;
+  own = snap.players.filter(p => opts?.local?.includes(p.s)).map(p => M.fighters[p.f]);
+  inWorld = true;
+  try { drawStage(g, snap, opts); } finally { inWorld = false; }
+  drawProgress(g);
+}
+function drawStage(g, snap, opts) {
   if (root.RenderFx) return root.RenderFx.drawWorld(g, snap, opts);
   drawBackground(g, snap.si, snap.camX);
   // Keep basic silhouettes visible while the in-game script downloads or retries.
@@ -404,6 +467,24 @@ function drawWorld(g, snap, opts) {
   for (const e of snap.enemies) drawFighter(g, e, e.x - snap.camX, FLOOR_TOP + e.y - e.z, 'shadow');
 }
 
-root.Render = { W, H, fighterScale:FS, img, ready, preload, enterStage, bossImages, loadStatus, drawWorld, drawSummary, drawFighter, drawNativeHead, drawPortrait, drawBackground, text, weapon, frameCanvas, playableFrame, canFilter, FONT,
+// On a phone: how far the art of the opening is, once the wait has been noticed.
+let waitSince = 0;
+function drawProgress(g) {
+  if (!root.Phone?.handheld) return;
+  const done = loader().openingProgress(), t = root.performance.now();
+  if (done >= 1) { waitSince = 0; return; }
+  waitSince ||= t;
+  if (t - waitSince < 600) return;
+  g.fillStyle = 'rgba(10,8,20,.8)'; g.fillRect(W / 2 - 84, H - 26, 168, 20);
+  text(g, 'LOADING ART', W / 2, H - 18, 7, '#ffd23d', 'center');
+  g.fillStyle = '#3a3558'; g.fillRect(W / 2 - 76, H - 11, 152, 2);
+  g.fillStyle = '#ffd23d'; g.fillRect(W / 2 - 76, H - 11, Math.round(152 * done), 2);
+}
+// A phone may empty canvases while the page is in the background: draw the kept cells again.
+if (root.Phone?.handheld) document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState !== 'hidden') for (const cells of [Cells, Tints, DetailCells, NativeTints]) cells.clear();
+});
+
+root.Render = { W, H, fighterScale:FS, img, ready, preload, enterStage, prepare, bossImages, loadStatus, drawWorld, drawSummary, drawFighter, drawNativeHead, drawPortrait, drawBackground, text, weapon, frameCanvas, playableFrame, canFilter, FONT,
   interpolateSnapshot: (a, b, k) => root.RenderFx ? root.RenderFx.interpolateSnapshot(a, b, k) : b || a };
 })(window);

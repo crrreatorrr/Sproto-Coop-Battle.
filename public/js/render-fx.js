@@ -966,7 +966,46 @@ function drawItem(g, it, camX, t) {
   }
 }
 
-function drawHud(g, snap) {
+// On a phone (Phone.compact) a 7 px word is too small to read, so the panels, the banner, the boss
+// bar and the end-of-run table have a second drawing with fewer and larger words.
+const small = () => !!(root.Phone && root.Phone.compact());
+// The largest size up to `most` at which a line fits: every letter of the game font is one size wide.
+const fitted = (s, width, most, least) => Math.max(least, Math.min(most, Math.floor(width / Math.max(1, Array.from(s).length))));
+function drawPhoneHud(g, snap, mine) {
+  const pw = W / S.SLOTS;
+  snap.players.forEach((p, i) => {
+    if (p.c === 'none') return;
+    const x = i * pw + 2, y = 2, col = S.SLOT_COLORS[p.s], here = mine.indexOf(p.s) >= 0, bar = pw - 44;
+    g.fillStyle = 'rgba(8,6,16,.95)'; g.fillRect(x, y, pw - 4, 38);
+    g.fillStyle = col; g.fillRect(x, y, pw - 4, 3);
+    drawHead(g, p.f, variantOf(snap, p), x + 3, y + 8, 30);
+    text(g, 'P' + (p.s + 1), x + 36, y + 12, 12, col);
+    if (p.st === 'dead') { text(g, 'DEAD', x + 36, y + 28, 12, '#ff4d4d'); return; }
+    if (p.st === 'down') text(g, 'DOWN ' + Math.ceil(p.dt / 60), x + pw - 8, y + 12, 10, '#ff7777', 'right');
+    else if (p.st === 'ufo') text(g, 'UFO ' + Math.ceil(p.ut / 60), x + pw - 8, y + 12, 10, '#7aff8a', 'right');
+    else {
+      text(g, here ? 'YOU' : p.c === 'cpu' ? 'CPU' : p.c === 'away' ? 'AWAY' : '', x + 66, y + 12, 9, here ? '#fff' : '#c8c6e0');
+      if (p.c !== 'cpu' && p.c !== 'away') text(g, p.l > 1 ? '♥♥' : '♥', x + pw - 8, y + 12, 12, '#ff5a7a', 'right');
+    }
+    g.fillStyle = '#000'; g.fillRect(x + 35, y + 21, bar + 2, 14);
+    g.fillStyle = '#500'; g.fillRect(x + 36, y + 22, bar, 12);
+    g.fillStyle = p.hp > 30 ? '#4dff7a' : '#ff4d4d'; g.fillRect(x + 36, y + 22, Math.round(bar * Math.max(0, Math.min(1, p.hp / (p.mh || S.MAX_HP)))), 12);
+  });
+  if (snap.god) text(g, 'GOD MODE', W / 2, 60, 10, '#8ef8d6', 'center');
+  const b = snap.boss;
+  if (!b) return;
+  const changing = b.st === 'transform';
+  g.fillStyle = 'rgba(8,6,16,.9)'; g.fillRect(120, H - 22, 400, 20);
+  g.fillStyle = '#500'; g.fillRect(122, H - 20, 396, 16);
+  g.fillStyle = b.ph ? '#d92f3f' : '#c96a14'; g.fillRect(122, H - 20, Math.round(396 * Math.max(0, b.hp) / b.mh), 16);
+  if (changing) {
+    g.fillStyle = S.bossExtraAttack(b.bi, 'special').color;
+    g.fillRect(122, H - 7, Math.round(396 * S.clamp(b.t / S.BOSS_TRANSFORM_TICKS, 0, 1)), 3);
+  }
+  text(g, changing ? 'TRANSFORMING' : M.bosses[b.bi].machines[b.ph].toUpperCase(), W / 2, H - 11, 12, '#fff', 'center', 390);
+}
+function drawHud(g, snap, mine) {
+  if (small()) { drawPhoneHud(g, snap, mine || []); return; }
   const pw = W / S.SLOTS;
   snap.players.forEach((p, i) => {
     if (p.c === 'none') return; // an empty seat has no Sproto and no panel
@@ -1012,7 +1051,30 @@ function drawHud(g, snap) {
 
 // End-of-run panel. sum comes from Progress.summarize; info carries the reason, the best run and
 // which seats are played here. Counters a snapshot does not carry are shown as dashes.
+function drawPhoneSummary(g, sum, info) {
+  const x = 14, y = 44, w = W - 28, h = 300, num = v => (v === undefined || v === null ? '-' : String(v)), good = '#7aff8a';
+  const line = (s, ly, most, color) => { if (s) text(g, s, W / 2, ly, fitted(s, w - 16, most, 7), color, 'center', w - 12); };
+  g.fillStyle = 'rgba(0,0,0,.7)'; g.fillRect(0, 0, W, H);
+  g.fillStyle = 'rgba(10,8,22,.97)'; g.fillRect(x, y, w, h);
+  g.fillStyle = sum.victory ? good : '#ff5a5a'; g.fillRect(x, y, w, 3);
+  text(g, sum.victory ? 'VICTORY!' : 'GAME OVER', W / 2, y + 26, 24, sum.victory ? good : '#ff5a5a', 'center');
+  line(info.why, y + 51, 10, '#c8c6e0');
+  line('STAGE ' + sum.stage + ' OF ' + M.bosses.length + '   TIME ' + root.Progress.clock(sum.ticks) + '   SCORE ' + sum.score, y + 72, 12, '#ffd23d');
+  const cols = [[356, 'SCORE'], [418, 'KOS'], [512, 'REVIVES'], [614, 'PARRIES']];
+  for (const c of cols) text(g, c[1], c[0], y + 97, 10, '#c8c6e0', 'right');
+  sum.rows.forEach((r, i) => {
+    const ry = y + 120 + i * 25, here = (info.local || []).indexOf(r.slot) >= 0;
+    if (here) { g.fillStyle = 'rgba(255,255,255,.12)'; g.fillRect(x + 6, ry - 11, w - 12, 22); }
+    text(g, 'P' + (r.slot + 1), x + 12, ry, 12, S.SLOT_COLORS[r.slot]);
+    text(g, here ? 'YOU' : r.name, x + 46, ry, 11, here ? good : r.cpu ? '#c8c6e0' : '#fff', 'left', 200);
+    [r.score, r.kills, r.revives, r.parries].forEach((v, k) => text(g, num(v), cols[k][0], ry, 12, '#e8e6f8', 'right'));
+  });
+  const b = info.best;
+  line(info.god ? 'GOD MODE RUNS ARE NOT RECORDED' : info.newBest ? 'NEW BEST RUN!' : b ? 'BEST: ' + (b.victory ? 'VICTORY' : 'STAGE ' + b.stage) + ' · SCORE ' + b.score + ' · ' + root.Progress.clock(b.ticks) : '', y + 236, 11, info.newBest && !info.god ? good : '#c8c6e0');
+  if (info.prompt && info.blink) line(info.prompt, y + 272, 12, '#fff');
+}
 function drawSummary(g, sum, info) {
+  if (small()) { drawPhoneSummary(g, sum, info); return; }
   const x = 70, y = 50, w = 500, h = 272, num = v => (v === undefined || v === null ? '-' : String(v));
   g.fillStyle = 'rgba(0,0,0,.6)'; g.fillRect(0, 0, W, H);
   g.fillStyle = 'rgba(10,8,22,.95)'; g.fillRect(x, y, w, h);
@@ -1348,19 +1410,22 @@ function drawProj(g, p, camX, shadowSheet, position) {
 
 // A down-pointing arrow in the slot colour over a Sproto played on this device.
 function localMarker(g, x, y, col) {
-  const tri = (w, h, c) => { g.fillStyle = c; g.beginPath(); g.moveTo(x - w, y - h); g.lineTo(x + w, y - h); g.lineTo(x, y); g.fill(); };
+  const k = small() ? 1.7 : 1;
+  const tri = (w, h, c) => { w *= k; h *= k; g.fillStyle = c; g.beginPath(); g.moveTo(x - w, y - h); g.lineTo(x + w, y - h); g.lineTo(x, y); g.fill(); };
   tri(8, 10, '#000'); tri(6, 8, '#fff'); tri(4, 6, col);
 }
 function drawBanner(g, snap) {
   const bn = snap.banner; if (!bn) return;
-  if (bn.arrow) { if (Math.floor(snap.t / 12) % 2) text(g, 'GO! >>>', W - 20, 120, 16, '#ffd23d', 'right'); return; }
+  const phone = small();
+  // On a phone the touch buttons fill the right edge, so GO! stands left of them.
+  if (bn.arrow) { if (Math.floor(snap.t / 12) % 2) text(g, 'GO! >>>', phone ? W - 100 : W - 20, phone ? 82 : 120, phone ? 20 : 16, '#ffd23d', 'right'); return; }
   const b = bn.boss && snap.boss;
   const name = b && M.bosses[b.bi].machines[b.ph].toUpperCase();
   const a = Math.min(1, bn.t / 20);
   if (b && b.st === 'transform') {
     g.save();
     g.globalAlpha = a;
-    text(g, name, W / 2, snap.god ? 78 : 59, 12, S.bossExtraAttack(b.bi, 'special').color, 'center', W - 24);
+    text(g, name, W / 2, snap.god ? 78 : 59, phone ? 16 : 12, S.bossExtraAttack(b.bi, 'special').color, 'center', W - 24);
     g.restore();
     return;
   }
@@ -1368,7 +1433,7 @@ function drawBanner(g, snap) {
   g.globalAlpha = a;
   g.fillStyle = 'rgba(0,0,0,.5)'; g.fillRect(0, 128, W, shown ? 62 : 44);
   text(g, name || bn.text, W / 2, 150, bn.boss ? 18 : 22, bn.power ? '#8ef8ff' : bn.boss ? '#ff6a6a' : '#ffd23d', 'center');
-  if (shown) text(g, shown, W / 2, 176, 8, '#fff', 'center', W - 24);
+  if (shown) text(g, shown, W / 2, 176, phone ? fitted(shown, W - 24, 13, 9) : 8, '#fff', 'center', W - 24);
   g.globalAlpha = 1;
 }
 
@@ -1454,7 +1519,7 @@ function drawWorld(g, snap, opts) {
   for (const o of list) o.d();
   for (const f of snap.fx) drawFx(g, f, camX);
   g.restore();
-  drawHud(g, snap);
+  drawHud(g, snap, mine);
   if (!(opts && opts.noBanner)) drawBanner(g, snap);
 }
 
