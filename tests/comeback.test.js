@@ -20,7 +20,7 @@ function clock() {
     },
   };
 }
-const room = { code: 'ABCD', name: 'ada', devs: ['k1'] };
+const room = { code: 'ABCD', name: 'ada' };
 const setup = () => { const c = clock(), log = []; return { c, log, r: C.createRejoin({ ...c, join: x => log.push('join ' + x.code), gaveUp: why => log.push('gave up: ' + why) }) }; };
 
 { // the room comes back
@@ -51,6 +51,16 @@ for (const why of ['Room ABCD not found', 'Host left the game', 'Room code is in
   assert.deepStrictEqual(log, ['join ABCD', 'gave up: ' + why]);
   c.run(60000);
   assert.strictEqual(log.length, 2);
+}
+{ // a network that swallows everything: no answer at all, so each attempt and then the job must end
+  const { c, log, r } = setup();
+  r.start(room);
+  c.run(C.REJOIN_MS / 2);
+  assert.ok(log.length > 2, 'a silent attempt is followed by another: ' + log.length);
+  c.run(C.REJOIN_MS / 2 + 2000);
+  assert.strictEqual(r.room, null, 'and it gives up in time');
+  assert.match(log[log.length - 1], /^gave up: Could not reach/);
+  assert.strictEqual(c.size(), 0, 'no timer is left');
 }
 { // the player leaves
   const { c, log, r } = setup();
@@ -92,14 +102,17 @@ function memory(fail) {
 let writes = 0;
 {
   const s = memory();
-  C.remember({ role: 'guest', code: 'ABCD', name: 'ada' }, s, 1000); C.remember({ role: 'guest', code: 'ABCD', name: 'ada' }, s, 2000);
-  assert.strictEqual(writes, 1, 'an unchanged room is written once');
-  assert.deepStrictEqual(C.recall(s, 5000), { role: 'guest', code: 'ABCD', name: 'ada' });
+  C.remember({ role: 'guest', code: 'ABCD', name: 'ada', link: 'ABCD' }, s, 1000); C.remember({ role: 'guest', code: 'ABCD', name: 'ada', link: 'ABCD' }, s, 2000);
+  assert.strictEqual(writes, 1, 'an unchanged room is not written every frame');
+  // A long match: its age counts from the last minute in it, not from the start.
+  for (let t = 3000; t < 20 * 60000; t += 5000) C.remember({ role: 'guest', code: 'ABCD', name: 'ada', link: 'ABCD' }, s, t);
+  assert.ok(writes < 25, 'once a minute: ' + writes);
+  assert.deepStrictEqual(C.recall(s, 25 * 60000), { role: 'guest', code: 'ABCD', name: 'ada', link: 'ABCD' });
   assert.strictEqual(C.recall(s, 5000), null, 'told once');
   C.remember({ role: 'local', code: '', name: '' }, s, 1000);
   assert.strictEqual(C.recall(s, 1000 + 11 * 60000), null, 'too old');
   C.remember({ role: 'local', code: '<b>', name: '' }, s, 1000);
-  assert.deepStrictEqual(C.recall(s, 2000), { role: 'local', code: '', name: '' });
+  assert.deepStrictEqual(C.recall(s, 2000), { role: 'local', code: '', name: '', link: '' });
   C.remember(null, s, 1);
   assert.strictEqual(C.recall(s, 2), null, 'leaving forgets it');
   s.setItem('sproto-coop-battle.room.v1', '{bad'); assert.strictEqual(C.recall(s, 2), null);

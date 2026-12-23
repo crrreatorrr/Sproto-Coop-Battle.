@@ -67,8 +67,10 @@
   #join button { font: inherit; font-size: 11px; padding: 10px; border: 0; cursor: pointer; background: #ffd23d; color: #000; }
   #join button.alt { background: #333; color: #fff; }
   /* By touch: main.js keeps #join to the part of the screen the keyboard leaves free (placeJoin). */
-  #join.touch { box-sizing: border-box; z-index: 5; align-items: flex-start; overflow: auto; padding: max(6px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-right)) 6px max(8px, env(safe-area-inset-left)); }
-  #join.touch form { width: min(620px, 100%); padding: 14px; gap: 12px; grid-template-columns: 1fr 1fr; }
+  #join.touch { box-sizing: border-box; z-index: 5; background: none; align-items: flex-start; overflow: auto; padding: max(6px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-right)) 6px max(8px, env(safe-area-inset-left)); }
+  /* The shade covers the whole page, also behind the keyboard, so nothing under it takes a tap. */
+  #join.touch::before { content: ""; position: fixed; inset: 0; background: rgba(0,0,0,.6); }
+  #join.touch form { position: relative; width: min(620px, 100%); padding: 14px; gap: 12px; grid-template-columns: 1fr 1fr; }
   #join.touch :is(#joinTitle, #joinNote, #joinPad, #joinError) { grid-column: 1 / -1; }
   #join.touch #joinTitle { font-size: 16px; }
   #join.touch :is(#joinNote, #joinError) { font-size: 12px; }

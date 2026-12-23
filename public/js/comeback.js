@@ -7,6 +7,7 @@
 // has to go on for longer than that.
 const REJOIN_MS = 45000;
 const DELAYS = [300, 1000, 2000, 4000, 5000];
+const ATTEMPT_MS = 6000; // a link that neither opens nor answers in this time counts as failed
 // Relay answers that can change by themselves. "Room X not found" and "Host left the game" cannot.
 const RETRY = /full|too many|could not reach|closed/i;
 
@@ -19,24 +20,29 @@ function createRejoin(opts) {
   function again() {
     const mine = job, wait = DELAYS[Math.min(job.tries, DELAYS.length - 1)];
     cancel(job.timer);
-    job.timer = later(() => { if (job !== mine) return; job.tries++; opts.join(job.room); }, Math.min(wait, Math.max(0, job.until - now())));
+    job.timer = later(() => {
+      if (job !== mine) return;
+      job.tries++;
+      job.timer = later(() => { if (job === mine) failed('Could not reach the room'); }, Math.min(ATTEMPT_MS, Math.max(1000, job.until - now())));
+      opts.join(job.room);
+    }, Math.min(wait, Math.max(0, job.until - now())));
+  }
+  // An attempt ended without the room.
+  function failed(why) {
+    if (!job) return;
+    if (RETRY.test(why || '') && now() < job.until) { again(); return; }
+    cancel(job.timer); job = null;
+    opts.gaveUp(why);
   }
   return {
     get room() { return job && job.room; },
     msLeft: () => (job ? Math.max(0, job.until - now()) : 0),
-    // room: { code, name, devs }, devs being the devices that held seats.
     start(room) {
       if (job) return;
       job = { room, until: now() + REJOIN_MS, tries: 0, timer: null };
       again();
     },
-    // An attempt ended without the room.
-    failed(why) {
-      if (!job) return;
-      if (RETRY.test(why || '') && now() < job.until) { again(); return; }
-      cancel(job.timer); job = null;
-      opts.gaveUp(why);
-    },
+    failed,
     // The room is back: hands over the room and ends the job.
     done() { const room = job && job.room; if (job) cancel(job.timer); job = null; return room; },
     stop() { if (job) cancel(job.timer); job = null; },
@@ -80,15 +86,16 @@ function guestPanel({ left, quiet, touch }) {
 // A phone may throw a background page away and load it again. sessionStorage survives that.
 const KEY = 'sproto-coop-battle.room.v1', KEEP_MS = 10 * 60000;
 const store = () => { try { return root.sessionStorage || null; } catch (err) { return null; } };
-let written = '';
-// spot: { role, code, name } in a room or a run, or null on the title. Written only when it changes.
+let written = '', wroteAt = 0;
+// spot: { role, code, name, link } in a room or a run, or null on the title. link is the room in the
+// page's own address. Written when it changes, and once a minute so its age is the player's absence.
 function remember(spot, s = store(), at = Date.now()) {
-  const key = spot ? [spot.role, spot.code, spot.name].join('|') : '';
-  if (!s || key === written) return;
+  const key = spot ? [spot.role, spot.code, spot.name, spot.link].join('|') : '';
+  if (!s || (key === written && (!spot || at - wroteAt < 60000))) return;
   try {
-    if (spot) s.setItem(KEY, JSON.stringify({ role: spot.role, code: spot.code || '', name: spot.name || '', at })); else s.removeItem(KEY);
-    written = key;
-  } catch (err) { written = key; /* private mode: nothing to come back to */ }
+    if (spot) s.setItem(KEY, JSON.stringify({ role: spot.role, code: spot.code || '', name: spot.name || '', link: spot.link || '', at })); else s.removeItem(KEY);
+    written = key; wroteAt = at;
+  } catch (err) { written = key; wroteAt = at; /* private mode: nothing to come back to */ }
 }
 // What the last page left, once.
 function recall(s = store(), at = Date.now()) {
@@ -96,7 +103,7 @@ function recall(s = store(), at = Date.now()) {
     const raw = s && s.getItem(KEY), v = raw && JSON.parse(raw);
     if (raw) s.removeItem(KEY);
     if (!v || !['local', 'host', 'guest', 'banked'].includes(v.role) || !(at - v.at < KEEP_MS)) return null;
-    return { role: v.role, code: /^[A-HJ-NP-Z2-9]{4,12}$/.test(v.code) ? v.code : '', name: String(v.name || '').slice(0, 12) };
+    return { role: v.role, code: /^[A-HJ-NP-Z2-9]{4,12}$/.test(v.code) ? v.code : '', name: String(v.name || '').slice(0, 12), link: String(v.link || '').slice(0, 64) };
   } catch (err) { return null; }
 }
 

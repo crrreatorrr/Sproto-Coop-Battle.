@@ -218,6 +218,12 @@ const STICK = [150, 250];
   let stopped = 0;
   for (const type of ['touchstart', 'touchmove', 'contextmenu', 'selectstart']) overlay.fire(type, { preventDefault() { stopped++; } });
   assert.strictEqual(stopped, 4, 'no zoom, scroll, selection or callout');
+  // A page that was zoomed in a menu can be pinched back, and the stick with a button is still play.
+  const stops = () => { stopped = 0; for (const type of ['touchstart', 'touchmove', 'gesturestart']) overlay.fire(type, { preventDefault() { stopped++; } }); return stopped; };
+  define('visualViewport', { scale: 1.5 });
+  press(1, STICK); assert.strictEqual(stops(), 0, 'one finger may become a pinch'); press(2, [300, 250]); assert.strictEqual(stops(), 0, 'stick and nothing'); lift(2);
+  press(2, 'attack'); assert.strictEqual(stops(), 3, 'stick and ATTACK'); lift(1); press(1, 'jump'); assert.strictEqual(stops(), 0, 'two buttons'); lift(1); lift(2);
+  define('visualViewport', { scale: 1 }); press(1, STICK); press(2, [300, 250]); assert.strictEqual(stops(), 3, 'never on a page that is not zoomed'); lift(1); lift(2); read();
   // The mouse is not a finger.
   overlay.fire('pointerdown', { type: 'pointerdown', pointerId: 9, pointerType: 'mouse', clientX: centre('attack')[0], clientY: centre('attack')[1], preventDefault() {} });
   assert.strictEqual(read(), '');

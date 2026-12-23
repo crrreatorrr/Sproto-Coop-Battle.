@@ -222,7 +222,7 @@ function syncActions() {
   if (key === actionKey) return;
   const focus = document.activeElement;
   const previous = focus?.getAttribute('aria-label');
-  const sameAction = (label) => label?.replace(/: (?:ON|OFF|\d+%)$/, '');
+  const sameAction = (label) => label?.split(': ')[0]; // its value may have changed
 
   actionKey = key;
   actionPanel.replaceChildren();
@@ -355,7 +355,7 @@ function selectFighter(i, fid) {
   if (app.role === 'banked') {
     if (cpuSeat(s)) app.authority.pickCpu(i, 'fid', fid);
     else app.authority.pick(s.dev, 'fid', fid);
-  } else if (app.role === 'guest' && app.net) app.net.send({ t: 'pick', dev: s.dev, key: 'fid', fid });
+  } else if (app.role === 'guest') app.net?.send({ t: 'pick', dev: s.dev, key: 'fid', fid });
   else applyLobbyPick(i, 'fid', fid, tierForSlot(s));
 }
 function pickLobby(i, key, d) {
@@ -366,7 +366,7 @@ function pickLobby(i, key, d) {
   if (app.role === 'banked' && app.authority) {
     if (cpuSeat(s)) app.authority.pickCpu(i, key, nextLobbyPick(s, key, d, tier));
     else app.authority.cycle(s.dev, key, d, tier);
-  } else if (app.role === 'guest' && app.net) app.net.send({ t: 'pick', dev: s.dev, key, d, tier });
+  } else if (app.role === 'guest') app.net?.send({ t: 'pick', dev: s.dev, key, d, tier });
   else cycle(i, key, d, tier);
 }
 
@@ -386,7 +386,7 @@ function closeLink() {
 }
 function dropLink() {
   closeLink();
-  rejoin.stop();
+  rejoin.stop(); lostSeats.clear();
   app.code = ''; app.hostChoosing = null; app.inRoom = false; app.heardAt = app.wakeBy = 0; app.remote.clear();
 }
 // The connection is of no use: back to the title with the reason.
@@ -451,12 +451,24 @@ function guestLinkFailed(why) {
   else if (app.inRoom && why === 'Connection closed') startRejoin();
   else linkFailed(why);
 }
+// Devices whose seats went with an old link. The host may be asleep, or the old link may still hold
+// the seat for up to 25 s, so they are asked for until a lobby or snapshot shows them seated.
+const lostSeats = new Set();
+let askedAt = 0;
+function askSeats(now, wait = 1500) {
+  for (const dev of lostSeats) if (slotOf(app.myId, dev) >= 0) lostSeats.delete(dev);
+  if (!lostSeats.size || now - askedAt < wait || !app.net) return;
+  if (wait && !app.slots.some(cpuSeat)) return;
+  askedAt = now;
+  for (const dev of lostSeats) app.net.send({ t: 'want', dev });
+}
 function startRejoin() {
-  const mine = mySeat();
+  if (rejoin.room) return;
+  for (const seat of app.slots.filter(mySeat())) lostSeats.add(seat.dev);
   closeLink();
   app.wakeBy = 0;
   sfx('disconnect');
-  rejoin.start({ code: app.code, name: app.guestName, devs: app.slots.filter(mine).map(s => s.dev) });
+  rejoin.start({ code: app.code, name: app.guestName });
 }
 function joinOnline(code, name) {
   dropLink();
@@ -471,13 +483,14 @@ function onGuestMessage(m) {
   if (m.t === 'joined') {
     const back = rejoin.done();
     app.myId = m.id; app.inRoom = true; sfx('connect');
-    if (back) { app.back = true; for (const dev of back.devs) app.net.send({ t: 'want', dev }); toast('Back in room ' + m.code); }
+    if (back) { app.back = true; askSeats(app.heardAt, 0); toast('Back in room ' + m.code); }
     else toast('Joined room ' + m.code + (PH.touch() ? '. Take a seat to play' : ' — press ATTACK to take a slot'));
   }
   else if (m.t === 'error') guestLinkFailed(m.error);
   else if (m.t === 'lobby') {
     if (!Net.slotsOk(m.slots, KNOWN)) return;
     app.slots = m.slots; app.screen = 'lobby'; app.hostChoosing = m.choosing ? m.sel : null;
+    askSeats(app.heardAt);
     if (m.choosing) app.roster = null;
   }
   else if (m.t === 'snap') {
@@ -488,6 +501,7 @@ function onGuestMessage(m) {
     if (app.screen !== 'game' || (app.back && app.prevSnap && m.s.t < app.prevSnap.t)) app.runId = newRunId();
     app.back = false;
     app.slots = m.slots || app.slots; app.screen = 'game';
+    askSeats(now);
     noteGuestPlay(m.s, now);
     for (const e of m.ev || []) { snd('event', e, m.s); if (e === 'bossdown') latchKill(m.s.si, m.s.players); if (e === 'clear' && guestEarned(m.s.si)) stageClear(m.s.si, m.s.god === 1, m.s.players); }
     noteStory(m.s);
@@ -615,12 +629,13 @@ function cameBack() {
   awayAt = 0;
   if (app.role === 'guest' && app.inRoom && away > 3000) { app.heardAt = performance.now(); app.wakeBy = app.heardAt + WAKE_MS; }
   else if (app.role === 'host' && app.net && now - aliveAt > RELAY_DEAD_MS) hostLost();
-  else if (app.role === 'banked' && app.authority && PH.touch() && away > SEARCH_AWAY_MS && searching(app.authority.view())) {
+  else if (app.role === 'banked' && app.authority && PH.touch() && away > SEARCH_AWAY_MS && waiting(app.authority.view())) {
+    const queued = app.queued;
     toMainMenu(true);
-    toast('The search stopped while you were away. Search again.');
+    toast(queued ? 'The search stopped while you were away. Search again.' : 'The room did not open while you were away. Try again.');
   }
 }
-const searching = view => view.phase === 'queue' && !view.matchId;
+const waiting = view => view.phase === 'queue' && !view.matchId; // for a match, or for a room to open
 // What stands between this device and its match right now, or null. Asked once a frame.
 function linkPanel(now) {
   if (app.role === 'banked') return app.screen === 'game' && app.authority ? CB.serverPanel(app.authority.view(), PH.touch()) : null;
@@ -642,9 +657,10 @@ const LINK_ACTIONS = {
   practice: ['PRACTICE RUN', () => abandonBanked()],
   menu: ['MAIN MENU', () => toMainMenu(true)],
 };
+let saidPanel = ''; // read out once per panel, not with every second of its countdown
 function drawLinkPanel(p) {
   modal();
-  say(p.title + '. ' + p.text);
+  if (saidPanel !== p.title) { saidPanel = p.title; say(p.title + '. ' + p.text); }
   g.fillStyle = 'rgba(4,6,18,.72)'; g.fillRect(0, 0, S.W, S.H);
   g.fillStyle = '#14112a'; g.fillRect(70, 92, S.W - 140, 176);
   g.fillStyle = '#ffd23d'; g.fillRect(70, 92, S.W - 140, 3);
@@ -762,6 +778,7 @@ function startHub(item, dev) {
   if (!hubReady()) { toast('Hub session required — local play stays practice'); sfx('error'); return; }
   sfx(item === 'JOIN HUB' ? 'open' : 'confirm');
   const ctl = attachHub(dev);
+  app.queued = item === 'HUB QUICK';
   const job = item === 'HUB QUICK' ? ctl.quickQueue() : item === 'HUB ROOM' ? ctl.createRoom() : Promise.resolve();
   if (item === 'JOIN HUB') { showJoin('hub'); return; }
   job.catch(err => {
@@ -853,7 +870,7 @@ function localDevicesInput() {
   if (app.controls) { controlsInput(devs); return; }
   if (app.radio && (app.screen!==app.radio.screen || (app.radio.dev!=='keys' && !devs.includes(app.radio.dev)))) app.radio=null;
   if (app.radio) { radioInput(devs); return; }
-  if (app.roster) { rosterInput(devs); return; }
+  if (app.roster && !app.cutOff) { rosterInput(devs); return; }
   const keysMenu = !!(app.pauseMenu && app.pauseMenu.dev === 'keys');
   if (keysMenu) {
     // Both keyboard layouts drive the menu as one device, so a shared Enter counts once.
@@ -875,6 +892,7 @@ function localDevicesInput() {
       if (p.d || p.r) { app.menu = (app.menu + 1) % n; sfx('move'); }
       if (p.ok || p.start) { snd('ensure'); chooseMenu(app.menu, d); return; }
     } else if (app.screen === 'lobby') {
+      if (app.cutOff) continue; // there is nobody to ask
       if (p.s && !p.back) {
         const editable = i >= 0 ? i : app.slots.findIndex(seat => cpuSeat(seat) && canEditSeat(seat));
         if (editable >= 0) { openRoster(editable, d); return; }
@@ -900,7 +918,7 @@ function localDevicesInput() {
           if (p.l || p.r) pickLobby(i, 'fid', p.r ? 1 : -1);
           if (p.p) pickLobby(i, 'classId', 1);
           else if (p.u || p.d) pickLobby(i, 'weapon', p.d ? 1 : -1);
-          if (p.back) { app.net.send({ t: 'leave', dev: d }); sfx('leave'); }
+          if (p.back) { app.net?.send({ t: 'leave', dev: d }); sfx('leave'); }
         }
       } else {
         if (i < 0 && (p.a || p.ok)) { snd('ensure'); claimSlot('local', 0, d); continue; }
@@ -1307,13 +1325,14 @@ function enterRoom({ kind, code, name }) {
   if (kind !== 'hub') { joinOnline(code, name || 'Guest'); return Promise.resolve(true); }
   if (app.role !== 'banked' || !app.authority) {
     if (!window.NetHub || !hubReady()) {
-      if (app.role === 'banked') { app.role = 'local'; app.screen = 'title'; }
+      if (app.role === 'banked' || app.screen === 'join') { app.role = 'local'; app.screen = 'title'; }
       toast('Hub session required — local play stays practice'); sfx('error');
       return Promise.resolve(false);
     }
     dropLink();
     attachHub('k1');
   }
+  app.queued = false;
   const ctl = app.authority;
   return ctl.joinCode(code).then(() => true, err => {
     toast((err && err.message) || 'Room not found'); sfx('error');
@@ -1346,7 +1365,7 @@ function showJoin(kind) {
   code.setCustomValidity(''); joinError.hidden = true;
   code.value = codeWas = app.joinKind === 'hub' ? '' : tidyCode(new URLSearchParams(location.search).get('room') || '');
   // The low layout has no room for the labels.
-  code.placeholder = PH.touch() ? 'ROOM CODE' : ''; document.getElementById('name').placeholder = PH.touch() ? 'YOUR NAME' : 'Guest';
+  code.placeholder = PH.touch() ? 'ROOM CODE' : ''; document.getElementById('name').placeholder = PH.touch() ? 'NAME' : 'Guest';
   if (title) title.textContent = app.joinKind === 'hub' ? 'JOIN HUB ROOM' : 'JOIN ONLINE';
   if (note) note.textContent = app.joinKind === 'hub' ? '12-character code. It finds the match. It does not sign you in.' : 'Practice relay. No Tickets.';
   app.joinCursor = Math.min(code.value.length, length - 1);
@@ -1967,8 +1986,8 @@ function frameStep(now) {
   if (!app.controls && (app.screen==='game' || app.hub.kind==='account' || app.hub.kind==='guest')) drawHubStatus();
   const cut = linkPanel(now);
   app.cutOff = !!cut;
-  if (cut) drawLinkPanel(cut); else drawMenuButton();
-  if (app.role === 'banked' && app.authority && app.msgT < 30 && searching(app.authority.view())) { app.msg = 'Finding a server run…'; app.msgT = 30; }
+  if (cut) drawLinkPanel(cut); else { saidPanel = ''; drawMenuButton(); }
+  if (app.role === 'banked' && app.authority && app.msgT < 30 && waiting(app.authority.view())) { app.msg = app.queued ? 'Finding a server run…' : 'Opening the server room…'; app.msgT = 30; }
   if (app.pauseMenu) drawPauseMenu();
   if (app.radio) drawRadioSettings();
   if (app.controls) drawControls();
@@ -2004,9 +2023,13 @@ function syncPhone(now, dt) {
   const covered = !!(app.pauseMenu || app.radio || app.controls || app.confirmMain || app.hub.confirming || app.frozen || app.cutOff);
   const seat = snap ? slotOf(ownerId(), 'k1') : -1;
   const player = (snap && snap.players.find(p => p.s === seat)) || null;
-  PH.sync({ screen: app.screen, playing: !!snap && !over, live: !!snap && !over && !app.paused });
+  const choosing = app.screen === 'lobby' || app.screen === 'stages';
+  PH.sync({ screen: app.screen, playing: !!snap && !over, live: !!snap && !over && !app.paused,
+    waiting: app.role !== 'local' && !over, // for the others: a phone that locks itself would lose the room
+    party: choosing ? app.slots.filter(s => s.ctrl !== 'none').map(s => s.fid) : null,
+    stage: app.role === 'guest' ? app.hostChoosing || 0 : app.role === 'banked' ? 0 : app.stageSel });
   PH.frame(now, dt);
-  CB.remember(app.role !== 'local' && ['lobby', 'stages', 'brief', 'game'].includes(app.screen) || app.screen === 'game' ? { role: app.role, code: app.code, name: app.role === 'guest' ? app.guestName : '' } : null);
+  CB.remember(app.role !== 'local' && ['lobby', 'stages', 'brief', 'game'].includes(app.screen) || app.screen === 'game' ? { role: app.role, code: app.code, name: app.role === 'guest' ? app.guestName : '', link: launchOptions.get('room') || '' } : null);
   if (!window.TouchControls) {
     if (PH.touch() && now >= touchRetryAt) loadTouch().catch(() => { touchRetryAt = performance.now() + 2000; });
     return;
@@ -2089,7 +2112,9 @@ function bootAssets() {
     if (app.booted) return;
     app.booted = true;
     app.screen = 'title';
-    if (launchOptions.get('room')) showJoin(); else reloaded(CB.recall());
+    // The same address as before the reload: the room the player was in comes before the link's.
+    const spot = CB.recall(), link = launchOptions.get('room') || '';
+    if (link && !(PH.touch() && spot && spot.code && spot.link === link)) showJoin(); else reloaded(spot);
   }, err => {
     app.loadErr = (err && err.message) || 'asset failed'; app.screen = 'loading';
     crash.report(err, 'boot'); // the same panel, with Retry
@@ -2098,12 +2123,13 @@ function bootAssets() {
 // The phone threw the page away in the background and loaded it again.
 function reloaded(spot) {
   if (!spot || !PH.touch()) return;
-  if (spot.role === 'guest' && spot.code.length === 4) {
-    showJoin('practice');
-    document.getElementById('code').value = spot.code;
-    document.getElementById('name').value = spot.name;
+  const hub = spot.role === 'banked';
+  if ((hub && spot.code.length === 12) || (spot.role === 'guest' && spot.code.length === 4)) {
+    showJoin(hub ? 'hub' : 'practice');
+    codeField.value = codeWas = spot.code;
+    if (!hub) document.getElementById('name').value = spot.name;
     document.getElementById('joinNote').textContent = 'The page was reloaded. Join again to go back to your room.';
-  } else toast(spot.role === 'banked' ? 'The page was reloaded. The server match went on.' : 'The page was reloaded. That run is over.');
+  } else toast(hub ? 'The page was reloaded. The server match went on.' : 'The page was reloaded. That run is over.');
 }
 C.setRetry(bootAssets);
 P.onSaveFailed(why => { toast(why === 'full' ? 'Browser storage is full. Progress and settings will not be kept.' : 'This browser blocks storage. Progress and settings will not be kept.'); sfx('error'); });

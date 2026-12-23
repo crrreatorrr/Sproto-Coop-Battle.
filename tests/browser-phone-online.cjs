@@ -15,9 +15,9 @@ const SHOTS = process.env.SHOTS_DIR || '';
 const shot = async (phone, name) => { if (SHOTS) { fs.mkdirSync(SHOTS, { recursive: true }); await phone.page.screenshot({ path: path.join(SHOTS, name + '.png') }); } };
 const until = (page, fn, arg, ms = 30000) => page.waitForFunction(fn, arg, { timeout: ms });
 const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
-async function poll(test, label, ms = 30000) {
+async function poll(test, label, ms = 30000, seen) {
   for (const end = Date.now() + ms; Date.now() < end; await pause(50)) if (await test()) return;
-  assert.fail('timed out: ' + label);
+  assert.fail('timed out: ' + label + (seen ? ' ' + JSON.stringify(await seen()) : ''));
 }
 
 // A finger on a menu button: they lie over the picture they belong to.
@@ -48,10 +48,14 @@ async function fight(phone, mine, label) {
   const stick = await control(phone, 'stick'), attack = await control(phone, 'attack'), from = (await mine()).x;
   await phone.fingers.down(1, stick.x, stick.y);
   await phone.fingers.move(1, stick.x + 44, stick.y);
-  await poll(async () => (await mine()).x > from + 25, label + ' walks by stick');
+  const seen = async () => ({ from, sim: await mine(), phone: await phone.page.evaluate(() => {
+    const a = window.SprotoApp, v = a.authority && a.authority.view();
+    return { frames: a.t, screen: a.screen, input: window.Input.read('k1'), message: a.msg, phase: v && v.phase, held: v && v.held, stalled: v && Math.round(v.stalledMs) };
+  }) });
+  await poll(async () => (await mine()).x > from + 25, label + ' walks by stick', 30000, seen);
   let both = false;
   const tapping = (async () => { while (!both) { await phone.fingers.down(2, attack.x, attack.y); await pause(120); await phone.fingers.up(2); await pause(60); } })();
-  try { await poll(async () => { const p = await mine(); return p.r && p.a && p.hits > 0; }, label + ' attacks with the stick held'); } finally { both = true; await tapping; }
+  try { await poll(async () => { const p = await mine(); return p.r && p.a && p.hits > 0; }, label + ' attacks with the stick held', 30000, seen); } finally { both = true; await tapping; }
   await phone.fingers.up(1);
 }
 async function typeCode(phone, code) {
@@ -92,7 +96,8 @@ async function play(kind, phones, players, change) {
   assert.deepEqual(phones.map(p => p.seat).sort(), [0, 1, 2, 3], 'one seat each');
 
   // Everybody walks and hits at the same time, each with two fingers.
-  await change(list => { for (const p of list) { p.x = 200; p.y = 40 + 25 * p.slot; } });
+  // The street's crew cannot knock them over meanwhile.
+  await change(list => { for (const p of list) Object.assign(p, { x: 200, y: 40 + 25 * p.slot, st: 'idle', t: 0, inv: 3600 }); });
   await Promise.all(phones.map(phone => fight(phone, async () => (await players())[phone.seat], kind + ': P' + (phone.seat + 1))));
   await shot(first, kind + '-fight'); await shot(others[1], kind + '-fight-guest');
   // Everything is let go: nobody walks on.

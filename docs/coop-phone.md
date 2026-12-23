@@ -1,0 +1,56 @@
+# Phone play
+
+How touch play is built, what a phone loads, and how it comes back after a lost link. The controls themselves are described in [README.md](../README.md#controls).
+
+Nothing here changes a fight or a message. Touch plays device `k1` with the same eight input bits as the keyboard, so the sim, the practice relay and the hub match see an ordinary keyboard seat. The pinned files, `net-hub.js`, `server/` and `vendor/` are untouched.
+
+## Files
+
+| File | Does |
+|---|---|
+| `public/js/touch.js` | The battle controls over the canvas, and TOUCH BUTTONS and TOUCH SIDES in the settings. Fetched only where a finger is used: before the title on a phone, else on the first touch |
+| `public/js/input.js` | `Input.touch` turns the controls into made-up key codes of `k1`, so the send gate, latch and mute work as for keys |
+| `public/js/phone.js` | Screen room without the notch and the browser's bars, GRAPHICS, screen kept on in a run, no zoom or scroll in a run |
+| `public/js/comeback.js` | When to rejoin a relay room, what the panels say, and which room to offer after the browser reloaded the page |
+| `public/js/pier.js`, `party-picker.js` | Menus for a small screen (`PierMenus.phone`), used by touch while the picture is under 1.5 times 640×360 |
+
+Menu buttons are real HTML buttons over the canvas (`#pier-actions`). Held upright, they are a visible list under the picture.
+
+## Graphics levels
+
+| | HIGH | MEDIUM | LOW |
+|---|---|---|---|
+| Canvas | up to 1280×720 | up to 1280×720 | 640×360 |
+| High-resolution fighter art | every fighter | your own Sproto | none |
+| The stage's boss, and the next stage | with the stage | later | later |
+| First fight ready, emulated 4G | 19.9 s | 8.3 s | 5.8 s |
+| Loaded by then | 4.6 MB | 2.4 MB | 1.9 MB |
+
+Measured once in headless Chromium on a busy Mac, so read the times as a comparison. AUTO is HIGH on a computer. On a phone it is LOW with data saver, a 2G link or 2 GB of memory, HIGH with 8 GB, 8 cores and a 4G link, else MEDIUM. iPhones report none of these and get MEDIUM. AUTO goes down one level when a run stays slow, or when the browser threw the page away in the middle of a run.
+
+On a computer the same art is requested in the same order as before, and test frames are the same pixel for pixel.
+
+## The first-stage limit
+
+The phone menus are part of the startup bundle, so the build now also minifies the scripts that `main.js` fetches later (`ai.js`, `party-picker.js`, `touch.js`) and the page's own CSS. The first stage stays under the 3 MiB limit, which is unchanged. `npm run check:budgets` prints the measured bytes, without and with `touch.js`.
+
+## Coming back
+
+| What happened | What the player sees |
+|---|---|
+| Run on the phone itself, other app in front | The pause menu, waiting |
+| Guest in a relay room, link lost | A panel with the seconds left. The phone asks for the same room for 45 s, longer than the 25 s after which the relay frees a silent guest's place |
+| The host left, or the room is gone | The reason, on the title |
+| Host of a relay room, away for more than 25 s | The relay has closed the room: the host is told, and a run goes on alone from the pause menu |
+| Hub match, link lost | RECONNECTING while the server holds the seat (15 s), then REJOIN by the same code, PRACTICE RUN or MAIN MENU |
+| Hub match, no word from the server for 8 s | NO SIGNAL FROM THE SERVER |
+| Searching for a hub match, away for a while | The search is ended and the title says so |
+| The browser reloaded the page | The join dialog with the last code filled in |
+
+Party travel can use the same entry as the menus: `enterRoom({ kind: 'hub' | 'practice', code, name })` in `main.js`.
+
+## Tests
+
+`npm test` has `touch.test.js`, `phone.test.js` and `comeback.test.js`. `npm run test:browser` plays with several fingers at phone sizes: `browser-touch.cjs` (battle controls), `browser-phone-menus.cjs` (every menu and the join dialog), `browser-phone.cjs` (graphics, loading, zoom, notch), `browser-comeback.cjs` (lost links) and `browser-phone-online.cjs` (four phones in one relay room and one hub room: join, fight, revive, leave). The last two take the part to run as an argument, and most save pictures to the folder in `SHOTS_DIR`.
+
+These run in desktop Chromium with an emulated phone. A real iPhone and a real Android phone still have to be tried: Safari's own gestures, the keyboard over the room code, the notch, sound after a lock, and heat over a long run.

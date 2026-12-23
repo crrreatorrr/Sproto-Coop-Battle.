@@ -1,7 +1,8 @@
 // Browser check for phones: the canvas fits every phone size without a page scroll and stays out of
 // the safe areas, a run survives turning the phone, fingers cannot zoom a run, and the GRAPHICS
-// setting changes the canvas and the requested art at once and is kept.
-// Usage: node tests/browser-phone.cjs [sizes|graphics|desktop] [screenshot dir]
+// setting changes the canvas and the requested art at once and is kept. The menus before a run fetch
+// its first art.
+// Usage: node tests/browser-phone.cjs [sizes|graphics|menus|desktop] [screenshot dir]
 'use strict';
 
 const assert = require('assert');
@@ -9,7 +10,7 @@ const fs = require('fs');
 const path = require('path');
 const { PHONES, startServer, launch, openPhone, frames, startRun } = require('./fixtures/phone-browser.cjs');
 
-const PARTS = { sizes: checkSizes, graphics: checkGraphics, desktop: checkDesktop };
+const PARTS = { sizes: checkSizes, graphics: checkGraphics, menus: checkMenus, desktop: checkDesktop };
 const only = process.argv.slice(2).filter(arg => PARTS[arg]), dir = process.argv.slice(2).find(arg => !PARTS[arg]);
 const out = dir && path.resolve(dir);
 const SIZES = [PHONES.landscape, PHONES.small, { width: 568, height: 320 }, PHONES.portrait];
@@ -156,6 +157,37 @@ async function checkGraphics(browser, url) {
   await page.waitForFunction(() => window.SprotoApp && SprotoApp.screen === 'title', null, { timeout: 60000 });
   assert.strictEqual(await page.evaluate(() => Phone.settingsItems()[0]), 'GRAPHICS: LOW', 'the setting survives a reload');
   assert.strictEqual((await look(page)).pixels, 640);
+  assert.deepStrictEqual(errors, []);
+  await context.close();
+}
+
+// main.js tells phone.js the party and the stage while the player is still in the menus, so their art
+// is there before the run starts. Nothing here calls Phone.sync.
+async function checkMenus(browser, url) {
+  const { page, context, errors } = await openPhone(browser, url, PHONES.landscape);
+  const press = (label, screen) => page.waitForFunction(([want, to]) => {
+    const b = Array.from(document.querySelectorAll('#pier-actions button')).find(x => x.textContent.includes(want));
+    if (b && SprotoApp.screen !== to) b.click();
+    return SprotoApp.screen === to;
+  }, [label, screen], { timeout: 30000 });
+  const missing = (stage, screen) => page.evaluate(([i, at]) => {
+    if (SprotoApp.screen !== at) throw new Error('on ' + SprotoApp.screen);
+    const fighters = SprotoApp.slots.map(s => AssetLoader.atlasPath(MANIFEST.fighters[s.fid]));
+    return [...fighters, ...AssetLoader.openingPaths(MANIFEST, i)].filter(src => !AssetLoader.shared().loaded(src));
+  }, [stage, screen]);
+  const arrived = async (stage, screen, name) => {
+    const until = Date.now() + 20000;
+    let left = await missing(stage, screen);
+    while (left.length && Date.now() < until) { await page.waitForTimeout(200); left = await missing(stage, screen); }
+    assert.deepStrictEqual(left, [], name);
+  };
+  assert.ok((await missing(0, 'title')).length >= 4, 'the title does without that art');
+  await press('LOCAL PLAY', 'lobby');
+  await arrived(0, 'lobby', 'the crew board fetches the party and the first stage');
+  await press('CHOOSE STAGE', 'stages');
+  await page.keyboard.press('ArrowRight');
+  await page.waitForFunction(() => SprotoApp.stageSel === 1, null, { timeout: 5000 });
+  await arrived(1, 'stages', 'the stage list fetches the chosen stage');
   assert.deepStrictEqual(errors, []);
   await context.close();
 }

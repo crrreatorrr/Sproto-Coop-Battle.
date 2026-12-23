@@ -349,6 +349,23 @@ async function testWakeLock() {
   answer = got => new Promise(resolve => { grant = () => resolve(got); });
   p.phone.sync(LIVE_VIEW); p.phone.sync(MENU); grant(); await settle();
   assert.strictEqual(active(), 0, 'a late lock is let go');
+  // An online player who waits in a lobby or a queue would lose the seat when the phone locks itself.
+  answer = null;
+  const WAITING = { ...MENU, waiting: true };
+  const before = held.length;
+  for (let i = 0; i < 5; i++) p.phone.sync(WAITING);
+  await settle();
+  assert.deepStrictEqual([held.length - before, active()], [1, 1], 'held while waiting for others');
+  p.phone.sync({ ...LIVE_VIEW, waiting: false }); await settle();
+  p.phone.sync(WAITING); await settle();
+  assert.deepStrictEqual([held.length - before, active()], [1, 1], 'one lock from the lobby into the run and back');
+  p.doc.visibilityState = 'hidden'; held.at(-1).release(); p.doc.fire('visibilitychange'); await settle();
+  assert.strictEqual(active(), 0);
+  p.doc.visibilityState = 'visible'; p.doc.fire('visibilitychange'); await settle();
+  assert.strictEqual(active(), 1, 'and again when the player comes back to the lobby');
+  p.phone.sync(MENU); await settle();
+  assert.strictEqual(active(), 0, 'the menus of a local game let the phone sleep');
+  assert.ok(!p.win.sessionStorage.getItem('sproto-coop-battle.graphics-live.v1'), 'waiting is not a run that could take the tab down');
   answer = () => Promise.reject(new Error('NotAllowedError'));
   p.phone.sync(LIVE_VIEW); await settle();
   const asks = held.length;

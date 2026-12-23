@@ -342,7 +342,8 @@ async function dialogFits(p, name, view) {
     const rect = el => { const r = el.getBoundingClientRect(); return { x: r.left, y: r.top, w: r.width, h: r.height }; };
     const parts = Object.fromEntries(['code', 'name', 'cancelJoin', 'joinTitle', 'joinError', 'joinNote'].map(id => [id, rect(document.getElementById(id))]));
     parts.join = rect(document.querySelector('#joinForm button[type=submit]'));
-    return { parts, font: parseFloat(getComputedStyle(document.getElementById('code')).fontSize), page: [document.scrollingElement.scrollWidth, innerWidth] };
+    const covered = [[2, 2], [innerWidth - 2, innerHeight - 2], [innerWidth / 2, innerHeight - 2]].every(([x, y]) => document.elementFromPoint(x, y).closest('#join'));
+    return { parts, covered, font: parseFloat(getComputedStyle(document.getElementById('code')).fontSize), page: [document.scrollingElement.scrollWidth, innerWidth] };
   });
   const { parts } = found, shown = Object.entries(parts).filter(([, r]) => r.w && r.h);
   for (const [id, r] of shown) {
@@ -350,6 +351,7 @@ async function dialogFits(p, name, view) {
     for (const [other, o] of shown) if (other !== id) assert.ok(!cross(r, o), `${name}: ${id} and ${other} do not overlap`);
   }
   for (const id of ['code', 'name', 'join', 'cancelJoin']) assert.ok(parts[id].w >= 40 && parts[id].h >= 40, `${name}: ${id} is ${parts[id].w}x${parts[id].h}`);
+  assert.ok(found.covered, name + ': no tap reaches the menu behind the dialog');
   assert.ok(found.font >= 16, 'iOS does not zoom into the field');
   assert.ok(found.page[0] <= found.page[1], name + ' does not scroll sideways');
 }

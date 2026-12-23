@@ -121,13 +121,14 @@ const CSS = `
 #touch[hidden], #touch [hidden] { display:none; }
 #touch .tc-safe { position:absolute; visibility:hidden; padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px); }
 #touch button { position:absolute; margin:0; padding:0; border:0; background:none; color:#fff1d0; font:inherit; line-height:1; touch-action:none; -webkit-appearance:none; appearance:none; }
+body.zoomed #touch, body.zoomed #touch button { touch-action:pinch-zoom; }
 #touch .tc-face { position:absolute; inset:3px; overflow:hidden; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:5px; background:rgba(20,17,42,.5); text-shadow:1px 1px 0 #0a0814, -1px 0 0 #0a0814, 0 -1px 0 #0a0814; }
 #touch .tc-edge { position:absolute; inset:3px; box-shadow:0 -3px 0 #ffd23d, 0 3px 0 #ffd23d, -3px 0 0 #ffd23d, 3px 0 0 #ffd23d; opacity:.8; }
 #touch.tc-below .tc-face { background:#14112a; }
 #touch.tc-below .tc-edge { opacity:1; }
 #touch b, #touch small { position:relative; font-weight:400; white-space:nowrap; }
 #touch small { font-size:.9em; color:#ffd23d; }
-#touch .tc-attack .tc-face { background:rgba(255,210,61,.62); color:#14112a; text-shadow:none; }
+#touch .tc-attack .tc-face { background:rgba(255,210,61,.72); color:#14112a; text-shadow:none; }
 #touch.tc-below .tc-attack .tc-face { background:#ffd23d; }
 #touch .tc-fill { position:absolute; left:0; right:0; bottom:0; height:0; background:rgba(255,210,61,.3); }
 #touch .tc-wait b { color:#b9b4d6; }
@@ -183,9 +184,9 @@ function build() {
   const on = (type, fn) => box.addEventListener(type, fn);
   on('pointerdown', down); on('pointermove', move); on('pointerup', up); on('pointercancel', up); on('lostpointercapture', up);
   // touch-action covers most browsers; iOS also needs these stopped to not zoom, select or call out.
-  for (const type of ['touchstart', 'touchmove', 'touchend', 'contextmenu', 'selectstart', 'dragstart', 'gesturestart']) {
-    box.addEventListener(type, e => { if (e.cancelable !== false) e.preventDefault(); }, { passive: false });
-  }
+  const stop = e => { if (e.cancelable !== false) e.preventDefault(); };
+  for (const type of ['touchend', 'contextmenu', 'selectstart', 'dragstart']) box.addEventListener(type, stop, { passive: false });
+  for (const type of ['touchstart', 'touchmove', 'gesturestart']) box.addEventListener(type, e => { if (!mayPinch()) stop(e); }, { passive: false });
   for (const type of ['blur', 'pagehide']) root.addEventListener(type, letGo);
   root.addEventListener('orientationchange', () => { letGo(); stale = true; });
   // phone.js also sends 'resize' to redraw the canvas in the same place: that lets go of nothing.
@@ -193,6 +194,13 @@ function build() {
   root.addEventListener('resize', () => { const at = root.innerWidth + 'x' + root.innerHeight; if (at !== was) letGo(); was = at; stale = true; });
   doc.addEventListener('visibilitychange', () => { if (doc.hidden) letGo(); });
   doc.body.appendChild(box);
+}
+// A page the player zoomed in a menu can always be pinched back during a run. Only the stick together
+// with buttons is play then; any other two fingers are a pinch. (The first finger alone must pass
+// too: a browser that saw it stopped does not zoom with the second.)
+function mayPinch() {
+  const vv = root.visualViewport;
+  return !!vv && vv.scale > 1.01 && !(stick && fingers.size > 1 && Array.from(fingers.values()).every(f => f.stick || f.name));
 }
 function measure() {
   const cv = root.document.getElementById('game'), c = cv ? cv.getBoundingClientRect() : { left: 0, top: 0, width: root.innerWidth, height: root.innerHeight };
@@ -214,7 +222,7 @@ function arrange() {
   for (const name in place.buttons) {
     const r = place.buttons[name], s = ui.buttons[name].el.style, letters = Math.max(5, LABELS[name].length);
     s.left = r.x + 'px'; s.top = r.y + 'px'; s.width = r.w + 'px'; s.height = r.h + 'px';
-    s.fontSize = Math.floor((r.w - 8) / letters) + 'px';
+    s.fontSize = Math.floor((r.w - 10) / letters) + 'px';
   }
   ui.stick.style.width = ui.stick.style.height = place.rest.r * 2 + 'px';
   drawStick(0, 0);

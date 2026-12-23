@@ -191,9 +191,12 @@ function watchSpeed(now, dt) {
 }
 
 // ---------- keep the screen on ----------
+// During a live run, and while an online player waits for others: a phone that locks itself drops out
+// of its room.
 let lock = null, asking = false;
+const needed = () => (!!view.live || !!view.waiting) && !hidden();
 function keepAwake() {
-  if (view.live && !hidden()) {
+  if (needed()) {
     if (lock || asking || !nav.wakeLock) return;
     asking = true;
     let job;
@@ -201,8 +204,8 @@ function keepAwake() {
     job.then(got => {
       asking = false; lock = got;
       on(got, 'release', () => { if (lock === got) lock = null; }); // the browser takes it back on a hidden page
-      if (!view.live) keepAwake();
-    }, () => { asking = false; }); // refused, for example to save power: ask again with the next run
+      if (!needed()) keepAwake();
+    }, () => { asking = false; }); // refused, for example to save power: ask again with the next change
   } else if (lock) {
     const old = lock; lock = null;
     Promise.resolve(old.release()).catch(() => {});
@@ -210,11 +213,12 @@ function keepAwake() {
 }
 on(doc, 'visibilitychange', () => { noteLive(); keepAwake(); });
 
-// view: { playing, live, party, stage } from main.js. live: a run is on screen and not paused.
+// view: { playing, live, waiting, party, stage } from main.js. live: a run is on screen and not
+// paused. waiting: an online player is in a menu or a queue where others count on this device.
 // party (fighter indexes) and stage: what the menus before a run show. A phone fetches their art early.
 let planKey = '', planFor = 0;
 function sync(next) {
-  const changed = !!view.live !== !!next.live;
+  const changed = !!view.live !== !!next.live || !!view.waiting !== !!next.waiting;
   view = next;
   mark();
   if (changed) { noteLive(); keepAwake(); }

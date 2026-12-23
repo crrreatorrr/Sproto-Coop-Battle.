@@ -1394,8 +1394,9 @@ function localMarker(g, x, y, col) {
 function drawBanner(g, snap) {
   const bn = snap.banner; if (!bn) return;
   const phone = small();
-  // On a phone the touch buttons fill the right edge, so GO! stands left of them.
-  if (bn.arrow) { if (Math.floor(snap.t / 12) % 2) text(g, 'GO! >>>', phone ? W - 100 : W - 20, phone ? 82 : 120, phone ? 20 : 16, '#ffd23d', 'right'); return; }
+  // On a phone the touch buttons fill the right edge and a story line often runs above, so GO!
+  // stands left of the first and under the second.
+  if (bn.arrow) { if (Math.floor(snap.t / 12) % 2) text(g, 'GO! >>>', phone ? W - 180 : W - 20, phone ? 126 : 120, phone ? 20 : 16, '#ffd23d', 'right'); return; }
   const b = bn.boss && snap.boss;
   const name = b && M.bosses[b.bi].machines[b.ph].toUpperCase();
   const a = Math.min(1, bn.t / 20);

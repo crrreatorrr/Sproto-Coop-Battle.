@@ -91,6 +91,21 @@ async function guestPart(browser, url) {
   await until(b.page, () => window.SprotoApp.slots.some(s => s.ctrl === 'remote' && s.owner === window.SprotoApp.myId));
   step('a guest with a dead link after a locked phone rejoined by itself');
 
+  // The crew is full and the relay has not noticed the dead link yet, so the old seat is still taken
+  // when the guest is back in the room. It gets the seat as soon as that link is gone.
+  await a.page.evaluate(() => window.SprotoApp.slots.filter(s => s.ctrl === 'cpu').forEach((s, i) => Object.assign(s, { ctrl: 'local', owner: 0, dev: ['k2', 'gp0'][i] })));
+  await until(b.page, () => window.SprotoApp.slots.every(s => s.ctrl !== 'cpu'));
+  const old = guestSocket();
+  old._socket.pause(); // nothing the phone sends arrives, not even its goodbye
+  await b.page.evaluate(() => window.SprotoApp.net.ws.close());
+  await cutOff(b.page, true);
+  await cutOff(b.page, false);
+  assert.deepEqual(await mine(b.page), [], 'its old seat is still taken');
+  old.terminate();
+  await until(b.page, () => window.SprotoApp.slots.some(s => s.ctrl === 'remote' && s.owner === window.SprotoApp.myId));
+  assert.deepEqual(await mine(b.page), ['k1']);
+  step('a guest back before the relay freed the old seat gets it once it is free');
+
   // The browser threw the page away: the join dialog opens with the same room.
   await b.page.reload();
   await until(b.page, () => window.SprotoApp && window.SprotoApp.screen === 'join', null, 60000);
@@ -100,6 +115,23 @@ async function guestPart(browser, url) {
   await b.page.evaluate(() => document.getElementById('joinForm').requestSubmit());
   await until(b.page, () => window.SprotoApp.screen === 'game' && window.SprotoApp.view);
   step('a reloaded guest page offers the same room');
+
+  // The same for a guest who came by a shared link: not the plain dialog of the link again.
+  await b.page.goto(url + '?room=' + code);
+  await until(b.page, () => window.SprotoApp && window.SprotoApp.screen === 'join', null, 60000);
+  assert.equal(await b.page.inputValue('#code'), code);
+  assert.match(await b.page.textContent('#joinNote'), /relay/i, 'opened by link');
+  await b.page.fill('#name', 'Bee');
+  await b.page.evaluate(() => document.getElementById('joinForm').requestSubmit());
+  await until(b.page, () => window.SprotoApp.screen === 'game' && window.SprotoApp.view);
+  await frames(b.page, 2);
+  await b.page.reload();
+  await until(b.page, () => window.SprotoApp && window.SprotoApp.screen === 'join', null, 60000);
+  assert.match(await b.page.textContent('#joinNote'), /reloaded/i);
+  assert.equal(await b.page.inputValue('#name'), 'Bee');
+  await b.page.evaluate(() => document.getElementById('joinForm').requestSubmit());
+  await until(b.page, () => window.SprotoApp.screen === 'game' && window.SprotoApp.view);
+  step('and so does a page that was opened by a shared link');
 
   // The host leaves for good.
   await a.page.close();
@@ -144,12 +176,13 @@ async function serverPart(browser, url) {
         });
       }) + ')(' + JSON.stringify(user) + ');';
       const phone = await openPhone(browser, url, PHONES.landscape, { init });
-      await phone.page.evaluate(u => {
+      phone.signIn = () => phone.page.evaluate(u => {
         const state = window.CoopHub && window.CoopHub.session && window.CoopHub.session.state;
         if (state) { state.kind = 'account'; state.label = u.id; state.playerId = u.id; state.bankedWrites = 0; }
         Object.assign(window.SprotoApp.hub, { kind: 'account', label: u.id });
         window.SprotoApp._hubPlayer = u.id;
       }, user);
+      await phone.signIn();
       await until(phone.page, () => Array.from(document.querySelectorAll('#pier-actions button')).some(b => b.textContent.trim() === 'HUB ROOM'));
       await press(phone.page, 'HUB ROOM');
       await until(phone.page, () => window.SprotoApp.code.length === 12 && window.SprotoApp.authority.view().phase === 'lobby');
@@ -182,6 +215,17 @@ async function serverPart(browser, url) {
     await until(b.page, () => window.SprotoApp.authority && ['lobby', 'playing'].includes(window.SprotoApp.authority.view().phase));
     assert.equal(await b.page.evaluate(() => window.SprotoApp.authority.view().code), code);
     step('a player who lost a server match can join its room again');
+
+    // The browser threw the page away: the join dialog opens with the same server room.
+    await b.page.reload();
+    await until(b.page, () => window.SprotoApp && window.SprotoApp.screen === 'join', null, 60000);
+    await b.signIn();
+    assert.equal(await b.page.inputValue('#code'), code);
+    assert.match(await b.page.textContent('#joinTitle'), /HUB/);
+    await b.page.evaluate(() => document.getElementById('joinForm').requestSubmit());
+    await until(b.page, () => window.SprotoApp.authority && ['lobby', 'playing'].includes(window.SprotoApp.authority.view().phase));
+    assert.equal(await b.page.evaluate(() => window.SprotoApp.authority.view().code), code);
+    step('a reloaded page offers the same server room');
     await b.context.close();
     assert.deepEqual(a.errors.concat(b.errors), []);
   } finally { await standin.close(); }

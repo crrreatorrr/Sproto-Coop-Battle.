@@ -12,9 +12,11 @@ function connect(handlers) {
     send(msg) { if (ws.readyState === 1) ws.send(JSON.stringify(msg)); },
     close() { try { ws.close(); } catch (e) { /* ignore */ } },
   };
-  ws.onopen = () => { api.open = true; handlers.open && handlers.open(api); };
+  // On a network that swallows everything the browser itself would wait a minute or more.
+  const slow = setTimeout(() => { if (ws.readyState === 0) api.close(); }, 10000);
+  ws.onopen = () => { clearTimeout(slow); api.open = true; handlers.open && handlers.open(api); };
   ws.onmessage = e => { let m; try { m = JSON.parse(e.data); } catch (err) { return; } handlers.message && handlers.message(m, api); };
-  ws.onclose = () => { api.open = false; handlers.close && handlers.close(api); };
+  ws.onclose = () => { clearTimeout(slow); api.open = false; handlers.close && handlers.close(api); };
   // Only a connection that never opened is "could not reach": a later drop is reported by close.
   ws.onerror = () => { if (!api.open && handlers.error) handlers.error('Could not reach the game server at ' + url, api); };
   return api;

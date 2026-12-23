@@ -146,6 +146,45 @@ async function letsGo(browser, url) {
   });
 }
 
+// A page zoomed in the menus can be pinched back during a run; a run cannot zoom it.
+async function zoom(browser, url) {
+  const phone = await openPhone(browser, url, { width: 844, height: 390 }), { page, context, fingers } = phone;
+  const cdp = await context.newCDPSession(page), scale = () => page.evaluate(() => visualViewport.scale);
+  const zoomTo = async k => {
+    await cdp.send('Emulation.setPageScaleFactor', { pageScaleFactor: k });
+    await page.waitForFunction(want => Math.abs(visualViewport.scale - want) < 0.02 && document.body.classList.contains('zoomed'), k, { timeout: 15000 });
+  };
+  await zoomTo(2);
+  await startRun(page); await page.evaluate(calm);
+  await page.waitForFunction(() => { const b = document.getElementById('touch'); return b && !b.hidden && document.body.classList.contains('live'); }, null, { timeout: 30000 });
+  await settle(page);
+  const r = await rects(page); let n;
+  // Two fingers on one height, from one distance to another around the middle of what is visible.
+  const pinch = async (from, to) => {
+    const v = await page.evaluate(() => ({ w: visualViewport.width, h: visualViewport.height })), x = v.w * 0.4, y = v.h * 0.6;
+    await fingers.down(1, x - from, y); await fingers.down(2, x + from, y);
+    for (let i = 1; i <= 8; i++) { const d = from + (to - from) * i / 8; await fingers.move(1, x - d, y); await fingers.move(2, x + d, y); }
+    await fingers.cancel(); await frames(page, 3);
+  };
+  await runSteps(phone, {
+    'pinched back out': async () => {
+      assert.ok(await scale() > 1.9, 'the run began zoomed');
+      for (let i = 0; i < 4 && await scale() > 1.01; i++) await pinch(120, 15);
+      assert.ok(await scale() <= 1.01, 'still at ' + await scale());
+      await page.waitForFunction(() => !document.body.classList.contains('zoomed'), null, { timeout: 15000 });
+    },
+    'and not in again': async () => { await settle(page); await pinch(15, 120); assert.strictEqual(await scale(), 1); await settle(page); },
+    'stick and button are play on a zoomed page': async () => {
+      await zoomTo(1.1); n = await mark(page);
+      const k = await scale(), at = await page.evaluate(() => [visualViewport.offsetLeft, visualViewport.offsetTop]), [x, y] = mid(r.buttons.jump);
+      await fingers.down(1, stick[0] - at[0], stick[1] - at[1]); await fingers.move(1, stick[0] + 40 - at[0], stick[1] - at[1]); await fingers.down(2, x - at[0], y - at[1]);
+      await seen(page, n, 'r.in === "rj"', 'stick and JUMP');
+      for (let i = 1; i <= 6; i++) await fingers.move(1, stick[0] + 40 - at[0], stick[1] - at[1] + i * 10);
+      assert.strictEqual(await scale(), k); await fingers.cancel(); await settle(page);
+    },
+  });
+}
+
 // Every size: big enough, inside the page and its safe area, no overlap, HUD and boss bar free.
 async function sizes(browser, url) {
   const { page, context, errors } = await openPhone(browser, url, { width: 844, height: 390 });
@@ -204,8 +243,8 @@ async function sizes(browser, url) {
   await context.close();
 }
 
-// node tests/browser-touch.cjs [moves|letgo|sizes ...]: only those parts, so they can run side by side.
-const PARTS = { moves, letgo: letsGo, sizes };
+// node tests/browser-touch.cjs [moves|letgo|zoom|sizes ...]: only those parts, so they can run side by side.
+const PARTS = { moves, letgo: letsGo, zoom, sizes };
 (async () => {
   const picked = process.argv.slice(2), server = await startServer(), browser = await launch();
   try {
