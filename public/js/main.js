@@ -215,7 +215,17 @@ cv.addEventListener('mousemove', e => {
 const actionPanel = document.getElementById('pier-actions');
 let actionKey = '',
   actionHits = [];
+// The buttons stay as they were pressed until the click of that press has run. The first finger after a
+// key brings the touch layout, and online a menu can change at any time: both would lose the tap.
+let press = null; // { screen, until }
+if (actionPanel) {
+  actionPanel.addEventListener('pointerdown', () => { press = { screen: app.screen, until: Infinity }; });
+  addEventListener('pointerup', () => { if (press) press.until = performance.now() + 400; });
+  for (const type of ['pointercancel', 'blur']) addEventListener(type, () => { press = null; });
+}
 function syncActions() {
+  if (press && press.screen === app.screen && !app.frozen && performance.now() < press.until) return;
+  press = null;
   actionHits = app.frozen || app.screen === 'join' ? [] : hits.filter((h) => h.label);
   if (!actionPanel) return;
   const key = actionHits.map((h) => h.label + ':' + [h.x, h.y, h.w, h.h].join(',')).join('|');
@@ -237,6 +247,7 @@ function syncActions() {
     b.style.setProperty('--w', (h.w / S.W) * 100 + '%');
     b.style.setProperty('--h', (h.h / S.H) * 100 + '%');
     b.addEventListener('click', (e) => {
+      press = null;
       if (!app.frozen && actionHits[i]) {
         snd('ensure');
         actionHits[i].act();
@@ -1413,6 +1424,10 @@ document.getElementById('joinForm').addEventListener('submit', e => {
   const len = joinLength();
   if (code.length!==len || Array.from(code).some(ch=>!CODE_ALPHABET.includes(ch))) {
     codeField.setCustomValidity('Enter the '+len+'-character room code.'); codeField.reportValidity(); codeField.focus(); sfx('error'); return;
+  }
+  if (app.joinKind === 'hub' && !app.authority && !hubReady()) { // after a reload the sign-in may still be on its way
+    joinError.textContent = 'Not signed in to the hub yet. Try again in a moment.'; joinError.hidden = false; sfx('error');
+    return;
   }
   hideJoin(); snd('ensure'); sfx('confirm');
   enterRoom({ kind: app.joinKind, code, name });

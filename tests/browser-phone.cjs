@@ -44,6 +44,13 @@ async function pinch(fingers, x, y) {
 async function doubleTap(fingers, x, y) {
   for (let i = 0; i < 2; i++) { await fingers.down(1, x, y); await fingers.up(1); }
 }
+async function until(met, name) {
+  const end = Date.now() + 30000;
+  while (!(await met())) {
+    assert.ok(Date.now() < end, name);
+    await new Promise(resolve => setTimeout(resolve, 100));
+  }
+}
 const setLevel = (page, name) => page.evaluate(want => {
   for (let i = 0; i < 4 && !Phone.settingsItems()[0].startsWith('GRAPHICS: ' + want); i++) Phone.choose('GRAPHICS:', 1);
   return Phone.settingsItems()[0];
@@ -134,7 +141,7 @@ async function checkGraphics(browser, url) {
   assert.ok(party.length > 1);
   await setLevel(page, 'MEDIUM');
   await page.waitForFunction(() => document.getElementById('game').width === 1280, null, { timeout: 5000 });
-  await page.waitForFunction(() => performance.getEntriesByType('resource').some(r => /(native|detail)-\d+\.webp/.test(r.name)), null, { timeout: 30000 });
+  await until(() => owners().length, 'MEDIUM asks for high-resolution art');
   await frames(page, 30);
   await settled();
   const mine = await page.evaluate(() => { const v = SprotoApp.view, s = SprotoApp.slots.findIndex(x => x.dev === 'k1'); return MANIFEST.fighters[v.players.find(p => p.s === s).f].id; });
@@ -142,8 +149,7 @@ async function checkGraphics(browser, url) {
   await shot(page, 'medium');
 
   await setLevel(page, 'HIGH');
-  await page.waitForFunction(n => new Set(performance.getEntriesByType('resource').map(r => (r.name.match(/fighters\/([^/]+)\/(?:native|detail)-/) || [])[1]).filter(Boolean)).size >= n,
-    new Set(party.map(p => p.id)).size, { timeout: 30000 });
+  await until(() => owners().length >= new Set(party.map(p => p.id)).size, 'HIGH asks for more');
   await settled();
   assert.deepStrictEqual(owners().sort(), [...new Set(party.map(p => p.id))].sort(), 'HIGH asks for it for everybody');
   await shot(page, 'high');
@@ -175,12 +181,7 @@ async function checkMenus(browser, url) {
     const fighters = SprotoApp.slots.map(s => AssetLoader.atlasPath(MANIFEST.fighters[s.fid]));
     return [...fighters, ...AssetLoader.openingPaths(MANIFEST, i)].filter(src => !AssetLoader.shared().loaded(src));
   }, [stage, screen]);
-  const arrived = async (stage, screen, name) => {
-    const until = Date.now() + 20000;
-    let left = await missing(stage, screen);
-    while (left.length && Date.now() < until) { await page.waitForTimeout(200); left = await missing(stage, screen); }
-    assert.deepStrictEqual(left, [], name);
-  };
+  const arrived = (stage, screen, name) => until(async () => !(await missing(stage, screen)).length, name);
   assert.ok((await missing(0, 'title')).length >= 4, 'the title does without that art');
   await press('LOCAL PLAY', 'lobby');
   await arrived(0, 'lobby', 'the crew board fetches the party and the first stage');

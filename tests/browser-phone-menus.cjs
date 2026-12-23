@@ -2,7 +2,7 @@
 // element.click(). On each screen every target is at least 40x40 CSS pixels, on the page and clear of
 // the others, and the words are large enough and inside their button.
 // Usage: node tests/browser-phone-menus.cjs [part ...]
-// Parts: wide small tiny tall (the menus at 844x390, 667x375, 568x320 and 390x844), rooms (one phone
+// Parts: wide small tiny tall tablet (the menus at 844x390, 667x375, 568x320, 390x844 and 1180x820), rooms (one phone
 // hosts, one joins by code) and dialog (the join dialog over an open keyboard). Default all.
 // SHOTS_DIR=<folder> saves a picture of every screen there.
 'use strict';
@@ -12,7 +12,7 @@ const fs = require('fs');
 const path = require('path');
 const { startServer, launch, openPhone, frames } = require('./fixtures/phone-browser.cjs');
 
-const SIZES = { wide: [844, 390], small: [667, 375], tiny: [568, 320], tall: [390, 844] };
+const SIZES = { wide: [844, 390], small: [667, 375], tiny: [568, 320], tall: [390, 844], tablet: [1180, 820] };
 const SHOTS = process.env.SHOTS_DIR || '';
 const until = (page, fn, arg, ms = 30000) => page.waitForFunction(fn, arg, { timeout: ms, polling: 50 });
 
@@ -271,6 +271,16 @@ async function menus(browser, url, size) {
   await frames(page, 6);
   assert.strictEqual(await app(page, () => SprotoApp.sim.t), tick, 'the run waits');
   await p.tap('BACK');
+  // A key brings the desktop menu back. The first finger after it switches to the touch menu, whose
+  // buttons are elsewhere: it still counts for the button it was put on, however slow the tap.
+  await page.keyboard.press('KeyQ');
+  await frames(page, 3);
+  const row = await app(page, () => { const r = Array.from(document.querySelectorAll('#pier-actions button')).find(b => b.textContent === 'SETTINGS').getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; });
+  await p.fingers.down(1, row.x, row.y);
+  await frames(page, 6);
+  await p.fingers.up(1);
+  await p.see(/^SOUND:/);
+  await p.tap('BACK');
   await p.tap('MAIN MENU');
   await p.see('YES');
   await p.check('ask');
@@ -373,7 +383,7 @@ async function dialog(browser, url) {
     await dialogOpen(p);
     await dialogFits(p, size, { x: 0, y: 0, w, h });
     assert.strictEqual(await app(page, () => document.activeElement.id), 'code', 'ready to type');
-    for (const [left, offset] of size === 'tall' ? [[430, 0], [430, 60]] : [[190, 0], [190, 40], [170, 0], [150, 0]]) {
+    for (const [left, offset] of h > 600 ? [[430, 0], [430, 60]] : [[190, 0], [190, 40], [170, 0], [150, 0]]) {
       const name = [size, 'keyboard', left].concat(offset ? 'moved' : []).join('-'), view = { x: 0, y: offset, w, h: left };
       await app(page, ([gone, off]) => window.keyboard(gone, off), [h - left, offset]);
       await dialogFits(p, name, view);
@@ -395,13 +405,18 @@ async function dialog(browser, url) {
     assert.strictEqual(await app(page, () => document.getElementById('code').value), 'ABCDEFGHJKMN', 'a pasted hub code is not cut');
     assert.ok(await app(page, () => { const c = document.getElementById('code'); return c.scrollWidth <= c.clientWidth; }), size + ': the whole hub code is in sight');
     await p.shot('dialog-' + size + '-hub-code');
+    // Too early, before the hub has signed the player in (after a reload): the code stays.
+    await tapField(p, SUBMIT);
+    await until(page, () => !document.getElementById('joinError').hidden);
+    assert.match(await page.textContent('#joinError'), /not signed in/i);
+    assert.strictEqual(await app(page, () => SprotoApp.screen + document.getElementById('code').value), 'joinABCDEFGHJKMN', 'the dialog keeps the code');
     await app(page, () => { SprotoApp.joinKind = 'practice'; window.keyboard(0); });
     await dialogFits(p, size + '-closed', { x: 0, y: 0, w, h });
     await tapField(p, '#cancelJoin');
     await onScreen(p, 'title');
     await p.see('LOCAL PLAY');
     // A window that does get smaller with the keyboard.
-    if (size !== 'tall') {
+    if (h < 600) {
       await p.tap('JOIN ONLINE');
       await page.setViewportSize({ width: w, height: 180 });
       await until(page, () => innerHeight === 180);

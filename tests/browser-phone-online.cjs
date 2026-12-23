@@ -131,7 +131,7 @@ async function play(kind, phones, players, change) {
   await shot(leaver, kind + '-leave');
   await tap(leaver, 'YES');
   await until(leaver.page, () => window.SprotoApp.screen === 'title');
-  await poll(async () => (await players())[leaver.seat].ctrl !== 'human', kind + ': the CPU has the seat');
+  await poll(async () => { const list = await players(); return list[leaver.seat].ctrl === 'cpu' && list.filter(SEATED).length === 3; }, kind + ': the CPU has the seat', 30000, players);
   if (kind === 'relay') {
     await tap(leaver, 'JOIN ONLINE');
     await typeCode(leaver, code);
@@ -139,13 +139,14 @@ async function play(kind, phones, players, change) {
     const attack = await control(leaver, 'attack');
     assert.match(await leaver.page.textContent('#touch .tc-attack'), /JOIN/);
     await leaver.fingers.down(2, attack.x, attack.y); await leaver.fingers.up(2);
-    await poll(async () => (await players()).filter(p => p.ctrl === 'human').length === 4, 'dropped back in');
+    await poll(async () => (await players()).filter(SEATED).length === 4, 'dropped back in', 30000, players);
     console.log('  relay: a player left by the menu and dropped back in mid-run');
   } else console.log('  server: a player left by the menu');
   assert.deepEqual(phones.flatMap(p => p.errors), []);
 }
 
 const NAMES = ['Ada', 'Bea', 'Cid', 'Dot'];
+const SEATED = p => p.ctrl === 'local' || p.ctrl === 'remote'; // by a player, on the host's device or another
 // Small windows and the plain picture: four pages share one machine here.
 const EASY = 'localStorage.setItem("sproto-coop-battle.graphics.v1", "low");';
 const ROW = p => ({ slot: p.slot, x: p.x, y: p.y, st: p.st, hp: p.hp, ctrl: p.ctrl, rev: p.revs | 0, l: p.in && p.in.l, r: p.in && p.in.r, a: p.in && p.in.a, hits: /attack|atk|combo|cast|shoot|air/.test(p.st) ? 1 : 0 });
