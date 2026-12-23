@@ -1,7 +1,7 @@
 // Sproto Coop Battle — app shell: title, lobby (local / host / guest), game loop and netcode glue.
 (function () {
 'use strict';
-const S = Sim, R = Render, I = Input, A = Audio2, M = MANIFEST, P = Progress;
+const S = Sim, R = Render, I = Input, A = Audio2, M = MANIFEST, P = Progress, PH = Phone, TC = TouchControls;
 const cv = document.getElementById('game'), g = cv.getContext('2d');
 g.imageSmoothingEnabled = false;
 const STEP = 1000 / 60;
@@ -161,9 +161,10 @@ function stageClear(stageIdx, god, players) {
 // The 640x360 canvas fills the window at the largest scale that fits; the spare bars show the page
 // background. Pixels stay square (no stretch) and nothing is cropped.
 function fit() {
-  const k = Math.min(innerWidth / S.W, innerHeight / S.H);
+  const room = PH.room(), k = Math.min(room.w / S.W, room.h / S.H);
+  PH.setScale(k);
   // Keep gameplay coordinates at 640×360, but show the extra source pixels on larger displays.
-  const density = k * (window.devicePixelRatio || 1) > 1 ? 2 : 1;
+  const density = PH.density(k);
   if (cv.width !== S.W * density) {
     cv.width = S.W * density; cv.height = S.H * density;
   }
@@ -261,6 +262,8 @@ function syncActions() {
 }
 
 const cpuSeat = s => s.ctrl === 'cpu' || s.ctrl === 'none';
+// The owner value of the seats played on this device.
+const ownerId = () => (app.role === 'guest' ? app.myId : app.role === 'banked' && app.authority ? app.authority.accountId() : 0);
 function slotOf(owner, dev) { return app.slots.findIndex(s => !cpuSeat(s) && s.owner === owner && s.dev === dev); }
 function claimSlot(ctrl, owner, dev) {
   if (slotOf(owner, dev) >= 0) return -1;
@@ -718,7 +721,7 @@ function localDevicesInput() {
     }
     return;
   }
-  const owner = app.role === 'guest' ? app.myId : app.role === 'banked' && app.authority ? app.authority.accountId() : 0;
+  const owner = ownerId();
   // In a run these boxes read the battle keys: Space is a jump there, so it cancels like Jump does.
   const ask = app.screen === 'game' ? 'game' : 'menu';
   if (app.hub.confirming) {
@@ -960,6 +963,7 @@ function radioItems() {
   return ['SOUND: ' + (aud('isMuted') ? 'OFF' : 'ON')]
     .concat(VOLUMES.flatMap(([name, bus]) => { const v = aud('volume', bus); return v === undefined ? [] : [name + ' VOLUME: ' + Math.round(v * 100) + '%']; }),
       ['GAMEPAD ' + (i + 1) + ' DEAD ZONE: ' + Math.round(CC.get().dz[i] * 100) + '%'],
+      PH.settingsItems(), TC.settingsItems(),
       fsAvail() ? [fsLabel()] : [], ['CONTROLLER SETTINGS', 'BACK']);
 }
 function adjustRadioZone(dir, wrap) {
@@ -978,6 +982,7 @@ function radioNudge(i, dir, wrap) {
     snd('volume', vol[1], (v > 10 ? (wrap ? 0 : 10) : Math.max(0, v)) / 10);
     sfx('tick');
   } else if (item.includes('DEAD ZONE')) adjustRadioZone(dir, wrap);
+  else if (PH.choose(item, dir) || TC.choose(item, dir)) sfx('tick');
   else return false;
   return true;
 }
@@ -1720,25 +1725,34 @@ function frameStep(now) {
   if (app.radio) drawRadioSettings();
   if (app.controls) drawControls();
   if (app.confirmMain) drawConfirm('LEAVE THE RUN FOR THE MAIN MENU?', () => toMainMenu(true), () => { app.confirmMain = false; sfx('back'); });
-  // Touch menus work, but a fight needs keys or a pad: say so on every screen before and in a run.
-  const touch = app.msgT <= 0 && touchOnly();
-  if (app.msgT > 0 || touch) {
+  if (app.msgT > 0) {
     app.msgT -= dt * 60 / 1000;
     if (!app.radio && !app.controls && !app.pauseMenu && !app.roster) {
       // The title menu fills the lower screen, so its messages go above the Sprotos instead of
       // over a menu item.
       const my = app.screen === 'title' ? 93 : app.screen==='lobby' ? 46 : S.H - 52;
-      g.fillStyle = 'rgba(0,0,0,.7)'; g.fillRect(0, my, S.W, touch ? 20 : 16);
-      if (touch) { say(TOUCH_NOTE); T(g, TOUCH_NOTE, S.W / 2, my + 10, 10, '#ffd23d', 'center', S.W - 16); }
-      else T(g, app.msg, S.W / 2, my + 8, 6, '#fff', 'center');
+      g.fillStyle = 'rgba(0,0,0,.7)'; g.fillRect(0, my, S.W, 16);
+      T(g, app.msg, S.W / 2, my + 8, 6, '#fff', 'center');
     }
   }
   if (app.hub.confirming) drawConfirm('RETURN TO THE BAR?', () => requestHubReturn(true), cancelHubReturn);
   syncActions();
+  syncPhone(now, dt);
   return judged;
 }
-const TOUCH_NOTE = 'YOU NEED A KEYBOARD OR GAMEPAD TO PLAY';
-const touchOnly = () => !app.keySeen && !!window.matchMedia && matchMedia('(pointer: coarse)').matches && !matchMedia('(any-pointer: fine)').matches && !I.devices().some(I.isPad);
+// The on-screen battle controls and the phone settings follow what this frame showed. Touch plays
+// the WASD side, so the sim and both online modes see an ordinary keyboard seat.
+const ABILITY = { mage: 'ORB', healer: 'MEND', ranged: 'SHOT' };
+function syncPhone(now, dt) {
+  const snap = app.screen === 'game' ? app.view : null;
+  const over = !!snap && (snap.mode === 'gameover' || snap.mode === 'victory');
+  const covered = !!(app.pauseMenu || app.radio || app.controls || app.confirmMain || app.hub.confirming || app.frozen);
+  const seat = snap ? slotOf(ownerId(), 'k1') : -1;
+  const player = (snap && snap.players.find(p => p.s === seat)) || null;
+  PH.sync({ screen: app.screen, playing: !!snap && !over, live: !!snap && !over && !app.paused });
+  PH.frame(now, dt);
+  TC.sync({ on: !!snap && !over && !covered && PH.touch(), player, ability: (player && ABILITY[player.cl]) || '', menu: () => openPauseMenu('keys') });
+}
 function bankedPayLine() {
   const view = app.authority && app.authority.view && app.authority.view();
   if (window.NetHub && window.NetHub.payoutCopy) return window.NetHub.payoutCopy(view && view.receipt);

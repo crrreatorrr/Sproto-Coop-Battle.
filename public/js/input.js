@@ -6,7 +6,9 @@ const P = root.PadMap;
 const keys = new Set();
 const tapped = new Set(); // keydowns since the last menu poll, so quick taps between frames still count
 const ignored = new Set(); // keys just bound in the controller settings: ignored until released
-let lastKind = 'keys'; // which device family the player used last, for on-screen prompts
+// Which device family the player used last ('keys', 'pad' or 'touch'), for on-screen prompts and the
+// touch controls. A device whose main pointer is a finger starts on 'touch'.
+let lastKind = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches ? 'touch' : 'keys';
 const typing = t => !!t && (/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName) || t.isContentEditable === true);
 const isBound = code => ['k1', 'k2'].some(dev => DEVICE_CODES[dev].includes(code));
 // A browser or system shortcut (Ctrl+P, Cmd+B), not a game key. Ctrl and the right Alt (AltGr also
@@ -16,7 +18,8 @@ function isShortcut(e) {
   return !!e.metaKey || (!!e.ctrlKey && !['ControlLeft', 'ControlRight', 'AltRight'].some(isBound));
 }
 function keyDown(e) {
-  lastKind = 'keys';
+  // A phone's own keyboard sends key events too, but only while the player types.
+  if (!(lastKind === 'touch' && typing(e.target))) lastKind = 'keys';
   if (typing(e.target) || isShortcut(e)) return;
   if (ignored.has(e.code)) { if (e.preventDefault) e.preventDefault(); return; }
   if (!e.repeat) { tapped.add(e.code); strike(e.code); }
@@ -39,6 +42,7 @@ if (typeof addEventListener === 'function') {
   addEventListener('keydown', keyDown);
   addEventListener('keyup', keyUp);
   addEventListener('blur', letGo);
+  addEventListener('pointerdown', e => { lastKind = e.pointerType === 'mouse' ? 'keys' : 'touch'; }, { capture: true, passive: true });
 }
 
 // Menu layouts: what each key means on the title, lobby, stage select and pause menu.
