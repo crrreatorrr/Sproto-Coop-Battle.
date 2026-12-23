@@ -85,37 +85,19 @@ assert.ok(C.serverPanel({ phase: 'reconnecting', restarting: true, resumeMs: 300
 {
   const me = { human: true, accountId: 'me' }, ada = { human: true, accountId: 'ada' }, cpu = { human: false, accountId: '' };
   const lost = { phase: 'ended', code: 'ABCDEFGHJKLM', endReason: 'reconnect_timeout', accountId: 'me', snapshot: snap }, min = 60000;
-  const panel = (view, room, at) => C.serverPanel(view, true, C.afterLoss(view, room, at)), offers = (...a) => panel(...a).actions.includes('rejoin');
-  const party = { ...lost, seats: [me, ada, cpu, cpu] }, solo = { ...lost, seats: [me, cpu, cpu, cpu] }, room = { since: 0, lostAt: 4 * min };
-  assert.deepStrictEqual(panel(party, room, 5 * min).actions, ['rejoin', 'practice', 'menu']);
-  assert.ok(!offers(party, room, 10 * min), 'its code has run out');
-  assert.ok(/CODE HAS RUN OUT/.test(panel(party, room, 10 * min).text));
-  // Alone: the server may need 25 s to notice, and holds the seat for 15 s more.
-  for (const view of [solo, { ...solo, snapshot: null }]) {
-    for (const s of [15, 30, 44]) assert.ok(offers(view, room, 4 * min + s * 1000) && !/CLOSED/.test(panel(view, room, 4 * min + s * 1000).text), 'not known to be closed after ' + s + ' s');
-    assert.ok(!offers(view, room, 4 * min + 45000) && /NOBODY ELSE WAS IN THE ROOM, SO IT IS CLOSED/.test(panel(view, room, 4 * min + 45000).text));
-  }
+  const panel = (view, at) => C.serverPanel(view, true, C.afterLoss(view, 0, at)), offers = (...a) => panel(...a).actions.includes('rejoin');
+  const party = { ...lost, seats: [me, ada, cpu, cpu] }, solo = { ...lost, seats: [me, cpu, cpu, cpu] };
+  assert.deepStrictEqual(panel(party, 5 * min).actions, ['rejoin', 'practice', 'menu']);
+  assert.ok(/MAY STILL BE OPEN/.test(panel(party, 5 * min).text));
+  // Alone: a friend may have joined since, so nothing is certain while the server knows the code.
+  for (const view of [solo, { ...solo, snapshot: null }]) for (const at of [15000, 46000, 9.9 * min]) assert.ok(offers(view, at) && /THE ROOM MAY BE CLOSED/.test(panel(view, at).text), 'after ' + at);
+  for (const view of [party, solo]) assert.ok(!offers(view, 10 * min) && /CODE HAS RUN OUT/.test(panel(view, 10 * min).text));
   // A quick match never had a code to go back by, so none can have run out.
-  for (const at of [15000, 11 * min]) {
-    const quick = panel({ ...party, code: '' }, { since: 0, lostAt: 0 }, at);
-    assert.ok(!quick.actions.includes('rejoin') && !/CODE|CLOSED/.test(quick.text) && /YOUR SEAT/.test(quick.text), quick.text);
+  for (const at of [15000, 11 * min]) for (const view of [party, solo]) {
+    const quick = panel({ ...view, code: '' }, at);
+    assert.ok(!quick.actions.includes('rejoin') && !/CODE|CLOSED|OPEN/.test(quick.text) && /YOUR SEAT/.test(quick.text), quick.text);
   }
-  for (const endReason of ['abandoned', 'resume_failed', 'server_restart', '']) { const p = panel({ ...party, endReason }, room, 5 * min); assert.ok(!p.actions.includes('rejoin') && /SERVER CLOSED IT/.test(p.text), endReason); }
-  assert.ok(![party, solo].some(v => [1, 5, 11].some(m => /WENT ON WITHOUT YOU/.test(panel(v, room, m * min).text))));
-}
-{ // A locked phone stops the page: the loss that shows after waking happened when it was stopped.
-  let t = 0;
-  const sleep = C.createSleep(() => t), run = ms => { for (const end = t + ms; t < end;) { t += 1000; sleep.beat(); } };
-  run(60000);
-  assert.strictEqual(sleep.lostAt(55000), 55000, 'awake: when it showed');
-  t = 360000; // five minutes without a beat, and the dead link shows in the first moment
-  const shown = t; sleep.beat();
-  assert.strictEqual(sleep.lostAt(shown), 60000);
-  run(20000);
-  assert.strictEqual(sleep.lostAt(t), 60000, 'a dead link may take some time to show');
-  assert.strictEqual(sleep.lostAt(shown), 60000);
-  run(60000);
-  assert.strictEqual(sleep.lostAt(t), t, 'a later loss is a new one');
+  for (const endReason of ['abandoned', 'resume_failed', 'server_restart', '']) { const p = panel({ ...party, endReason }, 5 * min); assert.ok(!p.actions.includes('rejoin') && /SERVER CLOSED IT/.test(p.text), endReason); }
 }
 for (const mode of ['gameover', 'victory']) assert.strictEqual(C.serverPanel({ phase: 'ended', snapshot: { mode } }, true), null, 'the run summary covers a finished match');
 assert.strictEqual(C.serverPanel({ phase: 'playing', snapshot: snap, stalledMs: 2000 }, true), null, 'a short stall has its own line');
@@ -183,8 +165,13 @@ const tabsOf = () => { // tabs of one browser: each hears the others, never itse
   const copy = open(tab);
   assert.ok(!copy.knows('ABCD') && copy.token('ABCD') !== mine, 'its token is in use in the first tab');
   assert.notStrictEqual(early.token('ABCD'), mine, 'a tab that was open before does not know it either');
+  // Asked again while the first tab still plays, and once more after it was closed: now it is this tab's.
+  assert.ok(copy.ask('ABCD') instanceof Promise); assert.notStrictEqual(copy.token('ABCD'), mine);
+  copy.left(); a.left();
+  assert.ok(copy.ask('ABCD') instanceof Promise); assert.ok(copy.knows('ABCD')); assert.strictEqual(copy.token('ABCD'), mine);
+  assert.strictEqual(copy.ask('ABCD'), null, 'nothing to wait for'); assert.strictEqual(copy.ask('WXYZ'), null);
   // Both left: the first to go back takes it, and the other one hears of that.
-  a.left(); const b = open(tab), c = open(tab);
+  copy.left(); const b = open(tab), c = open(tab);
   assert.strictEqual(b.token('ABCD'), mine); assert.notStrictEqual(c.token('ABCD'), mine);
 }
 { // blocked or broken storage, and a browser without channels

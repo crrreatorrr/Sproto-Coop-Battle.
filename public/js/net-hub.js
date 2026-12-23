@@ -172,7 +172,6 @@
       livesAtDrop: null,
       enabled: null,
       reconnectUntil: 0,
-      lostAt: 0, // when the seat hold began, in unix ms
       dropPhase: '',
       restarting: false,
       resumeAt: 0,
@@ -732,7 +731,6 @@
       background: state.background,
       replaced: state.replaced,
       endReason: state.endReason,
-      lostAt: state.lostAt,
       resume: state.resume,
       rtt: mid,
       jitter: jitter,
@@ -907,7 +905,6 @@
       state.dropPhase = state.phase === 'lobby' ? 'lobby' : 'playing';
       state.phase = 'reconnecting';
       state.reconnectUntil = now() + RECONNECT_MS;
-      state.lostAt = wallNow();
       state.banked = true;
       state.message = 'Reconnecting. The server holds your seats for 15s. This is not a local host.';
       cancel(expiryTimer);

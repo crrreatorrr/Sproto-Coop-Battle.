@@ -85,11 +85,13 @@ async function guestPart(browser, url) {
   assert.deepEqual(await mine(b.page), ['k1']);
 
   // The link breaks: a panel at once, then the same room and seat.
+  await block(b, true); // or it is back before the panel is read
   (await socketOf(b.page)).terminate();
   await cutOff(b.page, true);
   assert.match(await said(b.page), /RECONNECTING/);
   assert.ok((await buttons(b.page)).includes('MAIN MENU'), 'a way out while reconnecting');
   await shot(b.page, 'guest-reconnecting');
+  await block(b, false);
   await cutOff(b.page, false);
   await until(b.page, () => window.SprotoApp.slots.some(s => s.ctrl === 'remote' && s.owner === window.SprotoApp.myId));
   assert.equal(await b.page.evaluate(() => window.SprotoApp.code), code);
@@ -294,21 +296,39 @@ async function handPart(browser, url) {
   await b.page.reload(); await ready(b.page);
   await block(b, true);
   await b.page.evaluate(() => document.getElementById('joinForm').requestSubmit());
-  await until(b.page, () => window.SprotoApp.screen === 'title' && window.toasts.length);
+  const kept = async want => {
+    await until(b.page, re => { const e = document.getElementById('joinError'); return !document.getElementById('join').hidden && !e.hidden && new RegExp(re).test(e.textContent); }, want);
+    assert.equal(await b.page.inputValue('#code'), code, 'the dialog keeps the code');
+  };
+  await kept('Could not join.*code is kept');
   await block(b, false);
+  // Two more guests came in, and with the old link the relay counts three: the room is full for now.
+  const others = await Promise.all(['Cid', 'Dot'].map(name => new Promise((resolve, reject) => {
+    const ws = new WebSocketClient(url.replace('http', 'ws') + 'ws');
+    ws.on('open', () => ws.send(JSON.stringify({ t: 'join', code, name })));
+    ws.on('message', data => { const m = JSON.parse(data); if (m.t === 'joined') resolve(ws); if (m.t === 'error') reject(new Error(m.error)); });
+    ws.on('error', reject);
+  })));
+  await b.page.evaluate(() => document.getElementById('joinForm').requestSubmit());
+  await kept('full.*code is kept');
+  others.forEach(ws => ws.close());
+  await until(a.page, () => /left/.test(window.SprotoApp.msg));
+  await a.page.waitForTimeout(300);
   assert.ok(goodbye, 'the relay has not noticed');
-  assert.equal(await enter(b.page), 'P2 k1');
+  assert.equal(await enter(b.page, false), 'P2 k1');
   assert.deepEqual([await humans(), await a.page.evaluate(() => window.SprotoApp.slots.map(s => s.ctrl).join())], [2, 'local,remote,cpu,cpu']);
   goodbye(); // now it does
   await a.page.waitForTimeout(500);
   assert.equal(await seat(b.page), 'P2 k1');
-  step('a first try without a network does not make it a stranger');
+  step('a first try without a network or into a full room keeps the code, and does not make it a stranger');
 
   // The CPU lost the Sproto's last life meanwhile: it is still this guest's, and it is told so.
+  await b.page.evaluate(() => { window.toasts.length = 0; });
+  await block(b, true);
   await b.page.evaluate(() => window.SprotoApp.net.close());
   await ctrl('local,cpu,cpu,cpu');
   await a.page.evaluate(() => { const p = window.SprotoApp.sim.players[1]; Object.assign(p, { hp: 0, lives: 0, dead: true, st: 'dead', t: 0 }); });
-  await b.page.evaluate(() => { window.toasts.length = 0; });
+  await block(b, false);
   await until(b.page, () => window.toasts.some(t => /Your Sproto is out/.test(t)));
   assert.doesNotMatch(await toasts(b.page), /Take a seat/);
   assert.equal(await seat(b.page), 'P2 k1');
@@ -331,6 +351,13 @@ async function handPart(browser, url) {
   assert.equal(await enter(d, false), 'P3 k1');
   assert.equal(await humans(), 3);
   step('so has a guest that reloaded the page on a computer or opened the link again');
+  // A second tab, opened while the first one plays: once that is closed, it is the same guest.
+  const second = await tab(link);
+  await d.close(); await ctrl('local,remote,cpu,cpu');
+  assert.equal(await enter(second, false), 'P3 k1');
+  assert.match(await toasts(second), /Back in room/);
+  d = second;
+  step('a second tab takes over after the first one is closed');
   const copied = await d.evaluate(() => JSON.stringify(Object.entries(sessionStorage)));
   const twin = await tab(link, { run: text => { if (!sessionStorage.length) for (const [k, v] of JSON.parse(text)) sessionStorage.setItem(k, v); }, arg: copied });
   assert.equal(await enter(twin, false), 'P4 k1');
@@ -351,14 +378,67 @@ async function handPart(browser, url) {
   await ctrl('local,remote,cpu,cpu');
   step('a pad that the browser still hides after a reload keeps its seat; one that goes away does not');
 
-  // Somebody else took the seat meanwhile: only then the guest is asked to take one.
-  await b.page.evaluate(() => { window.toasts.length = 0; window.SprotoApp.net.send({ t: 'leave', dev: 'k1' }); });
-  await ctrl('local,cpu,cpu,cpu');
-  await a.page.evaluate(() => { window.SprotoApp.slots[1] = { ...window.SprotoApp.slots[1], ctrl: 'local', owner: 0, dev: 'k2' }; });
-  await b.page.evaluate(() => window.SprotoApp.net.close());
+  // The host's list of seats: other players sit down and stand up.
+  const sit = (seats, owner) => a.page.evaluate(([list, id]) => { for (const i of list) Object.assign(window.SprotoApp.slots[i], id ? { ctrl: 'remote', owner: id, dev: 'k1', label: 'Other' } : { ctrl: 'cpu', owner: 0, dev: '', label: '' }); window.SprotoApp.lobbyDirty = true; }, [seats, owner]);
+
+  // The pad stays off after the reload, and the player goes on with the keyboard: the same Sproto, and
+  // one seat, with another one free (P3) and in a full room.
+  await sit([2], 98);
+  for (const full of [false, true]) {
+    await d.evaluate(() => { window.padOn = true; const n = window.SprotoApp.net; n.send({ t: 'leave', dev: 'k1' }); n.send({ t: 'want', dev: 'gp0' }); });
+    await until(d, () => window.SprotoApp.slots[3].dev === 'gp0');
+    if (!full) await sit([2], 0); else await sit([2], 98);
+    await d.reload(); await ready(d);
+    assert.equal(await enter(d), 'P4 gp0');
+    await until(d, () => window.SprotoApp.screen === 'game' && window.SprotoApp.view);
+    await d.keyboard.down('KeyF');
+    await until(d, () => window.SprotoApp.slots.some(s => s.dev === 'k1' && s.owner === window.SprotoApp.myId));
+    await d.keyboard.up('KeyF');
+    await d.waitForTimeout(300);
+    assert.equal(await seat(d), 'P4 k1', full ? 'in a full room' : 'with a free seat');
+  }
+  await sit([2], 0);
+  await d.close(); await ctrl('local,remote,cpu,cpu');
+  step('another device of the guest takes the place of a pad that stays off');
+
+  // Somebody else took the seat while the link was gone. The guest did not leave, so it is seated
+  // again without a word: at once in a CPU seat, or as soon as one is free.
+  const away = async (then, seats) => {
+    await b.page.evaluate(() => { window.toasts.length = 0; });
+    await block(b, true);
+    await b.page.evaluate(() => window.SprotoApp.net.close());
+    await ctrl(then);
+    await sit(seats, 97);
+    await block(b, false);
+    await until(b.page, () => window.toasts.some(t => /Back in room/.test(t)));
+  };
+  await away('local,cpu,cpu,cpu', [1]);
+  await until(b.page, () => window.SprotoApp.slots.some(s => s.ctrl === 'remote' && s.owner === window.SprotoApp.myId));
+  assert.equal(await seat(b.page), 'P3 k1');
+  await away('local,remote,cpu,cpu', [2, 3]);
+  await b.page.waitForTimeout(3500);
+  assert.equal(await seat(b.page), '');
+  await sit([3], 0);
+  await until(b.page, () => window.SprotoApp.slots.some(s => s.ctrl === 'remote' && s.owner === window.SprotoApp.myId));
+  assert.equal(await seat(b.page), 'P4 k1');
+  assert.doesNotMatch(await toasts(b.page), /Take a seat/);
+  step('a guest whose seat was taken while it was away gets another one by itself');
+
+  // It left by the menu and joined again: it is told to take a seat, once there is one.
+  await b.page.keyboard.press('Escape');
+  await press(b.page, 'MAIN MENU'); await press(b.page, 'YES');
+  await until(b.page, () => window.SprotoApp.screen === 'title');
+  await ctrl('local,remote,remote,cpu'); await sit([3], 99);
+  await b.fingers.down(1, 4, 4); await b.fingers.up(1); // the Escape key made it a keyboard player, who has a line of its own
+  await press(b.page, 'JOIN ONLINE'); await b.page.fill('#code', code);
+  await b.page.evaluate(() => { window.toasts.length = 0; document.getElementById('joinForm').requestSubmit(); });
+  await until(b.page, () => window.SprotoApp.screen === 'game' && window.SprotoApp.view);
+  await b.page.waitForTimeout(3500);
+  assert.doesNotMatch(await toasts(b.page), /Take a seat/);
+  await sit([1], 0);
   await until(b.page, () => /Back in room.*Take a seat to play/.test(window.toasts.join()));
   assert.equal(await seat(b.page), '');
-  step('a guest whose seat is taken is told to take another');
+  step('a guest without a seat is told when it can take one');
 
   assert.deepEqual(a.errors.concat(b.errors, errors), []);
   await Promise.all([a.context, b.context, desk].map(context => context.close()));
@@ -422,9 +502,9 @@ async function serverPart(browser, url) {
     await cutOff(a.page, false);
     step('a drop in a server room shows a panel, then the room again');
 
-    // No way back in time. Bea, in Ada's room on the arrow keys, may join it again. Dora was alone in a
-    // run, which the server may not have ended yet. Cleo was alone in a lobby and locked the phone for
-    // five minutes: that room is closed, although the dead link only shows now.
+    // No way back in time. Bea, in Ada's room on the arrow keys, may join it again. Cleo was alone in a
+    // lobby and locked the phone for five minutes, and a friend came in after the link was lost. Dora
+    // was alone in a run, and the server ends it.
     const code = await a.page.evaluate(() => window.SprotoApp.code);
     const [b, c, d] = await Promise.all([open('acct-bea', code), open('acct-cleo'), open('acct-dora')]);
     const plays = dev => until(b.page, want => window.SprotoApp.authority.view().slots.filter(s => s.ctrl === 'local').map(s => s.dev).join() === want, dev);
@@ -435,20 +515,27 @@ async function serverPart(browser, url) {
     await until(d.page, () => window.SprotoApp.authority.view().snapshot);
     await Promise.all([b, c, d].map(p => block(p, true)));
     await c.page.evaluate(() => { const real = Date.now.bind(Date); Date.now = () => real() + 300000; });
+    const lone = await c.page.evaluate(() => window.SprotoApp.code);
     await Promise.all(['acct-bea', 'acct-cleo', 'acct-dora'].map(id => standin.drop(id)));
     await cutOff(b.page, true);
+    const friend = await open('acct-finn', lone);
     await Promise.all([b, c, d].map(p => until(p.page, () => window.SprotoApp.authority.view().phase === 'ended', null, 40000)));
-    await frames(c.page, 3);
-    assert.match(await said(c.page), /NOBODY ELSE WAS IN THE ROOM/, JSON.stringify(await c.page.evaluate(() => { const v = window.SprotoApp.authority.view(); return [v.phase, v.endReason, v.message, v.seats]; })));
-    const alone = await buttons(c.page);
-    assert.ok(!alone.includes('REJOIN') && alone.includes('PRACTICE RUN') && alone.includes('MAIN MENU'), alone.join());
+    for (const p of [c, d]) {
+      await frames(p.page, 3);
+      assert.match(await said(p.page), /THE ROOM MAY BE CLOSED/, JSON.stringify(await p.page.evaluate(() => { const v = window.SprotoApp.authority.view(); return [v.phase, v.endReason, v.message, v.seats]; })));
+      const alone = await buttons(p.page);
+      assert.ok(alone.includes('REJOIN') && alone.includes('PRACTICE RUN') && alone.includes('MAIN MENU'), alone.join());
+    }
     await shot(c.page, 'server-lost-alone');
-    step('a player who was alone in a server room and away for long is told that it is closed');
-    await frames(d.page, 3);
-    assert.match(await said(d.page), /MAY STILL BE OPEN/);
-    assert.ok((await buttons(d.page)).includes('REJOIN'));
-    await c.context.close(); await d.context.close();
-    step('one who was alone in a run may try to go back while the server can still have it');
+    standin.matches.delete(await d.page.evaluate(() => window.SprotoApp.authority.view().matchId));
+    await Promise.all([block(c, false), block(d, false)]);
+    await Promise.all([press(c.page, 'REJOIN'), press(d.page, 'REJOIN')]);
+    // Back with the friend: two players, once the server has sent the seats.
+    await until(c.page, room => { const v = window.SprotoApp.authority && window.SprotoApp.authority.view(); return v && ['lobby', 'playing'].includes(v.phase) && v.code === room && v.seats.filter(s => s.human).length === 2; }, lone);
+    await until(d.page, () => window.SprotoApp.screen === 'title' && /That room is closed now/.test(window.SprotoApp.msg));
+    assert.ok(!await d.page.isVisible('#join'));
+    await Promise.all([c, d, friend].map(p => p.context.close()));
+    step('a player who was alone may go back: to a friend who joined since, or to hear that the room is closed');
     await frames(b.page, 3);
     assert.match(await said(b.page), /LOST THE CONNECTION/);
     const offers = await buttons(b.page);
@@ -504,7 +591,7 @@ async function serverPart(browser, url) {
     assert.ok(!await b.page.isVisible('#join'));
     step('a server room that is gone does not come up again');
     await a.context.close(); await b.context.close();
-    assert.deepEqual(a.errors.concat(b.errors, c.errors, d.errors), []);
+    assert.deepEqual(a.errors.concat(b.errors, c.errors, d.errors, friend.errors), []);
   } finally { await standin.close(); }
 }
 
