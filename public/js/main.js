@@ -5,7 +5,8 @@ const S = Sim, R = Render, I = Input, A = Audio2, M = MANIFEST, P = Progress, PH
 const cv = document.getElementById('game'), g = cv.getContext('2d');
 g.imageSmoothingEnabled = false;
 const STEP = 1000 / 60;
-const localFids = NetHub.playableFids();
+// A retired fighter keeps its place in the list, for saved runs. net-hub.js has the same rule for a server match.
+const localFids = M.fighters.map((f, i) => i).filter(i => !['aktree', 'solanadelray'].includes(M.fighters[i].id));
 function playableFids() {
   return app.role === 'banked' ? (app.authority?.view().playableFids || localFids) : localFids;
 }
@@ -16,7 +17,7 @@ const F = window.CoopFeedback || null;
 const crumb = (type, data) => { if (F) F.breadcrumb(type, data); };
 
 const app = {
-  screen: 'loading', role: 'local', net: null, myId: 0, code: '', msg: '', msgT: 0,
+  screen: 'loading', role: 'local', net: null, myId: 0, code: '', msg: '', msgT: 0, msgNext: [],
   slots: [], sim: null, snap: null, prevSnap: null, snapAt: 0, snapGap: 33,
   roster: null,
   menu: 0, stageSel: 0, remote: Net.remoteInputs(), guestNames: {}, guests: Net.guestBook(), lobbyDirty: true, paused: false, acc: 0, last: 0, sendTick: 0, pendingEv: [], t: 0,
@@ -39,7 +40,9 @@ const app = {
   frozen: false, // the feedback window is open over local play: no sim step, no menu input
   view: null, // the snapshot drawGame last drew, for the feedback note's context
   controls: null, // controller settings while open: { dev, screen, tab, row, cap, msg }
-  confirmMain: false, // "leave the run for the main menu?" over the pause menu
+  confirmMain: false, // "leave the run for the main menu?" over the pause menu; 'signin': to sign in
+  panel: null, panelSel: 0, panelAt: 0, endedSeen: '', // the hub's question on screen (hubPanel)
+  items: null, // the ITEMS screen while open: { dev, screen, sel } (items-panel.js)
   fsCalls: 0, mouseAt: -Infinity,
 };
 function defaultSlots() {
@@ -52,6 +55,8 @@ const MENU = (window.SPROTO_OFFLINE ? ['LOCAL PLAY'] : ['LOCAL PLAY', 'HOST ONLI
 const fname = fid => M.fighters[fid].name;
 // msgT counts 60ths of a second, whatever the screen's refresh rate.
 function toast(s) { app.msg = s; app.msgT = 240; say(s); }
+// After the message on screen, not in its place; its sound comes with it.
+function toastNext(s, sound) { if (app.msgT > 0 && app.msg) app.msgNext.push([s, sound]); else { toast(s); if (sound) sfx(sound); } }
 // Canvas text a screen reader should hear: messages, briefing pages and cutscene cards.
 const liveText = document.getElementById('live');
 function say(s) { if (liveText && liveText.textContent !== s) liveText.textContent = s; }
@@ -158,8 +163,17 @@ function stageClear(stageIdx, god, players) {
   latchKill(stageIdx, players);
   if (app.killLatch.out) return;
   try {
-    hub.reportStageClear(stageIdx, !!god, app.runId).then(r => { if (r && r.granted === 'marina_anchor') { toast('Relic: Marina Anchor'); sfx('reward'); } });
+    hub.reportStageClear(stageIdx, !!god, app.runId).then(r => {
+      if (r && r.granted === 'marina_anchor') sayEarned(hub, ['marina_anchor']);
+      else if (r && r.waits && !r.had) toastNext(r.waits === 'session' ? 'Your Marina Anchor is saved. Sign in to receive it.' : 'The hub did not answer. Your Marina Anchor is saved and will be sent again.');
+      else if (!r && stageIdx === 0 && hub.state.kind === 'offline' && hub.canSignIn()) toastNext('Sign in to earn the Marina Anchor.');
+    });
   } catch (err) { console.warn('[hub] stage clear report failed', err); }
+}
+// "You earned X. Use it in …" in the hub's words; an older hub has none, and the Relic's name must do.
+function sayEarned(hub, granted) {
+  let said = false;
+  hub.announceEarned(({ text }) => { said = true; toastNext(text, 'reward'); }, granted).then(() => { if (granted && !said) toastNext('Relic: Marina Anchor', 'reward'); });
 }
 
 // ---------- canvas sizing and full screen ----------
@@ -191,9 +205,17 @@ function toggleFullscreen() {
   } catch (err) { refused(); }
 }
 document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement) fsLeftAt = performance.now(); fit(); });
-// Items every menu shares, after its own.
+// Items every menu shares, after its own. SIGN IN comes last: it may appear while a menu is open.
 const sharedItems = () => ['CONTROLLER SETTINGS'].concat(fsAvail() ? [fsLabel()] : []);
-const titleItems = () => MENU.concat(['SETTINGS'], sharedItems());
+const hubSession = () => (window.CoopHub && window.CoopHub.session) || null;
+// ITEMS also for a player without a session, whom it asks to sign in; not on a hub that has none.
+function hubItems() {
+  const s = hubSession(), sign = s && s.canSignIn();
+  if (!s || !s.state.ready) return [];
+  const live = s.state.kind === 'account' || s.state.kind === 'guest';
+  return (live ? s.state.items : sign) ? ['ITEMS'].concat(sign ? ['SIGN IN'] : []) : sign ? ['SIGN IN'] : [];
+}
+const titleItems = () => MENU.concat(['SETTINGS'], sharedItems(), hubItems());
 
 // ---------- mouse ----------
 // Canvas menus register clickable boxes while they draw; a dialog drawn on top clears the ones
@@ -731,7 +753,47 @@ function rejoinServer() {
   app.hubBack = { code, devs };
   enterRoom({ kind: 'hub', code });
 }
+// What the hub has to say, while nobody fights: the session is over, or this device holds progress
+// from before the sign-in. The words are the SDK's, the same in every game.
+function hubPanel() {
+  const s = hubSession() && hubSession().state;
+  if (!s || app.cutOff || app.hub.confirming || app.confirmMain || menuUp() || app.roster || !['title', 'lobby', 'stages'].includes(app.screen)) return null;
+  if (s.ended && app.endedSeen !== s.ended) return { title: 'SIGN IN AGAIN?', text: window.HubSDK.SESSION_ENDED_TEXT[s.ended], actions: ['signin', 'later'], long: true };
+  if (!s.offer) return null;
+  return { title: 'ADD YOUR PROGRESS?', text: window.HubSDK.IMPORT_TEXT.question(s.offer), actions: ['add', 'notmine', 'later'], first: 2, long: true };
+}
+// A panel comes unasked, so a press meant for the menu under it is no answer: it listens once the
+// player has had time to see it. Adding progress cannot be undone, so LATER is chosen first there.
+const PANEL_MS = 500;
+const panelReady = () => !!app.panel && saidPanel === app.panel.title && performance.now() - app.panelAt >= PANEL_MS;
+function pickPanel(key) {
+  if (!panelReady() || !app.panel.actions.includes(key)) return;
+  sfx(key === 'later' ? 'back' : 'confirm'); app.panelSel = 0; LINK_ACTIONS[key][1]();
+}
+function panelInput(devs) {
+  if (!panelReady()) return;
+  const keys = app.panel.actions, n = keys.length;
+  for (const d of devs) {
+    const p = I.pressed(d);
+    if (p.l || p.r) { app.panelSel = (app.panelSel + (p.r ? 1 : n - 1)) % n; sfx('move'); return; }
+    if (p.ok || p.start) { pickPanel(keys[app.panelSel]); return; }
+    if (p.back) { pickPanel('later'); return; }
+  }
+}
+const IMPORT_SAID = { imported: 'Your progress was added.', pending: 'Added. The hub gets the rest on your next visit.', failed: 'Could not add it now. We will ask again next visit.' };
+const answerImport = yes => hubSession().answerImport(yes).then(how => { if (IMPORT_SAID[how]) toast(IMPORT_SAID[how]); });
+// SIGN IN: the hub's own page asks who it is and sends the player back here. That ends a run and
+// leaves a room, so those are asked about first.
+function signIn(sure) {
+  if (!sure && (runLive() || app.role !== 'local')) { app.confirmMain = 'signin'; sfx('open'); return; }
+  app.confirmMain = false;
+  hubSession().signIn().then(gone => { if (!gone) sfx('error'); });
+}
 const LINK_ACTIONS = {
+  signin: ['SIGN IN', () => signIn()],
+  add: ['ADD IT', () => answerImport(true)],
+  notmine: ['NOT MINE', () => answerImport(false)],
+  later: ['LATER', () => { const s = hubSession().state; if (app.endedSeen !== s.ended) app.endedSeen = s.ended; else answerImport(null); }],
   rejoin: ['REJOIN', () => { if (app.role === 'guest') startRejoin(); else rejoinServer(); }],
   practice: ['PRACTICE RUN', () => abandonBanked()],
   menu: ['MAIN MENU', () => toMainMenu(true)],
@@ -739,17 +801,17 @@ const LINK_ACTIONS = {
 let saidPanel = ''; // read out once per panel, not with every second of its countdown
 function drawLinkPanel(p) {
   modal();
-  if (saidPanel !== p.title) { saidPanel = p.title; say(p.title + '. ' + p.text); }
+  if (saidPanel !== p.title) { saidPanel = p.title; app.panelSel = p.first || 0; app.panelAt = performance.now(); say(p.title + '. ' + p.text); }
   g.fillStyle = 'rgba(4,6,18,.72)'; g.fillRect(0, 0, S.W, S.H);
-  g.fillStyle = '#14112a'; g.fillRect(70, 92, S.W - 140, 176);
-  g.fillStyle = '#ffd23d'; g.fillRect(70, 92, S.W - 140, 3);
-  const big = TAP.stacked(); // held upright, with the buttons under the picture
-  TAP.words(g, p.title, S.W / 2, big ? 136 : 122, big ? 24 : 16, '#ffd23d', S.W - 170, 2);
-  TAP.words(g, p.text, S.W / 2, big ? 210 : 166, big ? 18 : 12, '#fff', S.W - 180, 3);
-  const n = p.actions.length, w = Math.min(210, Math.floor((S.W - 164 - (n - 1) * 10) / n)), x0 = (S.W - n * (w + 10) + 10) / 2;
+  const big = TAP.stacked(), y = !p.long ? 92 : big ? 16 : 48; // big: held upright, with the buttons under the picture
+  g.fillStyle = '#14112a'; g.fillRect(70, y, S.W - 140, (p.long && big ? 344 : 268) - y);
+  g.fillStyle = '#ffd23d'; g.fillRect(70, y, S.W - 140, 3);
+  TAP.words(g, p.title, S.W / 2, y + (big ? 44 : 30), big ? 24 : 16, '#ffd23d', S.W - 170, 2);
+  TAP.words(g, p.text, S.W / 2, p.long ? (big ? 204 : 148) : big ? 210 : 166, big ? 18 : 12, '#fff', S.W - 180, p.long ? 7 : 3);
+  const asks = p === app.panel, n = p.actions.length, w = Math.min(210, Math.floor((S.W - 164 - (n - 1) * 10) / n)), x0 = (S.W - n * (w + 10) + 10) / 2;
   p.actions.forEach((key, i) => {
     const [label, act] = LINK_ACTIONS[key];
-    TAP.tap(g, { hit }, x0 + i * (w + 10), 206, w, 46, label, () => { sfx('confirm'); act(); }, { main: !i });
+    TAP.tap(g, { hit }, x0 + i * (w + 10), 206, w, 46, label, () => { if (asks) pickPanel(key); else { sfx('confirm'); act(); } }, { main: i === (asks ? app.panelSel : 0) });
   });
 }
 
@@ -788,7 +850,7 @@ function orphanPauseMenu() {
   I.setMuted(m.dev, false);
   m.dev = 'keys';
   for (const d of KEY_DEVS) I.setMuted(d, true);
-  app.controls = null; app.radio = null;
+  app.controls = null; app.radio = null; app.items = null;
 }
 function takePauseMenu(d) {
   const m = app.pauseMenu;
@@ -805,6 +867,7 @@ function syncHub(state) {
   app.hub.kind = state.kind;
   app.hub.label = state.label;
   app.hub.balance = state.balance;
+  app.hub.ended = state.ended;
   app.hub.confirming = !!state.confirming;
   if (state.message && state.message !== app.hub.message) toast(state.message);
   app.hub.message = state.message || '';
@@ -855,9 +918,16 @@ function attachHub(dev) {
   ctl.claim(dev);
   return ctl;
 }
+// The client for server matches (62 kB). Only a hub visit needs it: the title fetches it ahead, a button at the latest.
+const loadNetHub = () => loadGameScript('net-hub', 'NetHub');
 function startHub(item, dev) {
-  if (!window.NetHub) { toast('Hub client missing'); sfx('error'); return; }
   if (!hubReady()) { toast('Hub session required — local play stays practice'); sfx('error'); return; }
+  if (app.hub.ended) { app.endedSeen = ''; return; } // nothing would be paid: ask to sign in again
+  if (!window.NetHub) {
+    toast('Connecting…');
+    loadNetHub().then(() => { if (app.screen === 'title') startHub(item, dev); }, () => { toast('Could not load the server match. Try again.'); sfx('error'); });
+    return;
+  }
   sfx(item === 'JOIN HUB' ? 'open' : 'confirm');
   const ctl = attachHub(dev);
   app.queued = item === 'HUB QUICK';
@@ -938,16 +1008,22 @@ function localDevicesInput() {
     return;
   }
   if (app.confirmMain) {
+    // Only the player whose menu asked answers it: online the others are still fighting.
+    const m = app.pauseMenu, own = m && !m.lost && (m.dev === 'keys' || devs.includes(m.dev)) ? menuDevs(m.dev) : devs;
     for (const d of devs) {
+      if (!own.includes(d)) continue;
       const p = I.pressed(d, ask);
-      if (p.ok || p.start) { toMainMenu(true); return; }
+      if (p.ok || p.start) { confirmLeave(); return; }
       if (p.back) { app.confirmMain = false; sfx('back'); return; }
     }
     return;
   }
+  if (app.panel) { panelInput(devs); return; }
   const menu = app.pauseMenu;
   if (menu && app.screen !== menu.screen) closePauseMenu();
   else if (menu && menu.dev !== 'keys' && devs.indexOf(menu.dev) < 0) { if (app.paused) orphanPauseMenu(); else closePauseMenu(); }
+  if (app.items && (app.screen !== app.items.screen || (app.items.dev !== 'keys' && !devs.includes(app.items.dev)))) app.items = null;
+  if (app.items) { for (const d of devs) if (app.items && menuDevs(app.items.dev).includes(d)) CoopItems.input(app, itemsUI, I.pressed(d)); return; }
   if (app.controls && app.screen !== app.controls.screen) app.controls = null;
   if (app.controls) { controlsInput(devs); return; }
   if (app.radio && (app.screen!==app.radio.screen || (app.radio.dev!=='keys' && !devs.includes(app.radio.dev)))) app.radio=null;
@@ -1091,7 +1167,7 @@ function pauseMenuItems() {
   if (game && F && F.ready() && app.hub.kind === 'account') items.push('SEND FEEDBACK'); // signed-in hub players only
   // A keyboard presses 9 twice instead. Not in a server match: its God Mode run pays nothing.
   if (PH.touch() && app.role !== 'banked' && runLive()) items.push('GOD MODE: ' + (app.view && app.view.god ? 'ON' : 'OFF'));
-  return items.concat(sharedItems(), ['MAIN MENU', 'RETURN TO BAR']);
+  return items.concat(sharedItems(), ['MAIN MENU', 'RETURN TO BAR'], hubItems());
 }
 function openPauseMenu(dev) {
   if (app.pauseMenu || app.hub.confirming || MENU_SCREENS.indexOf(app.screen) < 0) return;
@@ -1108,7 +1184,7 @@ function openPauseMenu(dev) {
 function closePauseMenu() {
   const m = app.pauseMenu;
   if (!m) return;
-  app.pauseMenu = null; app.controls = null; app.radio = null; app.confirmMain = false;
+  app.pauseMenu = null; app.controls = null; app.radio = null; app.items = null; app.confirmMain = false;
   if (m.screen === 'game') {
     if (app.role === 'local') app.paused = false;
     else if (m.held && app.role === 'banked' && app.authority && app.authority.view().held) app.authority.toggleHold();
@@ -1141,8 +1217,12 @@ function pauseMenuChoose(item) {
   else if (item.startsWith('FULL SCREEN')) toggleFullscreen();
   else if (item.startsWith('GOD MODE')) { toggleGod(); sfx('toggle'); }
   else if (item === 'MAIN MENU') toMainMenu(false);
+  else if (item === 'SIGN IN') signIn();
+  else if (item === 'ITEMS') openItems(app.pauseMenu.dev);
   else if (item === 'RETURN TO BAR') { closePauseMenu(); requestHubReturn(runLive()); }
 }
+// YES to the question over the pause menu.
+function confirmLeave() { if (app.confirmMain === 'signin') signIn(true); else toMainMenu(true); }
 // MAIN MENU: back to the title. A live run asks first, like RETURN TO BAR; the pause menu stays
 // open under the question, so local play stays paused until it is answered.
 function toMainMenu(sure) {
@@ -1168,6 +1248,14 @@ function openControls(dev, from) {
   sfx('open');
 }
 function closeControls() { app.controls = null; sfx('back'); }
+// A menu over the screen, which the touch controls, messages and the like make way for.
+const menuUp = () => !!(app.pauseMenu || app.radio || app.controls || app.items);
+const loadItems = () => loadGameScript('items-panel', 'CoopItems');
+function openItems(dev) {
+  const from = app.screen, menu = app.pauseMenu; // the player may have gone on, back into the fight too, before the script is here
+  loadItems().then(() => { if (app.screen === from && app.pauseMenu === menu && !app.items && !app.radio && !app.controls && !app.confirmMain) CoopItems.open(app, dev); }, () => { toast('Could not load your items. Try again.'); sfx('error'); });
+}
+const itemsUI = { hit, modal, toast, sfx, mySeats: () => mySeats(), signIn: () => { app.items = null; signIn(); }, close: () => { app.items = null; sfx('back'); } };
 function openRadio(dev) {
   app.radio = { dev, screen: app.screen, sel: 0, pad: I.isPad(dev) ? Number(dev.slice(2)) : 0 };
   sfx('open');
@@ -1390,6 +1478,8 @@ function chooseMenu(k, dev) {
   if (item === 'LOCAL PLAY' || item === 'HOST ONLINE' || item === 'JOIN ONLINE') sfx(item[0] === 'J' ? 'open' : 'confirm');
   if (item === 'SETTINGS') { openRadio(I.isPad(dev) ? dev : 'keys'); return; }
   if (item === 'RETURN TO BAR') { requestHubReturn(false); return; }
+  if (item === 'SIGN IN') { sfx('confirm'); signIn(true); return; }
+  if (item === 'ITEMS') { sfx('confirm'); openItems(I.isPad(dev) ? dev : 'keys'); return; }
   if (item === 'CONTROLLER SETTINGS') { openControls('any', dev); return; }
   if (item && item.startsWith('FULL SCREEN')) { toggleFullscreen(); return; }
   if (item === 'LOCAL PLAY') { dropLink(); app.role = 'local'; app.screen = 'lobby'; app.slots = defaultSlots(); claimSlot('local', 0, dev); noteLobby(); }
@@ -1410,7 +1500,11 @@ function enterRoom({ kind, code, name }) {
   }
   const back = app.hubBack && app.hubBack.code === code ? app.hubBack : null;
   if (app.role !== 'banked' || !app.authority) {
-    if (!window.NetHub || !hubReady()) {
+    if (hubReady() && !window.NetHub) {
+      const from = app.screen;
+      return loadNetHub().then(() => app.screen === from && enterRoom({ kind, code, name }), () => { tryLater('hub', code); sfx('error'); return false; });
+    }
+    if (!hubReady()) {
       if (app.role === 'banked' || app.screen === 'join') { app.role = 'local'; app.screen = 'title'; }
       if (back) tryLater('hub', code); else toast('Hub session required — local play stays practice');
       sfx('error');
@@ -1461,7 +1555,7 @@ function showJoin(kind, given = '') {
   code.pattern = '[A-HJ-NP-Za-hj-np-z2-9]{' + length + '}';
   code.title = 'Enter the '+length+' letters or digits from the room code.';
   code.setCustomValidity(''); joinError.hidden = true;
-  code.value = codeWas = tidyCode(given || (app.joinKind !== 'hub' && launchOptions.get('room')) || '');
+  code.value = codeWas = tidyCode(given || (app.joinKind !== 'hub' && linkRoom()) || '');
   // The low layout has no room for the labels.
   code.placeholder = PH.touch() ? 'ROOM CODE' : ''; document.getElementById('name').placeholder = PH.touch() ? 'NAME' : 'Guest';
   if (title) title.textContent = app.joinKind === 'hub' ? 'JOIN HUB ROOM' : 'JOIN ONLINE';
@@ -1552,7 +1646,7 @@ let lastNine = -Infinity;
 // FULL SCREEN picked with a key: toggled here, inside the key's own handler, because browsers
 // only grant full screen to a user gesture. The key is swallowed so the frame does not act on it.
 function fsKey(e) {
-  if (e.repeat || app.frozen || app.hub.confirming || app.confirmMain || app.controls) return false;
+  if (e.repeat || app.frozen || app.hub.confirming || app.confirmMain || app.panel || app.items || app.controls) return false;
   const m = app.pauseMenu;
   const item = app.radio ? radioItems()[app.radio.sel] : m ? (m.dev === 'keys' ? pauseMenuItems()[m.sel] : '') : app.screen === 'title' ? titleItems()[app.menu] : '';
   if (!item || !item.startsWith('FULL SCREEN')) return false;
@@ -1571,9 +1665,11 @@ function onKeyDown(e) {
   if (fsKey(e)) return;
   // In browser full screen Esc belongs to the browser: it leaves full screen and does nothing else.
   if (e.code === 'Escape' && (document.fullscreenElement || performance.now() - fsLeftAt < 500)) return;
+  if (app.items) { if (e.code === 'Escape' && !e.repeat) itemsUI.close(); if (e.code === 'Tab') e.preventDefault(); return; }
   if (app.controls) { if (e.code === 'Escape' && !e.repeat) closeControls(); if (e.code === 'Tab') e.preventDefault(); return; }
   if (app.radio && (e.code==='Escape' || e.code==='KeyP')) { if(!e.repeat) closeRadio(); return; }
   if (app.screen==='title' && e.code==='Tab' && !app.controls) return;
+  if (app.panel) { if (e.code === 'Escape' && !e.repeat) pickPanel('later'); if (e.code === 'Tab') e.preventDefault(); return; }
   if (app.confirmMain) { if (e.code === 'Escape') { app.confirmMain = false; sfx('back'); } return; }
   if (e.code === 'Tab') {
     if (e.preventDefault) e.preventDefault();
@@ -1724,6 +1820,9 @@ function noteProgress(snap, mine) {
     if (res.newBest) { app.progress.update(d => (res = P.recordRun(d, sum, god)).data); sfx('new_best'); }
     app.summary = { sum, res };
   }
+  // In a server match the hub's server gives the Marina Anchor. This page only asks what it gave.
+  if (app.role !== 'banked' || snap.mode !== 'clear') app.askedEarned = false;
+  else if (!app.askedEarned) { app.askedEarned = true; if (snap.si === 0 && hubSession()) sayEarned(hubSession()); }
   // One completed stage advances the account's weapon access for every class.
   if (snap.mode === 'clear' && !app.godSeen && (app.role !== 'guest' || guestEarned(snap.si)) && mine.some(i => snap.players[i] && snap.players[i].st !== 'dead')) {
     const clear = P.clearStage(app.progress.get(), snap.si + 1);
@@ -1759,7 +1858,7 @@ function drawGame() {
   // Sound reads the drawn view in every role; a banked match sends no sim events (events: false).
   snd('snapshot', snap, banked ? BANKED_SOUND : LIVE_SOUND);
   const v = GAME_VIEW;
-  v.mode = snap.mode; v.paused = !!(app.paused || app.pauseMenu || app.radio || app.controls); v.snap = snap; v.mine = mine; v.cut = !!cut; v.finale = !!cut && snap.mode === 'victory';
+  v.mode = snap.mode; v.paused = !!app.paused || menuUp(); v.snap = snap; v.mine = mine; v.cut = !!cut; v.finale = !!cut && snap.mode === 'victory';
   snd('scene', v);
   noteProgress(snap, mine);
   // Banked weapon tiers are the server's: name a raise when this account's seat reports one.
@@ -1771,7 +1870,7 @@ function drawGame() {
     if (tier) app.bankedTier = tier;
   } else app.bankedTier = 0;
   // The orbit card stands in for the STAGE CLEAR! banner, which shows once the card is gone.
-  R.drawWorld(g, snap, { local: mine, noBanner: over || !!(app.storyView && app.storyView.orbit) });
+  R.drawWorld(g, snap, { local: mine, look: window.CoopItems ? CoopItems.look(mine[0]) : null, noBanner: over || !!(app.storyView && app.storyView.orbit) });
   drawStoryFx(snap, over, cut);
   if (over && !cut) {
     let why = String((snap.banner && snap.banner.sub) || '').replace(' · press START', '');
@@ -1930,7 +2029,7 @@ function drawRadioSettings() {
 
 // A small MENU box for the mouse (and a reminder of the keys) on the lobby, stage select and runs.
 function drawMenuButton() {
-  if (app.pauseMenu || app.controls || app.roster || MENU_SCREENS.indexOf(app.screen) < 0) return;
+  if (menuUp() || app.roster || MENU_SCREENS.indexOf(app.screen) < 0) return;
   const game = app.screen === 'game';
   if (PH.touch() && (game || PH.compact())) {
     // The touch controls have their own MENU button during a run; this one is for before and after.
@@ -2042,12 +2141,20 @@ function frameStep(now) {
       loadGameScript('ai', 'SproAI').catch(() => {}); // Start retries if the prefetch failed.
     }
   } else app.roster = null;
-  if (app.screen !== 'game') { seen.run = false; app.summary = null; app.godSeen = false; MENU_VIEW.screen = app.screen; MENU_VIEW.paused = !!(app.pauseMenu || app.radio || app.controls); snd('scene', MENU_VIEW); }
+  if (app.screen === 'title' && !window.NetHub && !app.netHubLoading && hubReady()) {
+    app.netHubLoading = true;
+    loadNetHub().catch(() => {}); // the hub buttons retry
+  }
+  if (app.booted && !app.itemsLoading && !window.CoopItems && hubSession() && Object.keys(hubSession().state.worn || {}).length) {
+    app.itemsLoading = true;
+    loadItems().catch(() => {}); // without it the game shows no looks
+  }
+  if (app.screen !== 'game') { seen.run = false; app.summary = null; app.godSeen = false; MENU_VIEW.screen = app.screen; MENU_VIEW.paused = menuUp(); snd('scene', MENU_VIEW); }
   // The feedback window is open over local play: the game holds still and reads no input.
   if (app.frozen) { /* frozen */ }
   else if (app.screen === 'join') joinPadInput();
   else if (app.screen === 'loading') { if (app.loadErr) loadErrorPadInput(); }
-  else localDevicesInput();
+  else { app.panel = hubPanel(); localDevicesInput(); }
   I.endFrame();
   // Whether the crash guard counts this frame as good: while the host sim runs, only a frame in
   // which a fixed step ran cleanly does, so a step that always throws still trips the panel at
@@ -2085,25 +2192,29 @@ function frameStep(now) {
   else if (app.screen === 'lobby') drawLobby();
   else if (app.screen === 'stages') drawStages();
   else if (app.screen === 'game') drawGame();
-  if (!app.controls && (app.screen==='game' || app.hub.kind==='account' || app.hub.kind==='guest')) drawHubStatus();
+  if (!app.controls && !app.items && (app.screen==='game' || app.hub.kind==='account' || app.hub.kind==='guest')) drawHubStatus();
   const cut = linkPanel(now);
   app.cutOff = !!cut;
-  if (cut) drawLinkPanel(cut); else { saidPanel = ''; drawMenuButton(); }
+  if (cut) drawLinkPanel(cut); else { if (!app.panel) saidPanel = ''; drawMenuButton(); }
   if (app.role === 'banked' && app.authority && app.msgT < 30 && waiting(app.authority.view())) { app.msg = app.queued ? 'Finding a server run…' : 'Opening the server room…'; app.msgT = 30; }
   if (app.pauseMenu) drawPauseMenu();
   if (app.radio) drawRadioSettings();
   if (app.controls) drawControls();
-  if (app.confirmMain) drawConfirm('LEAVE THE RUN FOR THE MAIN MENU?', () => toMainMenu(true), () => { app.confirmMain = false; sfx('back'); });
+  if (app.items) CoopItems.draw(g, app, itemsUI);
+  if ((app.panel = hubPanel())) drawLinkPanel(app.panel);
+  if (app.confirmMain) drawConfirm(app.confirmMain === 'signin' ? 'LEAVE THIS ' + (runLive() ? 'RUN' : 'ROOM') + ' TO SIGN IN?' : 'LEAVE THE RUN FOR THE MAIN MENU?', confirmLeave, () => { app.confirmMain = false; sfx('back'); });
+  if (app.msgT <= 0 && app.msgNext.length) toastNext(...app.msgNext.shift());
   if (app.msgT > 0) {
     app.msgT -= dt * 60 / 1000;
+    const clear = !app.radio && !app.controls && !app.items && !app.roster; // the pause menu leaves the top edge free
     if (cut) { /* its panel says what is going on */ }
     else if (PH.compact()) {
       // Clear of the buttons on every screen; in a run between the two thumbs.
-      if (!app.radio && !app.controls && !app.pauseMenu && !app.roster) TAP.message(g, app.msg, { title: 94, join: 94, lobby: 244, stages: 278, game: 300 }[app.screen] || 262, app.screen === 'game' ? 300 : 640);
-    } else if (!app.radio && !app.controls && !app.pauseMenu && !app.roster) {
+      if (clear) TAP.message(g, app.msg, app.pauseMenu ? 0 : { title: 94, join: 94, lobby: 244, stages: 278, game: 300 }[app.screen] || 262, app.screen === 'game' ? 300 : 640);
+    } else if (clear) {
       // The title menu fills the lower screen, so its messages go above the Sprotos instead of
       // over a menu item.
-      const my = app.screen === 'title' ? 93 : app.screen==='lobby' ? 46 : S.H - 52;
+      const my = app.pauseMenu ? 0 : app.screen === 'title' ? 93 : app.screen==='lobby' ? 46 : S.H - 52;
       g.fillStyle = 'rgba(0,0,0,.7)'; g.fillRect(0, my, S.W, 16);
       T(g, app.msg, S.W / 2, my + 8, 6, '#fff', 'center');
     }
@@ -2122,7 +2233,7 @@ const ABILITY = { mage: 'ORB', healer: 'MEND', ranged: 'SHOT' };
 function syncPhone(now, dt) {
   const snap = app.screen === 'game' ? app.view : null;
   const over = !!snap && (snap.mode === 'gameover' || snap.mode === 'victory');
-  const covered = !!(app.pauseMenu || app.radio || app.controls || app.confirmMain || app.hub.confirming || app.frozen || app.cutOff);
+  const covered = !!(menuUp() || app.confirmMain || app.hub.confirming || app.frozen || app.cutOff);
   const seat = snap ? slotOf(ownerId(), 'k1') : -1;
   const player = (snap && snap.players.find(p => p.s === seat)) || null;
   const choosing = app.screen === 'lobby' || app.screen === 'stages';
@@ -2131,7 +2242,7 @@ function syncPhone(now, dt) {
     party: choosing ? app.slots.filter(s => s.ctrl !== 'none').map(s => s.fid) : null,
     stage: app.role === 'guest' ? app.hostChoosing || 0 : app.role === 'banked' ? 0 : app.stageSel });
   PH.frame(now, dt);
-  CB.remember(app.role !== 'local' && ['lobby', 'stages', 'brief', 'game'].includes(app.screen) || app.screen === 'game' ? { role: app.role, code: app.code, name: app.role === 'guest' ? app.guestName : '', link: launchOptions.get('room') || '' } : null);
+  CB.remember(app.role !== 'local' && ['lobby', 'stages', 'brief', 'game'].includes(app.screen) || app.screen === 'game' ? { role: app.role, code: app.code, name: app.role === 'guest' ? app.guestName : '', link: linkRoom() } : null);
   if (!window.TouchControls) {
     if (PH.touch() && now >= touchRetryAt) loadTouch().catch(() => { touchRetryAt = performance.now() + 2000; });
     return;
@@ -2145,7 +2256,7 @@ function bankedPayLine() {
 }
 function drawHubStatus() {
   const h = app.hub;
-  const who = h.kind === 'account' ? 'ACCOUNT ' + h.label : h.kind === 'guest' ? 'GUEST' : h.kind === 'error' ? 'HUB ERROR' : 'OFFLINE';
+  const who = (h.kind === 'account' ? 'ACCOUNT ' + h.label : h.kind === 'guest' ? 'GUEST' : h.kind === 'error' ? 'HUB ERROR' : 'OFFLINE') + (h.ended === 'saved' ? ' (ENDED)' : '') + (window.CoopItems && CoopItems.title() ? ' · ' + CoopItems.title().toUpperCase() : '');
   const bal = (h.kind === 'account' || h.kind === 'guest') && typeof h.balance === 'number' ? '   TICKETS ' + h.balance : '';
   const mode = app.role === 'banked' ? '   ·   ' + bankedPayLine() : '   ·   PRACTICE';
   if (PH.compact()) {
@@ -2187,7 +2298,8 @@ const fontReady = document.fonts
   ? Promise.race([document.fonts.load('10px "Press Start 2P"').catch(() => {}), new Promise(resolve => setTimeout(resolve, FONT_WAIT_MS))])
   : Promise.resolve();
 // C2 load boundary: title waits on lobby art; a failed critical file stays on this screen until retry.
-const launchOptions = new URLSearchParams(location.search);
+// The room in the page's own address. Read when it is needed: after a sign-in the address comes back late.
+const linkRoom = () => new URLSearchParams(location.search).get('room') || '';
 const gameScripts = new Map(), SCRIPT_WAIT_MS = 15000, scriptTries = {};
 function loadGameScript(file, api) {
   if (window[api]) return Promise.resolve();
@@ -2214,27 +2326,41 @@ function bootAssets() {
     if (app.booted) return;
     app.booted = true;
     app.screen = 'title';
-    // The same address as before the reload: the room the player was in comes before the link's.
-    const spot = CB.recall(), link = launchOptions.get('room') || '';
-    if (link && !(PH.touch() && spot && spot.code && spot.link === link)) showJoin(); else reloaded(spot);
+    left = CB.recall();
+    comeIn(cameBackIn);
   }, err => {
     app.loadErr = (err && err.message) || 'asset failed'; app.screen = 'loading';
     crash.report(err, 'boot'); // the same panel, with Retry
   });
 }
-// The phone threw the page away in the background and loaded it again.
-function reloaded(spot) {
-  if (!spot || !PH.touch()) return;
+let left = null, cameBackIn = false; // the room before this page; back from a sign-in before the title was up
+// Once the title is up, and again when a sign-in put the player's address back later than that.
+function comeIn(back) {
+  const link = linkRoom(), known = left && (back || PH.touch());
+  // The same address as before the reload: the room the player was in comes before the link's.
+  if (link && !(known && left.code && left.link === link)) {
+    showJoin();
+    if (left && left.code === link) document.getElementById('name').value = left.name;
+  } else if (known) reloaded(left, back);
+}
+// The phone threw the page away in the background and loaded it again, or the player signed in.
+function reloaded(spot, back) {
   const hub = spot.role === 'banked';
   if ((hub && spot.code.length === 12) || (spot.role === 'guest' && spot.code.length === 4)) {
     showJoin(hub ? 'hub' : 'practice', spot.code);
     if (!hub) document.getElementById('name').value = spot.name;
-    document.getElementById('joinNote').textContent = 'The page was reloaded. Join again to go back to your room.';
-  } else toast(hub ? 'The page was reloaded. The server match went on.' : 'The page was reloaded. That run is over.');
+    document.getElementById('joinNote').textContent = (back ? '' : 'The page was reloaded. ') + 'Join again to go back to your room.';
+  } else if (!back) toast(hub ? 'The page was reloaded. The server match went on.' : 'The page was reloaded. That run is over.');
 }
 C.setRetry(bootAssets);
 P.onSaveFailed(why => { toast(why === 'full' ? 'Browser storage is full. Progress and settings will not be kept.' : 'This browser blocks storage. Progress and settings will not be kept.'); sfx('error'); });
-const hubJob = window.CoopHub ? window.CoopHub.boot({ release: releaseForHub, onChange: syncHub, progress: app.progress }) : null;
+const hubJob = window.CoopHub ? window.CoopHub.boot({ release: releaseForHub, onChange: syncHub, progress: app.progress, onStart: signedIn }) : null;
+// The player is back from the hub's sign-in, with the address they left.
+function signedIn(start) {
+  if (start !== 'signed_in' && start !== 'cancelled') return;
+  app.storyQuery = null;
+  if (app.booted && app.screen === 'title') comeIn(true); else cameBackIn = true;
+}
 // Another tab saved this player's progress (or this browser's): take it in. Settings stay per tab
 // until reload; only progress has to agree across tabs.
 addEventListener('storage', e => { if (app.progress.watches(e.key)) app.progress.refresh(); });

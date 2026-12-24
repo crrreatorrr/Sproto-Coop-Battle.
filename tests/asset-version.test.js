@@ -13,6 +13,9 @@ async function main() {
   assert.notEqual(first.version,sdk.version,'vendored SDK changes also invalidate the release');
   assert.deepEqual(first,runtimeIndex({publicTreeSha256:'source-release-a'}));
   assert.ok(first.html.includes(`globalThis.CoopAssetVersion="${first.version}"`));
+  // SIGN IN is offered only on a page whose hub SDK can do it (0.17).
+  const page = sdkText => runtimeIndex({publicTreeSha256:'source-release-a'},undefined,undefined,sdkText).html.includes('globalThis.CoopHubSignIn=true');
+  assert.deepEqual([page('an SDK with beginHubVisit'),page('an older SDK')],[true,false]);
   const scripts = Array.from(first.html.matchAll(/<script src="([^"]+)"/g),m=>m[1]);
   assert.ok(scripts.length>0 && scripts.every(src=>src.endsWith('?v='+first.version)),
     'every startup script belongs to the matching release');

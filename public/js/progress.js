@@ -5,9 +5,11 @@
 // - account: a hub player (account or guest), kept under KEY@<playerId> and in the player's hub
 //   cloud save, so it follows the player to any device;
 // - pending: a hub visit whose player is not known yet, kept in memory until the visit resolves.
-// Progress never moves from the device into an account, nor from one account into another.
+// Progress never moves by itself from the device into an account, nor from one account into another.
+// The one way in is the import (hub SDK 0.17): stages, cleared stages and the best run, once for each
+// account, and only after the player said yes to the question. The device keeps its copy.
 // The hub SDK's createProgressStore does the owning, merging and syncing (hub SDK 0.8.0). The SDK
-// is a 234 KB script that only a hub visit loads (hub-link.js), so until it loads, and on every
+// is a large script that only a hub visit or SIGN IN loads (hub-link.js), so until it loads, and on every
 // visit without the hub, createStore below keeps the same device copy and pending hold itself.
 // Free play is a setting, not progress: it can be switched off again, so it stays per device
 // under SETTINGS_KEY. Nothing here sends Tickets or scores anywhere.
@@ -79,6 +81,22 @@ function merge(a, b) {
   return withClears({ unlocked: Math.max(a.unlocked, b.unlocked), best: bestOf(a.best, b.best) }, weaponClears(a) | weaponClears(b));
 }
 const model = { empty: blank, normalize, merge };
+// What this device has that the account does not: merge keeps all of both, and the model holds nothing
+// else, so no setting, Relic or Ticket can come along.
+const fromDevice = {
+  from(device, account) {
+    const next = merge(normalize(account), normalize(device));
+    return JSON.stringify(next) === JSON.stringify(normalize(account)) ? null : next;
+  },
+  summary(device, account) {
+    let bits = weaponClears(device) & ~weaponClears(account), stages = 0;
+    for (; bits; bits &= bits - 1) stages++;
+    stages = Math.max(stages, device.unlocked - account.unlocked);
+    const out = stages ? [stages + (stages === 1 ? ' stage' : ' stages')] : [];
+    if (device.best && better(device.best, account.best)) out.push('your best run');
+    return out;
+  },
+};
 
 // Records a finished run on a copy of data. God Mode runs are shown but never become the best.
 function recordRun(data, run, god) {
@@ -203,6 +221,8 @@ function createStore(opts) {
     // Only the SDK store can hold an account's progress: without it there is nothing to attach to.
     attach(sdk, playerId) { return sdkStore ? sdkStore.attach(sdk, playerId) : Promise.resolve(); },
     flush() { return sdkStore ? sdkStore.flush() : Promise.resolve(); },
+    // Progress on this device to add to the account, or null (see progress.importOffer in the SDK).
+    importOffer() { return sdkStore && sdkStore.importOffer ? sdkStore.importOffer() : Promise.resolve(null); },
     // The page is going away (RETURN TO BAR, pagehide), too late for a round trip. An account's
     // unsaved progress goes out as one keepalive save, but only once this tab has merged the
     // cloud copy: before that it could write over more than it knows. It stays marked unsynced, so
@@ -218,7 +238,7 @@ function createStore(opts) {
     },
     useSdk(HubSDK) {
       if (sdkStore || !HubSDK || typeof HubSDK.createProgressStore !== 'function') return !!sdkStore;
-      const options = { key: KEY, model };
+      const options = { key: KEY, model, import: fromDevice };
       if (opts.storage !== undefined) options.storage = opts.storage;
       if (opts.onError) options.onError = opts.onError;
       const next = HubSDK.createProgressStore(options);
@@ -247,7 +267,7 @@ function clock(ticks) {
   const s = Math.floor(ticks / 60);
   return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
 }
-const Progress = { KEY, SETTINGS_KEY, STAGES, blank, normalize, merge, model, compare, better, recordRun, clearStage, clearToast, serverTierToast, weaponTier, isOpen, loadSettings, saveSettings, saveFailed, onSaveFailed, createStore, summarize, clock };
+const Progress = { KEY, SETTINGS_KEY, STAGES, blank, normalize, merge, model, fromDevice, compare, better, recordRun, clearStage, clearToast, serverTierToast, weaponTier, isOpen, loadSettings, saveSettings, saveFailed, onSaveFailed, createStore, summarize, clock };
 root.Progress = Progress;
 if (typeof module !== 'undefined' && module.exports) module.exports = Progress;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -264,7 +264,7 @@ async function main() {
     assert.strictEqual(a.get().unlocked, 8, 'switching back finds player-a again');
   }
 
-  // ---- device progress never reaches an account ----
+  // ---- device progress never reaches an account by itself ----
   {
     const cloud = cloudServer();
     const browser = memory();
@@ -286,6 +286,36 @@ async function main() {
     visit.release();
     assert.strictEqual(visit.get().unlocked, 13);
     assert.deepStrictEqual(visit.get().best, run(12, 99, 99, true));
+  }
+
+  // ---- the import, after a yes: the account keeps all it had, and nothing else comes along ----
+  {
+    let seed = 7;
+    const rnd = n => ((seed = Math.imul(seed, 1103515245) + 12345) >>> 8) % n;
+    const some = () => {
+      const save = { unlocked: 1 + rnd(16), best: rnd(4) ? run(1 + rnd(16), rnd(5000), rnd(9000), !rnd(3)) : null };
+      if (rnd(2)) save.weaponClears = rnd(1 << 16);
+      // What a device may hold next to it, and what anyone could write there.
+      return rnd(2) ? { ...save, freePlay: true, relics: ['marina_anchor'], tickets: 900, items: ['pb_gavel'] } : save;
+    };
+    // Clearing a stage again records nothing, so this asks the model itself.
+    const cleared = (data, n) => n <= P.STAGES && !P.clearStage(data, n).recorded;
+    let added = 0;
+    for (let i = 0; i < 3000; i++) {
+      const device = some(), account = P.normalize(some()), before = JSON.stringify([device, account]);
+      const next = P.fromDevice.from(device, account);
+      assert.strictEqual(JSON.stringify([device, account]), before, 'neither copy is touched');
+      if (!next) { assert.deepStrictEqual(P.merge(account, P.normalize(device)), account); continue; }
+      added++;
+      assert.ok(next.unlocked >= account.unlocked);
+      for (let n = 1; n <= 16; n++) if (cleared(account, n)) assert.ok(cleared(next, n), 'a stage the account cleared is still cleared');
+      assert.ok(!account.best || P.compare(next.best, account.best) >= 0, 'the best run never gets worse');
+      assert.ok(next.best === null || [account.best, P.normalize(device).best].some(b => b && P.compare(b, next.best) === 0), 'and is one of the two');
+      assert.ok(Object.keys(next).every(k => ['unlocked', 'best', 'weaponClears'].includes(k)), 'only progress: ' + Object.keys(next));
+      assert.strictEqual(P.fromDevice.from(device, next), null, 'a second run adds nothing');
+      assert.ok(P.fromDevice.summary(P.normalize(device), account).length, 'the question can say what it adds');
+    }
+    assert.ok(added > 1000);
   }
 
   // ---- a second device loads the account's cloud save ----

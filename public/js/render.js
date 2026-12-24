@@ -288,7 +288,8 @@ function makeWeapon(id) {
 const weapon = id => weaponArt[id] || (root.RenderFx && root.RenderFx.makeStageWeapon(id)) || makeWeapon(id);
 
 let projectileArtQueued = false;
-function drawFighter(g, o, sx, sy, variant, wpnId, wpnStats, alpha, groundShadow) {
+// look: what this device's player wears from the hub (items-panel.js). It changes the picture only.
+function drawFighter(g, o, sx, sy, variant, wpnId, wpnStats, alpha, groundShadow, look) {
   const f = M.fighters[o.f];
   if (!f) return;
   if (o.cl) {
@@ -316,15 +317,15 @@ function drawFighter(g, o, sx, sy, variant, wpnId, wpnStats, alpha, groundShadow
     }
     for (const body of members) {
       drawBody(g, o, sx + body.x * (o.fc || 1), sy + body.floor + body.lift, variant,
-        wpnId, wpnStats, alpha, native, body.P, body);
+        wpnId, wpnStats, alpha, native, body.P, body, look);
     }
     return;
   }
   const P = art ? art.pose(o, wpnId, wpnStats, native) : { pose: Math.floor(o.t / 30) % 2, ang: -52 + Math.sin(o.t / 12) * 3 };
-  drawBody(g, o, sx, sy, variant, wpnId, wpnStats, alpha, native, P);
+  drawBody(g, o, sx, sy, variant, wpnId, wpnStats, alpha, native, P, null, look);
 }
 
-function drawBody(g, o, sx, sy, variant, wpnId, wpnStats, alpha, native, P, member) {
+function drawBody(g, o, sx, sy, variant, wpnId, wpnStats, alpha, native, P, member, look) {
   const f = M.fighters[o.f], art = root.RenderFx;
   let pose = P.pose;
   const frame = native?.frames[root.AssetLoader.poseIndex(pose)];
@@ -349,21 +350,23 @@ function drawBody(g, o, sx, sy, variant, wpnId, wpnStats, alpha, native, P, memb
   // weapon behind body when raised back, in front otherwise
   const hand = member?.hand || native?.hands[poseIdx] || (poseIdx >= 40 ? f.motionHands?.[poseIdx - 40] : f.hands[poseIdx]) || f.hands[0];
   const drawW = () => {
-    if (art && art.gear(g, o, wpnId, P, hand, FS, wpnStats)) return;
+    const own = wpnId && look && look.weapon && look.weapon(wpnId, wpnStats);
+    if (!own && art && art.gear(g, o, wpnId, P, hand, FS, wpnStats)) return;
     if (!wpnId) return;
-    const wa = weapon(wpnId);
-    g.save(); g.translate(hand[0] - 3, hand[1]); g.rotate(P.ang * Math.PI / 180); g.scale(1 / FS, 1 / FS);
+    const wa = own || weapon(wpnId);
+    g.save(); g.translate(hand[0] - 3, hand[1]); g.rotate(P.ang * Math.PI / 180); g.scale((own && P.depthScale || 1) / FS, 1 / FS);
     g.drawImage(wa.c, -wa.gx, -wa.gy);
     g.restore();
   };
   const behind = P.ang < -100 || P.ang > 200;
   const show = original || fr && (ready(fr) || fr.getContext);
   if (show && behind) drawW();
-  const drawSprite = () => {
-    if (original) drawNative(g, sheet, frame, member?.facing || native.facing, variant);
-    else if (show) g.drawImage(fr, 0, 0, 128, 128);
+  const drawSprite = (to = g) => {
+    if (original) drawNative(to, sheet, frame, member?.facing || native.facing, variant);
+    else if (show) to.drawImage(fr, 0, 0, 128, 128);
   };
   drawSprite();
+  if (show && look && look.robe && !member) look.robe(g, drawSprite, f); // a pair has no room for it
   if (show && !behind) {
     drawW();
     if (member && wpnId) {

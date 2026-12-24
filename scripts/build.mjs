@@ -128,7 +128,7 @@ export function runtimeBundles(overrides) {
 // manifest filenames. A cached old atlas cannot accompany a new transformation.
 // The startup tags become one minified bundle, and the page tells render.js to fetch the
 // in-game scripts as one bundle too.
-export function runtimeIndex(report, sdkHash = SDK_IIFE_SHA256, settings = UNKEYED) {
+export function runtimeIndex(report, sdkHash = SDK_IIFE_SHA256, settings = UNKEYED, sdkText = fs.readFileSync(path.join(root, SDK_REL), 'utf8')) {
   const hubConfig = hubConfigSource(settings);
   // A rewritten hub-config.js (a new or rotated key) is a new release for the cache.
   const rewritten = hubConfig === hubConfigSource() ? '' : ':' + crypto.createHash('sha256').update(hubConfig).digest('hex');
@@ -148,7 +148,7 @@ export function runtimeIndex(report, sdkHash = SDK_IIFE_SHA256, settings = UNKEY
     (_, source) => `<script src="${source}?v=${version}"`);
   html = html.replace(/<!--(?!\[)[\s\S]*?-->\n?/g, '')
     .replace(/<style>([\s\S]*?)<\/style>/, (_, css) => `<style>${minify(css, 'index.html', 'css').trim()}</style>`);
-  html = html.replace('<script src=', `<script>globalThis.CoopAssetVersion="${version}";globalThis.CoopFxBundle="${path.posix.basename(fx.path)}";</script>\n<script src=`);
+  html = html.replace('<script src=', `<script>globalThis.CoopAssetVersion="${version}";globalThis.CoopFxBundle="${path.posix.basename(fx.path)}";${sdkText.includes('beginHubVisit') ? 'globalThis.CoopHubSignIn=true;' : ''}</script>\n<script src=`);
   return { version, html, bytes: Buffer.byteLength(html), sha256: crypto.createHash('sha256').update(html).digest('hex'), bundles, hubConfig };
 }
 

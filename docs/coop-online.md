@@ -9,8 +9,8 @@ Game id: `sproto-coop-battle`. Entry remains the Bar cabinet. This phase does no
 | Item | Value |
 |---|---|
 | Protocol | 1 |
-| Content fingerprint | `fb9f2679528b6810dfd3a42ce41bb6f2ed3ac8e75eb3741e2ad30ccd9a4b9a72` |
-| Bundle sha256 | `10804e5e4519e17074d4944b856f724fe8e54937af871f2019b6238f15e36f2c` |
+| Content fingerprint | `215e37dfc3dde16f03aecea79e3180a340b057d10c1e8ac5dd5fa1e2bb7ea98f` |
+| Bundle sha256 | `adfd6cd0d817a44f23c86f3560d0f94bd3aaceeb9225c1a54af7ad789d2324de` |
 | Hub match | `sproto_coop` (H2-C merge `469a69a52b029b6b7b431187ea779b988af56a89`) |
 | Loop | 20 Hz, 3 substeps, snapshot every 2nd loop (10 Hz) |
 | SDK | `@metaverse/hub-sdk` 0.16.1, IIFE `20816f2b4334afbe63f46001575270cd7f8ce20c89f5bd84369d98b6343fe9d2` |
