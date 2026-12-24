@@ -28,6 +28,8 @@ npm start            # http://localhost:8080
 
 Two people can share one keyboard, so WASD and the arrows are two separate players. In battle, Power uses your class ability. Down + Special or Down + Power uses a saved power-up. The Fighter can also press Power alone to use a saved item. Dash is a double tap of left or right on any device. M mutes sound. B (the key) returns to the Bar from any screen and asks for confirmation during a run.
 
+**Party trips.** When you come from the hub with a party, the game takes you into your party's room by itself. PLAY ALONE (Enter, Esc, B or a tap) skips that. When the party goes on to another game, GO and STAY HERE show on the title, the crew board and the stage select, and in the pause menu during a run.
+
 **N twice: send feedback.** When the hub opened the game and you are signed in, pressing N twice (or SEND FEEDBACK in the pause menu) opens the hub's feedback window with a screenshot. Local play freezes and resumes exactly where it was; online and server matches keep running. Without the hub it does nothing. See `docs/coop-hub.md`.
 
 **On a phone or tablet.** Every action works by touch, alone and online. The controls appear once a finger is used, and go away again when a key or a pad button is pressed. A phone plays one Sproto, on the WASD side.
@@ -167,6 +169,7 @@ python3 tools/build-manifest.py
 | `public/js/feedback-link.js` | Adapter for the hub's feedback window (N twice): freeze, context, theme |
 | `public/js/items-panel.js` | The hub's shared items: the ITEMS screen and the looks of this device's Sproto, loaded late |
 | `public/js/net-hub.js` | Client for the hub's authoritative `sproto_coop` match (banked play), loaded on a hub visit |
+| `public/js/party.js` | Friends and party trips: the heartbeat, the way into the party's room, and the card when the party goes on. Loaded late, for signed-in players |
 | `server/server.js` | Practice static server and room relay |
 | `scripts/build.mjs`, `build-server-sim.mjs` | `dist/` build; the server bundle `build/coop-sim.js` and its pin |
 | `scripts/check-assets.mjs`, `check-budgets.mjs` | Asset inventory and transfer budgets |

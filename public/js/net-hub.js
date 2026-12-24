@@ -45,6 +45,7 @@
     checkpoint_missing: 1, match_finished: 1, not_in_roster: 1, version_mismatch: 1,
     rejected: 1, capacity_dark: 1, wrong_scope: 1, bad_json: 1, blocked: 1,
   };
+  var SEAT_MS = 8000; // the server answers a HELLO on its next step; after this long the connection is not there
   var RESUME_FAILED = 'Server checkpoint could not resume. This tab did not become host.';
   var RESTARTING = 'Server restarting — reconnecting…';
   var ALPHABET = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ';
@@ -184,6 +185,11 @@
   function errorCode(err) {
     if (!err) return '';
     return String(err.code || err.error || err.message || '');
+  }
+  // A refusal with its reason, as the hub SDK's own error where that is loaded.
+  function coded(code) {
+    var Kind = root.HubSDK && root.HubSDK.HubSdkError;
+    return Kind ? new Kind(code, code) : Object.assign(new Error(code), { code: code });
   }
   // retryAt from a maintenance error, as unix ms. Accepts ms, seconds or an ISO date,
   // on the error itself, its details, or as "retryAt=<n>" in the message.
@@ -587,6 +593,8 @@
       state.generation = msg.generation | 0;
       state.yours = Array.isArray(msg.yours) ? msg.yours.slice() : [];
       state.seats = readSeats(msg.seats) || [];
+      // The answer to a release and a claim in the same server step has the seat, but no device in `yours`.
+      if (!state.yours.length && state.accountId) state.yours = state.seats.filter(function (row) { return row.human && row.accountId === state.accountId; }).map(function (row) { return row.device; });
       learnAccount(state);
       // A new socket or a new run has its own timing; claiming a device mid-run does not.
       if (op === OP.RESUME || state.phase !== 'playing') resetTiming(state);
@@ -636,6 +644,7 @@
       noteReject(state, String(msg.reason || 'rejected'));
       if (msg.reason === 'version_mismatch') state.message = 'Sim version does not match the server';
       else if (msg.reason === 'rejected') state.message = 'The server rejected that command';
+      else if (msg.reason === 'match_full') state.message = 'No place is free for that device now';
       return;
     }
     if (op === OP.END) {
@@ -767,9 +776,10 @@
       var clear = opts.clearTimeout || root.clearTimeout;
       if (timer != null && clear) clear(timer);
     }
+    function subscribe(fn) { subs.push(fn); return function () { subs = subs.filter(function (item) { return item !== fn; }); }; }
     function emit() {
       var view = viewOf(state, now());
-      for (var i = 0; i < subs.length; i++) subs[i](view);
+      subs.slice().forEach(function (fn) { fn(view); });
     }
     function send(op, body) {
       if (opts.onSend) opts.onSend(op, body, state);
@@ -1069,6 +1079,48 @@
       emit();
       return handle;
     }
+    // Waits for the server's answer to a HELLO: done() tells when it is there. Throws when it is a refusal.
+    function answered(done) {
+      var before = state.rejects.length;
+      return new Promise(function (resolve, reject) {
+        var off = null, timer = null;
+        function check() {
+          var why = leaving ? 'left' : state.rejects.length > before ? state.rejects[before] : state.replaced ? 'replaced' : state.phase === 'ended' ? 'match_ended' : '';
+          if (!why && !done()) return;
+          off();
+          cancel(timer);
+          if (why) reject(coded(why)); else resolve();
+        }
+        off = subscribe(check);
+        timer = later(function () { off(); reject(coded('rt_timeout')); }, SEAT_MS);
+        check();
+      });
+    }
+    // The room that the hub opened for this account's party (party.js): no code, only its match id.
+    // Resolves once this account has a place there, else throws with the server's reason in err.code.
+    // After a reload the account still has the devices it had, so `dev` is claimed only when it has
+    // none. True when it was.
+    async function joinMatch(matchId, dev) {
+      state.banked = true;
+      state.phase = 'queue';
+      emit();
+      var opened = await openTransport();
+      if (leaving) {
+        if (opened.disconnect) opened.disconnect();
+        throw coded('left');
+      }
+      if (!await checkVersion()) throw coded(state.enabled ? 'version_mismatch' : 'capacity_dark');
+      if (!await join(matchId)) throw coded('left');
+      send(OP.HELLO, helloBody());
+      await answered(function () { return state.generation > 0; });
+      var fresh = !state.yours.length;
+      if (fresh) {
+        claim(dev);
+        await answered(function () { return state.yours.length > 0; });
+      }
+      state.wanted = state.yours.slice();
+      return fresh;
+    }
     async function resume(matchId) {
       if (!matchId || leaving) return null;
       await openTransport();
@@ -1223,7 +1275,7 @@
       state: state,
       view: function () { return viewOf(state, now()); },
       accountId: function () { return state.accountId; },
-      subscribe: function (fn) { subs.push(fn); return function () { subs = subs.filter(function (item) { return item !== fn; }); }; },
+      subscribe: subscribe,
       claim: claim,
       release: release,
       cycle: cycle,
@@ -1323,6 +1375,7 @@
         emit();
         return state;
       },
+      joinMatch: joinMatch,
       cancel: async function () { await leave(); },
       rejoin: async function () {
         if (!state.matchId) throw new Error('no match');
@@ -1348,7 +1401,7 @@
     });
     var lastStage = -1;
     var paidMode = '', endedRead = false;
-    ctl.subscribe(function (view) {
+    function show(view) {
       // main.js let go of this controller (MAIN MENU, Esc, a new practice run, an account change).
       // leave() still emits a round trip later; that must not pull the app back into the match.
       if (app.authority !== ctl) return;
@@ -1388,8 +1441,11 @@
           root.Render.enterStage(view.stageIndex || 0); // also prefetches the next stage when allowed
         }
       } else if (view.phase === 'lobby' || view.phase === 'queue') app.screen = 'lobby';
-    });
-    app.authority = ctl;
+    }
+    ctl.subscribe(show);
+    // hooks.offScreen: a room on the way (party.js). enter() brings it on, as it stands by then.
+    ctl.enter = function () { app.authority = ctl; show(ctl.view()); };
+    if (!hooks.offScreen) app.authority = ctl;
     return ctl;
   }
 
