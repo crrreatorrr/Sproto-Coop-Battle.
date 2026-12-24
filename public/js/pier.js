@@ -146,9 +146,10 @@
       ['SETTINGS', 12, 92],
       ['CONTROLLER SETTINGS', 109, 94],
       ['FULL SCREEN', 208, 106],
-      ['ITEMS', 318, 88],
-      ['SIGN IN', 410, 91],
-      ['RETURN TO BAR', 505, 123]
+      ['ITEMS', 318, 60],
+      ['SIGN IN', 382, 125],
+      ['CREATE ACCOUNT', 382, 125], // for a guest, in its place
+      ['RETURN TO BAR', 511, 117]
     ];
     for (const [key, x, w] of tools) {
       const i = items.findIndex((s) => s.startsWith(key));
@@ -578,9 +579,15 @@
     tap(g, ui, 472, 286, 64, 48, 'ROOM', pick('HUB ROOM'), { label: 'HUB ROOM' });
     tap(g, ui, 540, 286, 64, 48, 'JOIN', pick('JOIN HUB'), { label: 'JOIN HUB' });
     // CONTROLLER SETTINGS is a row of SETTINGS here.
-    const tools = ['SETTINGS', 'ITEMS', 'SIGN IN', 'FULL SCREEN', 'RETURN TO BAR'].filter((key) => at(key) >= 0),
+    const tools = ['SETTINGS', 'ITEMS', 'SIGN IN', 'CREATE ACCOUNT', 'FULL SCREEN', 'RETURN TO BAR'].filter((key) => at(key) >= 0),
       w = Math.floor(376 / tools.length);
-    tools.forEach((key, i) => tap(g, ui, 262 + i * w, 6, w - 4, 46, key, pick(key), { label: items[at(key)], lines: 2 }));
+    let x = 262;
+    for (const key of tools) {
+      // Of five in the row, SETTINGS is one word too long for its share, and ITEMS has room to spare.
+      const own = w + (tools.length < 5 ? 0 : { SETTINGS: 8, ITEMS: -8 }[key] || 0);
+      tap(g, ui, x, 6, own - 4, 46, key, pick(key), { label: items[at(key)], lines: 2 });
+      x += own;
+    }
   }
 
   function crewPhone(g, app, ui) {

@@ -114,14 +114,14 @@ const ART = {
 let bag = null, owner = '', job = null, failed = '';
 const LOST = 'Could not load your items. They are safe.', OVER = 'Your hub session has ended. Sign in again to use your items.';
 /** The last copy stays when a later read fails, or when the session is over (the SDK then answers
- * with an empty catalog): a failure never looks like an empty inventory. */
+ * with an empty catalog): a failure never looks like an empty inventory. Every account owns something. */
 function load() {
   const s = session(), sdk = s && s.sdk(), who = s && s.state.playerId;
   if (owner !== who) { bag = null; owner = who; job = null; failed = ''; }
   if (!sdk || !who || !s.state.items || s.state.ended) return Promise.resolve();
   return job ||= sdk.getInventory().then(got => {
     if (owner !== who) return;
-    if (!got.defs.size) { failed = LOST; return; }
+    if (!got.defs.size || !got.items.length) { failed = LOST; return; }
     bag = got; failed = '';
     s.state.worn = got.shown; s.state.matureOk = got.matureOk;
   }, () => { if (owner === who) failed = LOST; }).finally(() => { if (owner === who) job = null; });

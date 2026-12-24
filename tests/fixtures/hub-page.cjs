@@ -14,7 +14,7 @@ const same = (a, b, message) => assert.deepStrictEqual(a === undefined ? a : JSO
 
 /** A page of the game on the mock hub's site, as a browser gives it to hub-link.js. */
 function open(sdk, page, opts = {}) {
-  const at = page.visit.location, seen = [], states = [], context = { console, URL, URLSearchParams, TextDecoder, atob, setTimeout, clearTimeout };
+  const at = page.visit.location, seen = [], states = [], reloads = [], context = { console, URL, URLSearchParams, TextDecoder, atob, setTimeout, clearTimeout };
   context.window = context;
   vm.createContext(context);
   linkSource.forEach(code => vm.runInContext(code, context));
@@ -38,13 +38,14 @@ function open(sdk, page, opts = {}) {
     events: { addEventListener: (type, fn) => { (listeners[type] = listeners[type] || []).push(fn); }, removeEventListener() {} },
     readHash: () => at.hash, writeHash: hash => { at.hash = hash; },
     writeUrl: url => { const next = new URL(url, 'https://x'); at.pathname = next.pathname; at.search = next.search; at.hash = next.hash; },
-    assign: url => page.env.assign(url),
+    assign: url => page.env.assign(url), reload: () => reloads.push(1),
     onStart: kind => seen.push([kind, page.address()]),
     onChange: state => states.push({ kind: state.kind, ended: state.ended, message: state.message }),
     loadSdk: async () => (opts.noSdk ? null : loaded),
     release() {},
   });
-  return { link, progress, page, seen, states, state: link.state };
+  const fire = (type, event) => (listeners[type] || []).forEach(fn => fn(event));
+  return { link, progress, page, seen, states, reloads, fire, state: link.state };
 }
 async function visit(sdk, page, opts) {
   const game = open(sdk, page, opts);

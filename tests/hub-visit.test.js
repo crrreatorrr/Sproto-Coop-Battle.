@@ -9,6 +9,7 @@ const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
 const { createIndexedDb } = require('./fixtures/indexed-db.cjs');
+const { files } = require('./hub-mock.cjs'); // the vendored SDK, or the one of COOP_HUB_SDK
 
 const root = path.join(__dirname, '..');
 const P = require(path.join(root, 'public', 'js', 'progress.js'));
@@ -25,7 +26,7 @@ function pageEvents() {
   return {
     addEventListener(type, fn) { map.set(type, (map.get(type) || []).concat(fn)); },
     removeEventListener(type, fn) { map.set(type, (map.get(type) || []).filter(f => f !== fn)); },
-    fire(type) { (map.get(type) || []).forEach(fn => fn({ type })); },
+    fire(type, more) { (map.get(type) || []).forEach(fn => fn({ type, ...more })); },
   };
 }
 
@@ -43,6 +44,7 @@ function createHub() {
     hub.calls.push({ id, body, keepalive: !!init.keepalive });
     const fault = hub.fault && hub.fault(id);
     if (fault === 'offline') throw new TypeError('fetch failed');
+    if (fault && fault.error) return answer(200, fault);
     if (fault) return answer(fault, fault === 200 ? '' : { message: 'down' });
     if (id === 'account/authenticate/custom') {
       const row = hub.tickets.get(body.id.slice(2));
@@ -88,21 +90,23 @@ async function load(hub, tab, quiet) {
   globalThis.indexedDB = tab.idb;
   context.indexedDB = 'sdkIdb' in tab ? tab.sdkIdb : tab.idb;
   vm.createContext(context);
-  vm.runInContext(fs.readFileSync(path.join(root, 'vendor/hub-sdk/dist/hub-sdk.iife.js'), 'utf8'), context, { filename: 'hub-sdk.iife.js' });
+  vm.runInContext(fs.readFileSync(files.sdk, 'utf8'), context, { filename: 'hub-sdk.iife.js' });
   const progress = P.createStore({ storage: tab.local, hubVisit: CoopHub.visitStarting(tab.hash, tab.session) });
-  const events = pageEvents(), assigned = [];
+  const events = pageEvents(), assigned = [], reloads = [];
   const link = CoopHub.createSession({
     progress, events, local: tab.local, session: tab.session, now: () => hub.now,
     location: { protocol: 'https:', hostname: 'play.example.com', hash: tab.hash }, config: {},
-    readHash: () => tab.hash, writeHash: h => { tab.hash = h; }, assign: url => assigned.push(url),
+    readHash: () => tab.hash, writeHash: h => { tab.hash = h; }, assign: url => assigned.push(url), reload: () => reloads.push(1),
     loadSdk: async () => ({
       HUB_OUTBOX_DB_SCOPED: context.HubSDK.HUB_OUTBOX_DB_SCOPED,
+      rewardWaits: context.HubSDK.rewardWaits, // from 0.17 on, as the next one
+      waitingText: context.HubSDK.waitingText,
       createProgressStore: context.HubSDK.createProgressStore,
       createHubSdk: env => context.HubSDK.createHubSdk(Object.assign({}, env, { useMock: false, serverUrl: 'http://hub.test', serverKey: 'k', local: tab.local, session: tab.session, now: () => hub.now, requestTimeoutMs: 40, releasePointer() {} })),
     }),
   });
   await link.connect();
-  return { link, progress, events, assigned, state: link.state };
+  return { link, progress, events, assigned, reloads, state: link.state };
 }
 const until = async (what, done) => { for (let i = 0; i < 400; i++) { if (done()) return; await new Promise(r => setTimeout(r, 5)); } throw new Error('never: ' + what); };
 const AUTH = 'account/authenticate/custom', REFRESH = 'account/session/refresh';
@@ -182,9 +186,11 @@ async function main() {
     page.progress.update(d => P.clearStage(d, 4).data);
     page.progress.flush();
     await until('the end of the visit', () => page.state.kind === 'offline');
-    assert.strictEqual(page.state.message, 'Hub visit ended. Re-enter from the hub to save');
-    // Its clear is this account's, and the next visit brings it to the cloud.
-    assert.strictEqual(page.progress.get().unlocked, 1, 'not mixed into this device\'s own progress');
+    // Its clear is this account's, and the next visit brings it to the cloud. SDK 0.17 knows that the player
+    // was signed out: the game shows its words, and the page stays on the player's own copy. Before, the
+    // page said it itself and went back to this device's progress, which the clear is not mixed into.
+    assert.deepStrictEqual([page.state.message, page.state.ended, page.progress.owner().kind, page.progress.get().unlocked],
+      page.link.sdk().onSessionState ? ['', 'device', 'account', 5] : ['Hub visit ended. Re-enter from the hub to save', '', 'device', 1]);
     hub.refresh = 'ok';
     tab.hash = hub.ticket('two', 'p1', 'ken');
     const next = await load(hub, tab);
@@ -260,6 +266,34 @@ async function main() {
       page.link.leave();
     }
     assert.deepStrictEqual(unused.names(), [], 'looking for the report makes no database: the SDK would find it without its store');
+  }
+  { // The hub did answer, but not now: the clear waits all the same. From SDK 0.17 on the line does not blame the connection.
+    for (const idb of [createIndexedDb(), undefined]) {
+      const hub = createHub(), tab = Object.assign(openTab(), { idb });
+      tab.hash = hub.ticket('one', 'p1', 'ken');
+      const page = await load(hub, tab, true);
+      hub.fault = id => (id === 'session.event' ? { error: 'rate_limited', message: 'later' } : null);
+      const warn = console.warn; console.warn = () => {};
+      let told;
+      try { told = await page.link.reportStageClear(0, false, 'run-1'); } finally { console.warn = warn; }
+      const notYet = 'The hub could not take your Marina Anchor yet.';
+      assert.deepStrictEqual({ ...told }, { waits: !idb ? notYet : page.link.sdk().onSessionState ? 'Your Marina Anchor is saved and will be sent again.' : notYet + ' It is saved and will be sent again.', had: false });
+      page.link.leave();
+    }
+  }
+  { // The browser's Back shows the page as it was, with a player who may have gone: it loads again. A page
+    // that never had to do with the hub is as it was, and its run goes on.
+    for (const [name, ticket, leaves, reloads] of [['a visit', true, false, 1], ['after RETURN TO BAR', true, true, 1], ['on its own', false, false, 0]]) {
+      const hub = createHub(), tab = openTab();
+      if (ticket) tab.hash = hub.ticket('one', 'p1', 'ken');
+      const page = await load(hub, tab, true);
+      if (leaves) page.link.leave();
+      page.events.fire('pageshow', { persisted: false });
+      assert.strictEqual(page.reloads.length, 0, name + ': an ordinary load');
+      page.events.fire('pageshow', { persisted: true });
+      assert.strictEqual(page.reloads.length, reloads, name);
+      page.link.leave();
+    }
   }
   { // RETURN TO BAR right after a clear: one save, before the session closes, then the hub.
     const hub = createHub(), tab = openTab();

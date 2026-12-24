@@ -147,9 +147,13 @@ async function failures() {
   p.game.link.sdk().equipItem = equip;
   // Without a session the SDK answers at once, with an empty catalog. That is no list either.
   const read = p.game.link.sdk().getInventory;
-  p.game.link.sdk().getInventory = async () => ({ catalogVersion: '', defs: new Map(), items: [], shown: {} });
-  await p.open();
-  assert.ok(p.screen().includes(ROBE)); same(p.look(), { s: 0, weapon: false, robe: false, pet: true });
+  // Nor is a catalog of which the player owns nothing: every account has the starters.
+  const defs = (await read.call(p.game.link.sdk())).defs;
+  for (const known of [new Map(), defs]) {
+    p.game.link.sdk().getInventory = async () => ({ catalogVersion: '', defs: known, items: [], shown: {} });
+    await p.open();
+    assert.ok(p.screen().includes(ROBE)); assert.ok(p.labels().some(l => l.startsWith(ROBE + ': put on'))); same(p.look(), { s: 0, weapon: false, robe: false, pet: true });
+  }
   p.game.link.sdk().getInventory = read;
 }
 

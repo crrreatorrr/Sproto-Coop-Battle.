@@ -114,7 +114,7 @@ async function afterSignOut() {
   const game = await enter();
   await hub.plaza().rpc('account.sign_out', {});
   const late = await visit(sdk, game.page.reload());
-  same([late.state.ended, late.state.kind, late.link.canSignIn()], ['device', 'offline', true]);
+  same([late.state.ended, late.state.kind, late.link.canSignIn()], ['loaded', 'offline', true]);
   assert.strictEqual(await clear(late, 'r1'), null);
   await enter();
   await settle();

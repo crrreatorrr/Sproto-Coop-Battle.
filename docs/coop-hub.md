@@ -65,18 +65,19 @@ Offline, a failed init, and a rejected ticket still reach local play.
 
 ## Sign in from the game (SDK 0.17)
 
-SIGN IN is in the title menu and the pause menu for everyone but an account whose session still counts. A run or a room asks first, because it ends. It is the one time a page without a hub visit loads the SDK.
+SIGN IN is in the title menu and the pause menu for everyone but an account whose session still counts. A guest whose session is on reads CREATE ACCOUNT there. A run or a room asks first, because it ends. It is the one time a page without a hub visit loads the SDK.
 
 It is offered only on a built page whose vendored SDK can do it: `scripts/build.mjs` looks for `beginHubVisit` in the SDK and then sets `CoopHubSignIn` in the page, which `hub-config.js` hands to `canSignIn()`. With an SDK before 0.17, and with `npm start`, which serves no SDK, the menus stay as they were.
 
 - `CoopHub.session.signIn()` goes to `<hub>/#signin=sproto-coop-battle&state=…`. The hub sends the player back with a ticket, or with `signin=cancelled`. The SDK's address is followed only when it is that page of the trusted hub; every other exit still uses the page's own hub address.
 - **The way back.** `hub-link.js` keeps one copy of the address the page was opened with, takes `t`, `state` and `signin` off the address bar, loads the SDK and hands the copy to `beginHubVisit` and `createHubSdk` (`visit`). The SDK puts the player's own query and fragment back. `main.js` then reads the address again: a `?room=` link opens the join dialog, and so does a room this tab was in.
 - **A ticket from another site** is dropped before anyone redeems it, and the title says so.
+- **The browser's Back** shows a page as it was, with the player of that moment. A page that left through SIGN IN or RETURN TO BAR, or that has a hub visit, loads again then (`pageshow` with `persisted`).
 - The account's name and whether it is a guest come from `init().account`. An older hub does not send it, and the rule for `usn` above applies.
 
 `net-hub.js` (the client of the server match) is fetched on the title once the hub is ready, or by the first hub button, and is no startup script any more: this feature's code took its place in the size budget. A JOIN that comes before it, as after a reload, keeps the join dialog open with "Opening the server room…" until the file is there; CANCEL ends it.
 
-**When the session ends** (`onSessionState`), the title, the crew board or the stage select shows the hub's own words and SIGN IN, never a run. A new server match asks for the sign-in first, because it could pay nothing.
+**When the session ends** (`onSessionState`), the title, the crew board or the stage select shows the hub's own words and SIGN IN, never a run. A new server match asks for the sign-in first, because it could pay nothing. The words are `SESSION_ENDED_TEXT[state.ended]`: `saved`, `device`, or `loaded` for a page that loaded after the sign-out. For `saved` the panel first waits for the player's last save (`progress.flush()`), and it says `device` when that did not arrive (`progress.sync()` is not `synced`).
 
 | Reason | Progress | Server match |
 |---|---|---|
@@ -130,12 +131,13 @@ Clearing stage 1 (Tidebreak Marina, boss `01-marina-bront`, `stageIdx` 0) grants
 | The hub gave the Relic | `{ granted: 'marina_anchor' }` | The hub's "You earned Marina Anchor. Use it in …" (`announceEarned`). An older hub: `Relic: Marina Anchor` |
 | Owned before | the answer without `granted` | Nothing |
 | No answer: lost connection, timeout, HTTP error | `{ waits, had }` | "The hub did not answer. Your Marina Anchor is saved and will be sent again." Where the browser refuses storage: only "The hub did not answer." |
-| The session is over (`details.queued`) | `{ waits, had }` | "Your Marina Anchor is saved. Sign in to receive it." Where the browser refuses storage: "Sign in to earn the Marina Anchor." |
+| The hub did answer, but not now (`rate_limited`, `too_soon`, `maintenance`) | `{ waits, had }` | "Your Marina Anchor is saved and will be sent again." With an SDK before 0.17: "The hub could not take your Marina Anchor yet. It is saved and will be sent again." Where the browser refuses storage: only the first sentence of that |
+| The session is over (`session_closed`) | `{ waits, had }` | "Your Marina Anchor is saved. Sign in to receive it." Where the browser refuses storage: "Sign in to earn the Marina Anchor." |
 | A final no from the hub | `null` | Nothing; it is logged |
 | Opened on its own, or loaded after a sign-out | `null`; nothing is sent or stored | "Sign in to earn the Marina Anchor." |
 
 - `had` is true when the player owns the Relic already; then nothing is said about waiting. The SDK's outbox keeps what waits, under the same key, and sends it when the player's next session starts. The game stores nothing itself, and a stage 1 clear from before the sign-in does not give the Relic.
-- `waits` is the line for the player. It says "saved" only when the report is really in the SDK's outbox in IndexedDB (`isStored` looks for its key there). A browser that refuses storage leaves the SDK only this page's memory, and what waits there is gone with the page.
+- `waits` is the line for the player, in the words of `HubSDK.waitingText` once the SDK has it; `HubSDK.rewardWaits` says whether anything waits. It says "saved" only when the report is really in the SDK's outbox in IndexedDB (`isStored` looks for its key there). A browser that refuses storage leaves the SDK only this page's memory, and what waits there is gone with the page.
 - In a banked run the page only reads: at the clear of stage 1 it calls `announceEarned` without a list, which asks the hub 2 and 6 seconds later what the account got. Guests win nothing there, so nothing is asked for them.
 - Tests: `tests/anchor.test.js` (what is sent and kept) and `tests/browser-anchor.cjs` (what the player reads).
 
@@ -165,7 +167,7 @@ Stage unlocks and the best run belong to whoever earned them. `Progress.createSt
 - **Slow SDK script.** `hub-link.js` takes the `#t=` ticket off the address bar before it loads the SDK, and hands it to the SDK once. If the script has not loaded after 10 s the visit goes on without the hub, with any progress kept in this browser.
 - **Tabs.** `main.js` passes `storage` events through `progress.watches(key)` and `refresh()`.
 - **Free play** is a setting (it can be switched off again), so it is not progress. It stays on this device under `sproto-coop-settings-v1`. A browser from before this change had it inside the progress record; `Progress.loadSettings` copies it from there once.
-- **Import (SDK 0.17).** Until 0.17 device progress never reached an account. Now the game asks once, after a sign-in on the hub: "Add progress from this device to kenji? 4 stages, your best run." ADD IT merges the device's stages, cleared stages (`weaponClears`) and best run into the account; NOT MINE is remembered on this device; LATER asks again on the next visit, and it is chosen first. The question comes unasked, so it hears no key, button or tap for its first half second. The SDK decides when there is anything to ask (`progress.importOffer`): never for a guest, never when the cloud save could not be read, never for progress that another account took. Settings, story memory, Relics, items and Tickets never come along, an import reports nothing, and the device keeps its copy. The rules are `Progress.fromDevice`.
+- **Import (SDK 0.17).** Until 0.17 device progress never reached an account. Now the game asks once, after a sign-in on the hub: "Add progress from this device to kenji? 4 stages, your best run." ADD IT merges the device's stages, cleared stages (`weaponClears`) and best run into the account, says "Adding your progress…" meanwhile and then how it went (`IMPORT_TEXT`); NOT MINE is remembered on this device; LATER asks again on the next visit, and it is chosen first. The question comes unasked, so it hears no key, button or tap for its first half second. The SDK decides when there is anything to ask (`progress.importOffer`): never for a guest, never when the cloud save could not be read, never for progress that another account took. Settings, story memory, Relics, items and Tickets never come along, an import reports nothing, and the device keeps its copy. The rules are `Progress.fromDevice`.
 - The cloud save is under 100 bytes at its largest, far below `SAVE_MAX_BYTES` (16384). Saves never grant Relics, Tickets or items.
 - Tests: `tests/account-progress.test.js` (account isolation, device progress never reaching an account by itself, 3,000 generated imports, a second device, pending wins, legacy data, save size, tabs, and the hub-link wiring against the real vendored SDK) and `tests/progress.test.js` (model and device store). `tests/hub-signin.test.js` and `tests/browser-hub-signin.cjs` play sign-in, import and every ending on the SDK's mock hub; until 0.17.0 is vendored they need `COOP_HUB_SDK` and `COOP_HUB_MOCK` (`tests/hub-mock.cjs`) and say SKIPPED without them.
 
