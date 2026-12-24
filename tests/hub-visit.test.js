@@ -100,7 +100,7 @@ async function load(hub, tab, quiet) {
   return { link, progress, events, assigned, state: link.state };
 }
 const until = async (what, done) => { for (let i = 0; i < 400; i++) { if (done()) return; await new Promise(r => setTimeout(r, 5)); } throw new Error('never: ' + what); };
-const AUTH = 'account/authenticate/custom';
+const AUTH = 'account/authenticate/custom', REFRESH = 'account/session/refresh';
 
 async function main() {
   { // An account and a guest sign in; the ticket is spent once and leaves the address.
@@ -185,6 +185,23 @@ async function main() {
     const next = await load(hub, tab);
     await until('the merge', () => (hub.saves.get('p1') || { data: {} }).data.unlocked === 5);
     next.link.leave();
+  }
+  { // Back at the tab after that sleep, and the hub refuses the renewal: the visit is over and the page says so
+    // now, not after the next stage. A hub that is only busy has refused nothing.
+    for (const [status, over] of [[401, true], [403, true], [400, true], [429, false], [503, false]]) {
+      const hub = createHub(), tab = openTab();
+      tab.hash = hub.ticket('one', 'p1', 'ken');
+      const page = await load(hub, tab, true);
+      await until('the balance', () => page.state.balance === 12);
+      hub.now += 3 * HOUR;
+      hub.fault = id => (id === REFRESH ? status : null);
+      page.events.fire('focus');
+      await until('the renewal is asked for', () => hub.count(REFRESH) === 1);
+      await new Promise(r => setTimeout(r, 20));
+      assert.deepStrictEqual([page.state.kind, page.state.label, page.state.playerId, page.state.balance, page.state.message],
+        over ? ['offline', 'OFFLINE', null, null, 'Hub session expired'] : ['account', 'ken', 'p1', 12, ''], 'renewal answered ' + status);
+      page.link.leave();
+    }
   }
   { // Without IndexedDB (none exists here) a clear still pays its Relic, once, over lost and empty answers.
     const hub = createHub(), tab = openTab();

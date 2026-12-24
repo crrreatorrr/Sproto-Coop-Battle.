@@ -636,8 +636,9 @@
       return anchored || (!!started && (started.relics || []).indexOf('marina_anchor') >= 0);
     }
     // The SDK keeps a report until the hub gives a final answer. A lost connection is a plain error
-    // without a code; an HTTP error or a retryable code is no answer either.
-    function unanswered(err) {
+    // without a code; an HTTP error or a retryable code is no answer either. For a ticket or a renewal
+    // an HTTP refusal is final: that is unanswered(), above.
+    function reportWaits(err) {
       return !!err && (!err.code || err.status !== undefined || err.retryable === true);
     }
     function warnReport(err) {
@@ -658,7 +659,7 @@
           return result && typeof result === 'object' ? result : {};
         }, function (err) {
           warnReport(err);
-          var waits = err && err.details && err.details.queued ? 'session' : unanswered(err) ? 'answer' : '';
+          var waits = err && err.details && err.details.queued ? 'session' : reportWaits(err) ? 'answer' : '';
           return waits ? { waits: waits, had: hasAnchor() } : null;
         });
         reportedRuns[run] = job;
