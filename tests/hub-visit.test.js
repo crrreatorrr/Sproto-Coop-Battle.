@@ -8,6 +8,7 @@ const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
+const { createIndexedDb } = require('./fixtures/indexed-db.cjs');
 
 const root = path.join(__dirname, '..');
 const P = require(path.join(root, 'public', 'js', 'progress.js'));
@@ -78,11 +79,14 @@ function createHub() {
   return hub;
 }
 
-// One tab. `tab` keeps the storage and the address between page loads.
+// One tab. `tab` keeps the storage and the address between page loads; `idb` is the browser's IndexedDB,
+// and `sdkIdb` what the SDK gets of it when that is not the same.
 function openTab() { return { local: memory(), session: memory(), hash: '' }; }
 async function load(hub, tab, quiet) {
   const context = { console: quiet ? { warn() {}, log() {}, error() {} } : console, crypto, TextEncoder, TextDecoder, URL, URLSearchParams, atob, btoa, performance, setTimeout, clearTimeout, queueMicrotask, AbortController, fetch: hub.fetch };
   context.window = context.self = context.globalThis = context;
+  globalThis.indexedDB = tab.idb;
+  context.indexedDB = 'sdkIdb' in tab ? tab.sdkIdb : tab.idb;
   vm.createContext(context);
   vm.runInContext(fs.readFileSync(path.join(root, 'vendor/hub-sdk/dist/hub-sdk.iife.js'), 'utf8'), context, { filename: 'hub-sdk.iife.js' });
   const progress = P.createStore({ storage: tab.local, hubVisit: CoopHub.visitStarting(tab.hash, tab.session) });
@@ -92,6 +96,7 @@ async function load(hub, tab, quiet) {
     location: { protocol: 'https:', hostname: 'play.example.com', hash: tab.hash }, config: {},
     readHash: () => tab.hash, writeHash: h => { tab.hash = h; }, assign: url => assigned.push(url),
     loadSdk: async () => ({
+      HUB_OUTBOX_DB_SCOPED: context.HubSDK.HUB_OUTBOX_DB_SCOPED,
       createProgressStore: context.HubSDK.createProgressStore,
       createHubSdk: env => context.HubSDK.createHubSdk(Object.assign({}, env, { useMock: false, serverUrl: 'http://hub.test', serverKey: 'k', local: tab.local, session: tab.session, now: () => hub.now, requestTimeoutMs: 40, releasePointer() {} })),
     }),
@@ -219,6 +224,42 @@ async function main() {
     await page.link.sdk().init(CoopHub.GAME_ID);
     assert.strictEqual(hub.count('session.event'), 2, 'delivered: not sent again');
     page.link.leave();
+  }
+  { // A clear without an answer is called saved only when the next page really finds it. Where the browser
+    // refuses IndexedDB the SDK has it in this page's memory alone.
+    const blocked = { open() { throw new Error('SecurityError'); } }, unused = createIndexedDb(), used = createIndexedDb();
+    const otherRow = idb => new Promise(done => { const ask = idb.open('hub-outbox-scoped'); ask.onsuccess = () => { ask.result.transaction('writes').objectStore('writes').put({ key: 'coop.stage_clear:1:run-0' }).onsuccess = done; ask.result.close(); }; });
+    for (const [name, storage, stored] of [['kept', { idb: used }, true], ['another report waits', { idb: used, sdkIdb: undefined }, false], ['none', {}, false], ['blocked', { idb: blocked }, false], ['not by the SDK', { idb: unused, sdkIdb: undefined }, false]]) {
+      const hub = createHub(), tab = Object.assign(openTab(), storage);
+      tab.hash = hub.ticket('one', 'p1', 'ken');
+      if (name === 'another report waits') await otherRow(used);
+      const page = await load(hub, tab, true);
+      hub.fault = id => (id === 'session.event' ? 'offline' : null);
+      const warn = console.warn; console.warn = () => {};
+      let told;
+      try { told = await page.link.reportStageClear(0, false, 'run-1'); } finally { console.warn = warn; }
+      assert.deepStrictEqual({ ...told }, { waits: 'The hub did not answer.' + (stored ? ' Your Marina Anchor is saved and will be sent again.' : ''), had: false }, name);
+      hub.fault = null;
+      page.link.leave();
+      tab.hash = hub.ticket('two', 'p1', 'ken');
+      const next = await load(hub, tab, true);
+      assert.strictEqual(hub.events.size, stored ? 1 : 0, name + ': what the next page sends');
+      next.link.leave();
+    }
+    // A connection that stays open would block the SDK's next change to its database.
+    const broken = createIndexedDb();
+    await new Promise(done => { const ask = broken.open('hub-outbox-scoped'); ask.onupgradeneeded = () => {}; ask.onsuccess = () => { ask.result.close(); done(); }; });
+    for (const [idb, reads] of [[broken, 'a database without the store'], [used, 'a read']]) {
+      const hub = createHub(), tab = Object.assign(openTab(), { idb, sdkIdb: undefined });
+      tab.hash = hub.ticket('one', 'p1', 'ken');
+      const page = await load(hub, tab, true), before = idb.connections;
+      hub.fault = id => (id === 'session.event' ? 'offline' : null);
+      const warn = console.warn; console.warn = () => {};
+      try { await page.link.reportStageClear(0, false, 'run-1'); } finally { console.warn = warn; }
+      assert.strictEqual(idb.connections, before, reads + ' leaves nothing open');
+      page.link.leave();
+    }
+    assert.deepStrictEqual(unused.names(), [], 'looking for the report makes no database: the SDK would find it without its store');
   }
   { // RETURN TO BAR right after a clear: one save, before the session closes, then the hub.
     const hub = createHub(), tab = openTab();

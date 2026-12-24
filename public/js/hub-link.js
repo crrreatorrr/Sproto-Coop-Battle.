@@ -628,8 +628,8 @@
     // or the saved hub session); standalone play does nothing. The key is unique per run and the body
     // is fixed for it, so a retry is idempotent. It never throws or rejects: errors resolve null.
     // A clear after the session ended still goes to the SDK, which keeps it for this player's next
-    // session, but not on a page that loaded after it: nobody is known there. What waits on this device resolves { waits: 'session' } or, when the hub gave no
-    // answer, { waits: 'answer' }; `had` says that the player owns the Relic already.
+    // session, but not on a page that loaded after it: nobody is known there. What waits resolves
+    // { waits, had }: the line for the player, and whether they own the Relic already.
     // Banked runs do not call it; the hub's server grants the Relic for them.
     var reportedRuns = {}, visited = false; // visited: this page had a session
     function hasAnchor() {
@@ -640,6 +640,28 @@
     // an HTTP refusal is final: that is unanswered(), above.
     function reportWaits(err) {
       return !!err && (!err.code || err.status !== undefined || err.retryable === true);
+    }
+    // Is a waiting report really on this device? Where the browser refuses IndexedDB the SDK has it only
+    // in this page's memory, and it is gone with the page.
+    function isStored(key) {
+      return inTime(new Promise(function (resolve) {
+        var ask = root.indexedDB.open(lib.HUB_OUTBOX_DB_SCOPED), no = function () { resolve(false); };
+        ask.onupgradeneeded = function () { ask.transaction.abort(); }; // it is the SDK's to make
+        ask.onerror = no;
+        ask.onsuccess = function () {
+          try {
+            var rows = ask.result.transaction('writes').objectStore('writes').getAll();
+            rows.onerror = no;
+            rows.onsuccess = function () { resolve(rows.result.some(function (row) { return row.key === key; })); };
+          } catch (err) { no(); }
+          ask.result.close(); // once the read is through: left open it would hold up the SDK's next change to it
+        };
+      }), 2000).then(Boolean, function () { return false; });
+    }
+    // The line for a report that waits: called saved only when it outlives this page.
+    function waitText(ended, stored) {
+      if (ended) return stored ? 'Your Marina Anchor is saved. Sign in to receive it.' : 'Sign in to earn the Marina Anchor.';
+      return 'The hub did not answer.' + (stored ? ' Your Marina Anchor is saved and will be sent again.' : '');
     }
     function warnReport(err) {
       try { if (root.console) root.console.warn('[hub] stage clear report failed', (err && (err.code || err.message)) || String(err)); } catch (e) { /* no console */ }
@@ -659,8 +681,8 @@
           return result && typeof result === 'object' ? result : {};
         }, function (err) {
           warnReport(err);
-          var waits = err && err.details && err.details.queued ? 'session' : reportWaits(err) ? 'answer' : '';
-          return waits ? { waits: waits, had: hasAnchor() } : null;
+          var ended = !!(err && err.details && err.details.queued);
+          return ended || reportWaits(err) ? isStored(key).then(function (stored) { return { waits: waitText(ended, stored), had: hasAnchor() }; }) : null;
         });
         reportedRuns[run] = job;
         return job;

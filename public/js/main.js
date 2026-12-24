@@ -165,7 +165,7 @@ function stageClear(stageIdx, god, players) {
   try {
     hub.reportStageClear(stageIdx, !!god, app.runId).then(r => {
       if (r && r.granted === 'marina_anchor') sayEarned(hub, ['marina_anchor']);
-      else if (r && r.waits && !r.had) toastNext(r.waits === 'session' ? 'Your Marina Anchor is saved. Sign in to receive it.' : 'The hub did not answer. Your Marina Anchor is saved and will be sent again.');
+      else if (r && r.waits && !r.had) toastNext(r.waits);
       else if (!r && stageIdx === 0 && hub.state.kind === 'offline' && hub.canSignIn()) toastNext('Sign in to earn the Marina Anchor.');
     });
   } catch (err) { console.warn('[hub] stage clear report failed', err); }
@@ -1452,6 +1452,7 @@ function joinPadInput() {
     if (!I.isPad(d)) continue;
     const p = I.pressed(d);
     if (p.back) { document.getElementById('cancelJoin').click(); return; }
+    if (joinWait) continue; // another pad may still cancel
     if (p.ok || p.start) {
       if (code.value.trim()) document.getElementById('joinForm').requestSubmit();
       else { toast('Enter the room code first'); sfx('error'); }
@@ -1494,16 +1495,18 @@ function chooseMenu(k, dev) {
 // Resolves true when the join went out (relay) or went through (hub), and false when it failed and
 // the player has been told. A player who goes back to a server room gets the same devices.
 function enterRoom({ kind, code, name }) {
+  if (kind === 'hub' && app.role !== 'banked' && hubReady() && !window.NetHub) {
+    // Up to 15 s on a slow line: the join dialog stays and says so, and CANCEL ends it.
+    const from = app.screen, wait = holdJoin('Opening the server room…'), here = () => joinWait === wait && app.screen === from;
+    return loadNetHub().then(() => here() && enterRoom({ kind, code, name }), () => { if (here()) { tryLater('hub', code); sfx('error'); } return false; });
+  }
+  hideJoin();
   if (kind !== 'hub') {
     const asked = me.ask(code), from = app.screen, go = () => { joinOnline(code, name || 'Guest'); return true; };
     return asked ? asked.then(() => app.screen === from && go()) : Promise.resolve(go()); // unless the player went elsewhere
   }
   const back = app.hubBack && app.hubBack.code === code ? app.hubBack : null;
   if (app.role !== 'banked' || !app.authority) {
-    if (hubReady() && !window.NetHub) {
-      const from = app.screen;
-      return loadNetHub().then(() => app.screen === from && enterRoom({ kind, code, name }), () => { tryLater('hub', code); sfx('error'); return false; });
-    }
     if (!hubReady()) {
       if (app.role === 'banked' || app.screen === 'join') { app.role = 'local'; app.screen = 'title'; }
       if (back) tryLater('hub', code); else toast('Hub session required — local play stays practice');
@@ -1543,9 +1546,21 @@ const joinLength = () => (app.joinKind === 'hub' ? 12 : 4);
 // A code as people send it: spaces, dashes and lower case are fine.
 const tidyCode = text => text.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, joinLength());
 let codeWas = '';
+// The dialog waits for something: it says for what, and CANCEL ends it. JOIN again waits for the same.
+let joinWait = null;
+function holdJoin(text) {
+  joinError.textContent = text; joinError.hidden = false;
+  return setJoinWait({});
+}
+function setJoinWait(wait) {
+  joinWait = wait;
+  joinBox.classList.toggle('waits', !!wait);
+  for (const el of joinBox.querySelectorAll('input')) el.readOnly = !!wait;
+  return wait;
+}
 function showJoin(kind, given = '') {
   app.joinKind = kind === 'hub' ? 'hub' : 'practice';
-  joinBox.hidden = false; app.screen = 'join';
+  joinBox.hidden = false; app.screen = 'join'; setJoinWait(null);
   const code = codeField, length = joinLength();
   const title = document.getElementById('joinTitle');
   const note = document.getElementById('joinNote');
@@ -1607,10 +1622,11 @@ document.getElementById('joinForm').addEventListener('submit', e => {
     codeField.setCustomValidity('Enter the '+len+'-character room code.'); codeField.reportValidity(); codeField.focus(); sfx('error'); return;
   }
   if (app.joinKind === 'hub' && !app.authority && !hubReady()) { // after a reload the sign-in may still be on its way
-    joinError.textContent = 'Not signed in to the hub yet. Try again in a moment.'; joinError.hidden = false; sfx('error');
+    const known = hubSession() && hubSession().state.ready;
+    joinError.textContent = known ? 'No hub session on this page. Reload it, or sign in to the hub.' : 'Not signed in to the hub yet. Try again in a moment.'; joinError.hidden = false; sfx('error');
     return;
   }
-  hideJoin(); snd('ensure'); sfx('confirm');
+  snd('ensure'); sfx('confirm');
   enterRoom({ kind: app.joinKind, code, name });
 });
 document.getElementById('cancelJoin').addEventListener('click', () => {
@@ -1636,7 +1652,7 @@ joinBox.addEventListener('keydown', e => {
 });
 // Give the keyboard back to the game once the dialog closes.
 function hideJoin() {
-  joinBox.hidden = true;
+  joinBox.hidden = true; setJoinWait(null);
   const el = document.activeElement;
   if (el && joinBox.contains(el) && el.blur) el.blur();
 }

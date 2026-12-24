@@ -74,7 +74,7 @@ It is offered only on a built page whose vendored SDK can do it: `scripts/build.
 - **A ticket from another site** is dropped before anyone redeems it, and the title says so.
 - The account's name and whether it is a guest come from `init().account`. An older hub does not send it, and the rule for `usn` above applies.
 
-`net-hub.js` (the client of the server match) is fetched on the title once the hub is ready, or by the first hub button, and is no startup script any more: this feature's code took its place in the size budget.
+`net-hub.js` (the client of the server match) is fetched on the title once the hub is ready, or by the first hub button, and is no startup script any more: this feature's code took its place in the size budget. A JOIN that comes before it, as after a reload, keeps the join dialog open with "Opening the server room…" until the file is there; CANCEL ends it.
 
 **When the session ends** (`onSessionState`), the title, the crew board or the stage select shows the hub's own words and SIGN IN, never a run. A new server match asks for the sign-in first, because it could pay nothing.
 
@@ -129,12 +129,13 @@ Clearing stage 1 (Tidebreak Marina, boss `01-marina-bront`, `stageIdx` 0) grants
 |---|---|---|
 | The hub gave the Relic | `{ granted: 'marina_anchor' }` | The hub's "You earned Marina Anchor. Use it in …" (`announceEarned`). An older hub: `Relic: Marina Anchor` |
 | Owned before | the answer without `granted` | Nothing |
-| No answer: lost connection, timeout, HTTP error | `{ waits: 'answer', had }` | "The hub did not answer. Your Marina Anchor is saved and will be sent again." |
-| The session is over (`details.queued`) | `{ waits: 'session', had }` | "Your Marina Anchor is saved. Sign in to receive it." |
+| No answer: lost connection, timeout, HTTP error | `{ waits, had }` | "The hub did not answer. Your Marina Anchor is saved and will be sent again." Where the browser refuses storage: only "The hub did not answer." |
+| The session is over (`details.queued`) | `{ waits, had }` | "Your Marina Anchor is saved. Sign in to receive it." Where the browser refuses storage: "Sign in to earn the Marina Anchor." |
 | A final no from the hub | `null` | Nothing; it is logged |
 | Opened on its own, or loaded after a sign-out | `null`; nothing is sent or stored | "Sign in to earn the Marina Anchor." |
 
 - `had` is true when the player owns the Relic already; then nothing is said about waiting. The SDK's outbox keeps what waits, under the same key, and sends it when the player's next session starts. The game stores nothing itself, and a stage 1 clear from before the sign-in does not give the Relic.
+- `waits` is the line for the player. It says "saved" only when the report is really in the SDK's outbox in IndexedDB (`isStored` looks for its key there). A browser that refuses storage leaves the SDK only this page's memory, and what waits there is gone with the page.
 - In a banked run the page only reads: at the clear of stage 1 it calls `announceEarned` without a list, which asks the hub 2 and 6 seconds later what the account got. Guests win nothing there, so nothing is asked for them.
 - Tests: `tests/anchor.test.js` (what is sent and kept) and `tests/browser-anchor.cjs` (what the player reads).
 
@@ -145,7 +146,7 @@ Pressing **N twice** opens the hub's feedback window (`HubSDK.installFeedback`; 
 - **Pause.** Local play freezes: the adapter sets `app.frozen`, and while it is set `main.js` runs no sim step and reads no menu or pad input. `app.paused`, the pause menu and the screen are not touched, so closing the window restores exactly what was there (still paused, still in the menu, or playing). Host, guest and server (banked) play return `false`: the match keeps running, the window says so, and no server hold is taken.
 - **Keys.** The SDK swallows key events in a window capture listener while the window is open, and the N key always. The game has no capture listeners of its own. Held keys are dropped (`Input.keys.clear()`) when the window opens and closes. Typing N in the join dialog's fields works as usual.
 - **Context.** Stage (`01 Tidebreak Marina`), mode and role, the local player's position, character, weapon, health, lives, score and combo, the stage clock (`snap.t / 60`), and extras: screen, section (`play` / `clear` / ...), camera progress, waves done (local and host only, where this page runs the sim), boss name, phase and health, player and human counts, God Mode, and the content fingerprint. It reads the snapshot `drawGame` last drew (`app.view`), so every role reports the same way.
-- **Version.** `0.1.0+<first 8 of the content fingerprint>`.
+- **Version.** `0.1.0+<first 8 of the content fingerprint>`, read for each note, because `net-hub.js`, which has the fingerprint, loads after the window is installed. A note sent before that says `0.1.0`.
 - **Screenshot.** The whole page as the player sees it, taken before the window appears. The adapter names the `#game` canvas, which the SDK copies directly; the title, lobby, HUD and pause menu are drawn on that canvas. Since SDK 0.7.2 the SDK also draws the page's HTML over it, which here is the JOIN ONLINE dialog and the crash panel. Before 0.7.2 only the canvas was copied, so a report sent with the join dialog open showed only the game behind it. The Google Fonts `<link>` in `index.html` carries `crossorigin="anonymous"` so Press Start 2P is drawn in the screenshot instead of a system font. `overlay` is left at its default (on). SDK 0.7.1's additive `tickets` field on `reportEvent` is not used here (the Marina Anchor pays no Tickets).
 - **Errors.** The crash guard's distinct errors (`CrashGuard.onCrash`), newest last, up to ten.
 - **Breadcrumbs.** `role_change`, `stage_start`, `wave_start`, `boss_start`, `boss_phase`, `player_down`, `stage_clear` and `run_end`, noted by `main.js` from the snapshot being drawn.

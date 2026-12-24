@@ -525,7 +525,7 @@ async function main() {
   assert.strictEqual(account.state.balance, 7);
   assert.strictEqual(calls.earn + calls.event + calls.score, 0);
   // A failing report never throws into the game loop: without an answer it waits, a final no is null.
-  assert.deepStrictEqual({ ...await account.reportStageClear(0, false, 'run-lost') }, { waits: 'answer', had: false });
+  assert.deepStrictEqual({ ...await account.reportStageClear(0, false, 'run-lost') }, { waits: 'The hub did not answer.', had: false });
   assert.strictEqual(await account.reportStageClear(0, false, 'run-fail'), null);
   assert.strictEqual(calls.event, 2);
   assert.strictEqual(calls.earn + calls.score, 0);

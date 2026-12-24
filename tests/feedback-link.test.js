@@ -140,6 +140,11 @@ for (const role of ['host', 'guest', 'banked']) {
   assert.strictEqual(calls.options.title, 'Sproto Coop Battle');
   assert.strictEqual(calls.options.theme.radius, '0');
   assert.ok(calls.options.theme.font.includes('Press Start 2P'));
+  // The SDK reads the version for each note. net-hub.js, which has the fingerprint, comes after the install.
+  assert.strictEqual(calls.options.version, pkg.version);
+  globalThis.NetHub = { FINGERPRINT: 'f8705ec4b68e5643e7ce' };
+  assert.strictEqual(calls.options.version, pkg.version + '+f8705ec4');
+  delete globalThis.NetHub;
   assert.deepStrictEqual(calls.crumbs, [['stage_start', { stage: 1 }]]);
   fb.breadcrumb('boss_start', { stage: 1, phase: 1 });
   assert.strictEqual(calls.crumbs.length, 2);

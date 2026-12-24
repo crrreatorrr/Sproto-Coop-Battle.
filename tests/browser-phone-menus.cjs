@@ -421,13 +421,13 @@ async function dialog(browser, url) {
       await onScreen(p, 'title');
     }
     // A page the phone threw away during a server match: the dialog has the code again, and keeps it
-    // when JOIN comes before the hub has signed the player in.
+    // when JOIN finds nobody signed in.
     await app(page, () => sessionStorage.setItem('sproto-coop-battle.room.v1', JSON.stringify({ role: 'banked', code: 'ABCDEFGHJKMN', name: '', link: '', at: Date.now() })));
     await page.reload();
     await until(page, () => window.SprotoApp && SprotoApp.screen === 'join');
     await tapField(p, SUBMIT);
     await until(page, () => !document.getElementById('joinError').hidden);
-    assert.match(await page.textContent('#joinError'), /not signed in/i);
+    assert.match(await page.textContent('#joinError'), /^(No hub session on this page|Not signed in to the hub yet)\./);
     assert.strictEqual(await app(page, () => SprotoApp.screen + document.getElementById('code').value), 'joinABCDEFGHJKMN', 'the dialog keeps the code');
     await dialogFits(p, size + '-hub-early', { x: 0, y: 0, w, h });
     await p.close();
