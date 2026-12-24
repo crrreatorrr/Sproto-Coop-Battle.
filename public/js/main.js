@@ -17,7 +17,7 @@ const F = window.CoopFeedback || null;
 const crumb = (type, data) => { if (F) F.breadcrumb(type, data); };
 
 const app = {
-  screen: 'loading', role: 'local', net: null, myId: 0, code: '', msg: '', msgT: 0,
+  screen: 'loading', role: 'local', net: null, myId: 0, code: '', msg: '', msgT: 0, msgNext: [],
   slots: [], sim: null, snap: null, prevSnap: null, snapAt: 0, snapGap: 33,
   roster: null,
   menu: 0, stageSel: 0, remote: Net.remoteInputs(), guestNames: {}, guests: Net.guestBook(), lobbyDirty: true, paused: false, acc: 0, last: 0, sendTick: 0, pendingEv: [], t: 0,
@@ -55,6 +55,8 @@ const MENU = (window.SPROTO_OFFLINE ? ['LOCAL PLAY'] : ['LOCAL PLAY', 'HOST ONLI
 const fname = fid => M.fighters[fid].name;
 // msgT counts 60ths of a second, whatever the screen's refresh rate.
 function toast(s) { app.msg = s; app.msgT = 240; say(s); }
+// After the message on screen, not in its place; its sound comes with it.
+function toastNext(s, sound) { if (app.msgT > 0 && app.msg) app.msgNext.push([s, sound]); else { toast(s); if (sound) sfx(sound); } }
 // Canvas text a screen reader should hear: messages, briefing pages and cutscene cards.
 const liveText = document.getElementById('live');
 function say(s) { if (liveText && liveText.textContent !== s) liveText.textContent = s; }
@@ -161,8 +163,17 @@ function stageClear(stageIdx, god, players) {
   latchKill(stageIdx, players);
   if (app.killLatch.out) return;
   try {
-    hub.reportStageClear(stageIdx, !!god, app.runId).then(r => { if (r && r.granted === 'marina_anchor') { toast('Relic: Marina Anchor'); sfx('reward'); } });
+    hub.reportStageClear(stageIdx, !!god, app.runId).then(r => {
+      if (r && r.granted === 'marina_anchor') sayEarned(hub, ['marina_anchor']);
+      else if (r && r.waits && !r.had) toastNext(r.waits === 'session' ? 'Your Marina Anchor is saved. Sign in to receive it.' : 'The hub did not answer. Your Marina Anchor is saved and will be sent again.');
+      else if (!r && stageIdx === 0 && hub.state.kind === 'offline' && hub.canSignIn()) toastNext('Sign in to earn the Marina Anchor.');
+    });
   } catch (err) { console.warn('[hub] stage clear report failed', err); }
+}
+// "You earned X. Use it in …" in the hub's words; an older hub has none, and the Relic's name must do.
+function sayEarned(hub, granted) {
+  let said = false;
+  hub.announceEarned(({ text }) => { said = true; toastNext(text, 'reward'); }, granted).then(() => { if (granted && !said) toastNext('Relic: Marina Anchor', 'reward'); });
 }
 
 // ---------- canvas sizing and full screen ----------
@@ -1809,6 +1820,9 @@ function noteProgress(snap, mine) {
     if (res.newBest) { app.progress.update(d => (res = P.recordRun(d, sum, god)).data); sfx('new_best'); }
     app.summary = { sum, res };
   }
+  // In a server match the hub's server gives the Marina Anchor. This page only asks what it gave.
+  if (app.role !== 'banked' || snap.mode !== 'clear') app.askedEarned = false;
+  else if (!app.askedEarned) { app.askedEarned = true; if (snap.si === 0 && hubSession()) sayEarned(hubSession()); }
   // One completed stage advances the account's weapon access for every class.
   if (snap.mode === 'clear' && !app.godSeen && (app.role !== 'guest' || guestEarned(snap.si)) && mine.some(i => snap.players[i] && snap.players[i].st !== 'dead')) {
     const clear = P.clearStage(app.progress.get(), snap.si + 1);
@@ -2189,6 +2203,7 @@ function frameStep(now) {
   if (app.items) CoopItems.draw(g, app, itemsUI);
   if ((app.panel = hubPanel())) drawLinkPanel(app.panel);
   if (app.confirmMain) drawConfirm(app.confirmMain === 'signin' ? 'LEAVE THIS ' + (runLive() ? 'RUN' : 'ROOM') + ' TO SIGN IN?' : 'LEAVE THE RUN FOR THE MAIN MENU?', confirmLeave, () => { app.confirmMain = false; sfx('back'); });
+  if (app.msgT <= 0 && app.msgNext.length) toastNext(...app.msgNext.shift());
   if (app.msgT > 0) {
     app.msgT -= dt * 60 / 1000;
     const clear = !app.radio && !app.controls && !app.items && !app.roster; // the pause menu leaves the top edge free

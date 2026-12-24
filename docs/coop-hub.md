@@ -116,14 +116,27 @@ Exit closes the practice socket, the audio context, and the page listeners, then
 
 Local play and the old relay are practice. The lobby says `PRACTICE — NO TICKETS`. Room messages stay `economy: "none"`. This client does not call `earnTickets` or `submitScore`, and its only `reportEvent` is the Marina Anchor report below. Banked writes from this page are 0.
 
-## Marina Anchor Relic (SDK 0.6.4)
+## Marina Anchor Relic (SDK 0.6.4, told and kept since 0.17)
 
 Clearing stage 1 (Tidebreak Marina, boss `01-marina-bront`, `stageIdx` 0) grants the `marina_anchor` Relic. God Mode counts, and so does a run started on stage 1 from stage select. It pays no Tickets and does not count toward the Four Lights.
 
 - Banked runs (the hub's `sproto_coop` match) are granted on the server. `net-hub.js` reports nothing.
 - Local, hosted and relay-guest runs report from the page. When the sim's `'clear'` event fires with `stageIdx` 0, `main.js` calls `CoopHub.session.reportStageClear(stageIdx, godMode, runId)`, which sends `reportEvent('coop.stage_clear', { stage: 1, godMode }, 'coop.stage_clear:1:<runId>')` once per run. The host and local roles watch `sim.events` in `hostStep`. A relay guest watches the snapshot's `ev` list with `si` 0 and `god` from the same snapshot, so each hub account on its own device earns its own Relic.
 - Nothing is sent unless the hub opened the page (a redeemed `#t=` ticket or the saved hub session) and this device has a human in the run, so standalone play and runs without a human on this device report nothing. The run id is new for each `startGame` (local, host) and each run a guest enters (the relay passes on the host's run number, so this also holds for a guest that was away between two runs), so the key is unique per run and its body never changes.
-- A failed report is logged and resolves `null`. It never throws into the game loop. A first grant shows the toast `Relic: Marina Anchor`.
+- The report never throws into the game loop. What the player reads comes after the message already on the screen (`toastNext`), so "stage unlocked" stays:
+
+| What happened | `reportStageClear` resolves | The player reads |
+|---|---|---|
+| The hub gave the Relic | `{ granted: 'marina_anchor' }` | The hub's "You earned Marina Anchor. Use it in …" (`announceEarned`). An older hub: `Relic: Marina Anchor` |
+| Owned before | the answer without `granted` | Nothing |
+| No answer: lost connection, timeout, HTTP error | `{ waits: 'answer', had }` | "The hub did not answer. Your Marina Anchor is saved and will be sent again." |
+| The session is over (`details.queued`) | `{ waits: 'session', had }` | "Your Marina Anchor is saved. Sign in to receive it." |
+| A final no from the hub | `null` | Nothing; it is logged |
+| Opened on its own, or loaded after a sign-out | `null`; nothing is sent or stored | "Sign in to earn the Marina Anchor." |
+
+- `had` is true when the player owns the Relic already; then nothing is said about waiting. The SDK's outbox keeps what waits, under the same key, and sends it when the player's next session starts. The game stores nothing itself, and a stage 1 clear from before the sign-in does not give the Relic.
+- In a banked run the page only reads: at the clear of stage 1 it calls `announceEarned` without a list, which asks the hub 2 and 6 seconds later what the account got. Guests win nothing there, so nothing is asked for them.
+- Tests: `tests/anchor.test.js` (what is sent and kept) and `tests/browser-anchor.cjs` (what the player reads).
 
 ## Feedback window (SDK 0.7.0, screenshot fixed in 0.7.2)
 

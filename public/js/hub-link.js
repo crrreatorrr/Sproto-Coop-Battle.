@@ -162,6 +162,9 @@
     var loc = deps.location || root.location || { protocol: 'https:', hostname: '', hash: '', search: '' };
     var config = deps.config || root.SPROTO_COOP_HUB || {};
     var sdk = deps.sdk || null;
+    var lib = null; // the loaded HubSDK, for its helpers
+    var started = null; // what init() said about the player of this session
+    var anchored = false; // the hub answered a clear of this session: the Relic is granted now, or was before
     var tabId = deps.tabId || ('tab-' + Math.random().toString(36).slice(2));
     var listeners = [];
     var pending = null;
@@ -300,6 +303,7 @@
     }
 
     function adoptLive(live, profile) {
+      visited = true;
       if (profile && profile.serverTime === 0) {
         state.generation += 1;
         state.balanceJob = null;
@@ -325,6 +329,8 @@
       state.label = username || 'GUEST';
       state.items = !!(sdk && sdk.supports && sdk.supports('items.v1'));
       state.worn = (profile && profile.worn) || null;
+      started = profile || null;
+      anchored = false;
       state.matureOk = !!(account && account.matureOk);
       state.message = state.ticketError ? ticketMessage(state.ticketError) : '';
       state.playable = true;
@@ -475,6 +481,7 @@
     }
 
     function openSdk(HubSDK) {
+      lib = HubSDK;
       var serverKey = config.serverKey || '';
       // Local play only: a release build empties devServerKey.
       if (!serverKey && isLoopback(pageOf(loc).hostname)) serverKey = config.devServerKey || '';
@@ -620,8 +627,19 @@
     // It reports at most once per run id, and only when the hub opened this page (a redeemed ticket
     // or the saved hub session); standalone play does nothing. The key is unique per run and the body
     // is fixed for it, so a retry is idempotent. It never throws or rejects: errors resolve null.
+    // A clear after the session ended still goes to the SDK, which keeps it for this player's next
+    // session, but not on a page that loaded after it: nobody is known there. What waits on this device resolves { waits: 'session' } or, when the hub gave no
+    // answer, { waits: 'answer' }; `had` says that the player owns the Relic already.
     // Banked runs do not call it; the hub's server grants the Relic for them.
-    var reportedRuns = {};
+    var reportedRuns = {}, visited = false; // visited: this page had a session
+    function hasAnchor() {
+      return anchored || (!!started && (started.relics || []).indexOf('marina_anchor') >= 0);
+    }
+    // The SDK keeps a report until the hub gives a final answer. A lost connection is a plain error
+    // without a code; an HTTP error or a retryable code is no answer either.
+    function unanswered(err) {
+      return !!err && (!err.code || err.status !== undefined || err.retryable === true);
+    }
     function warnReport(err) {
       try { if (root.console) root.console.warn('[hub] stage clear report failed', (err && (err.code || err.message)) || String(err)); } catch (e) { /* no console */ }
     }
@@ -630,17 +648,18 @@
         var run = String(runId || '');
         if (stageIdx !== 0 || !run || state.left) return Promise.resolve(null);
         if (reportedRuns[run]) return reportedRuns[run];
-        if (state.kind !== 'account' && state.kind !== 'guest') return Promise.resolve(null);
-        if (!sdk || !readLive()) return Promise.resolve(null);
+        if (!sdk || (state.ended ? !visited : ['account', 'guest', 'error'].indexOf(state.kind) < 0 || !readLive())) return Promise.resolve(null);
         var body = { stage: 1, godMode: godMode === true };
         var key = 'coop.stage_clear:1:' + run;
         var job = Promise.resolve().then(function () {
           return sdk.reportEvent('coop.stage_clear', body, key);
         }).then(function (result) {
+          anchored = true;
           return result && typeof result === 'object' ? result : {};
         }, function (err) {
           warnReport(err);
-          return null;
+          var waits = err && err.details && err.details.queued ? 'session' : unanswered(err) ? 'answer' : '';
+          return waits ? { waits: waits, had: hasAnchor() } : null;
         });
         reportedRuns[run] = job;
         return job;
@@ -648,6 +667,14 @@
         warnReport(err);
         return Promise.resolve(null);
       }
+    }
+
+    // The SDK's "You earned X. Use it in …", through show({ def, text }). `granted`: what a report just
+    // gave. Without it the hub is asked a little later what its own server gave after a match. Resolves
+    // false when this hub or SDK cannot say it.
+    function announceEarned(show, granted) {
+      if (!lib || !lib.announceEarned || !sdk || !started || !state.items) return Promise.resolve(false);
+      return lib.announceEarned(sdk, started, show, granted).then(function () { return true; }, function () { return false; });
     }
 
     function connect() {
@@ -680,6 +707,7 @@
       leave: leave,
       openRealtime: openRealtime,
       reportStageClear: reportStageClear,
+      announceEarned: announceEarned,
       signIn: signIn,
       canSignIn: canSignIn,
       answerImport: answerImport,

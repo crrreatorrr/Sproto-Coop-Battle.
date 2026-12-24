@@ -479,7 +479,7 @@ async function main() {
       return box.promise;
     },
     earnTickets: () => { calls.earn += 1; return Promise.reject(new Error('no earn')); },
-    reportEvent: () => { calls.event += 1; return Promise.reject(new Error('no event')); },
+    reportEvent: () => { calls.event += 1; return Promise.reject(calls.event > 1 ? Object.assign(new Error('no event'), { code: 'invalid_event' }) : new TypeError('Failed to fetch')); },
     submitScore: () => { calls.score += 1; return Promise.reject(new Error('no score')); },
     exit: () => { calls.exit += 1; },
   };
@@ -524,9 +524,10 @@ async function main() {
   await account.refreshBalance();
   assert.strictEqual(account.state.balance, 7);
   assert.strictEqual(calls.earn + calls.event + calls.score, 0);
-  // A failing report resolves null and never throws into the game loop.
+  // A failing report never throws into the game loop: without an answer it waits, a final no is null.
+  assert.deepStrictEqual({ ...await account.reportStageClear(0, false, 'run-lost') }, { waits: 'answer', had: false });
   assert.strictEqual(await account.reportStageClear(0, false, 'run-fail'), null);
-  assert.strictEqual(calls.event, 1);
+  assert.strictEqual(calls.event, 2);
   assert.strictEqual(calls.earn + calls.score, 0);
 
   // A hub guest: Nakama names a device login with ten random letters. It is not an account name.
