@@ -42,6 +42,7 @@ const app = {
   controls: null, // controller settings while open: { dev, screen, tab, row, cap, msg }
   confirmMain: false, // "leave the run for the main menu?" over the pause menu; 'signin': to sign in
   panel: null, panelSel: 0, panelAt: 0, endedSeen: '', // the hub's question on screen (hubPanel)
+  items: null, // the ITEMS screen while open: { dev, screen, sel } (items-panel.js)
   fsCalls: 0, mouseAt: -Infinity,
 };
 function defaultSlots() {
@@ -196,7 +197,13 @@ document.addEventListener('fullscreenchange', () => { if (!document.fullscreenEl
 // Items every menu shares, after its own. SIGN IN comes last: it may appear while a menu is open.
 const sharedItems = () => ['CONTROLLER SETTINGS'].concat(fsAvail() ? [fsLabel()] : []);
 const hubSession = () => (window.CoopHub && window.CoopHub.session) || null;
-const hubItems = () => (hubSession() && hubSession().canSignIn() ? ['SIGN IN'] : []);
+// ITEMS also for a player without a session, whom it asks to sign in; not on a hub that has none.
+function hubItems() {
+  const s = hubSession(), sign = s && s.canSignIn();
+  if (!s || !s.state.ready) return [];
+  const live = s.state.kind === 'account' || s.state.kind === 'guest';
+  return (live ? s.state.items : sign) ? ['ITEMS'].concat(sign ? ['SIGN IN'] : []) : sign ? ['SIGN IN'] : [];
+}
 const titleItems = () => MENU.concat(['SETTINGS'], sharedItems(), hubItems());
 
 // ---------- mouse ----------
@@ -739,7 +746,7 @@ function rejoinServer() {
 // from before the sign-in. The words are the SDK's, the same in every game.
 function hubPanel() {
   const s = hubSession() && hubSession().state;
-  if (!s || app.cutOff || app.hub.confirming || app.confirmMain || app.pauseMenu || app.radio || app.controls || app.roster || !['title', 'lobby', 'stages'].includes(app.screen)) return null;
+  if (!s || app.cutOff || app.hub.confirming || app.confirmMain || menuUp() || app.roster || !['title', 'lobby', 'stages'].includes(app.screen)) return null;
   if (s.ended && app.endedSeen !== s.ended) return { title: 'SIGN IN AGAIN?', text: window.HubSDK.SESSION_ENDED_TEXT[s.ended], actions: ['signin', 'later'], long: true };
   if (!s.offer) return null;
   return { title: 'ADD YOUR PROGRESS?', text: window.HubSDK.IMPORT_TEXT.question(s.offer), actions: ['add', 'notmine', 'later'], first: 2, long: true };
@@ -832,7 +839,7 @@ function orphanPauseMenu() {
   I.setMuted(m.dev, false);
   m.dev = 'keys';
   for (const d of KEY_DEVS) I.setMuted(d, true);
-  app.controls = null; app.radio = null;
+  app.controls = null; app.radio = null; app.items = null;
 }
 function takePauseMenu(d) {
   const m = app.pauseMenu;
@@ -1004,6 +1011,8 @@ function localDevicesInput() {
   const menu = app.pauseMenu;
   if (menu && app.screen !== menu.screen) closePauseMenu();
   else if (menu && menu.dev !== 'keys' && devs.indexOf(menu.dev) < 0) { if (app.paused) orphanPauseMenu(); else closePauseMenu(); }
+  if (app.items && (app.screen !== app.items.screen || (app.items.dev !== 'keys' && !devs.includes(app.items.dev)))) app.items = null;
+  if (app.items) { for (const d of devs) if (app.items && menuDevs(app.items.dev).includes(d)) CoopItems.input(app, itemsUI, I.pressed(d)); return; }
   if (app.controls && app.screen !== app.controls.screen) app.controls = null;
   if (app.controls) { controlsInput(devs); return; }
   if (app.radio && (app.screen!==app.radio.screen || (app.radio.dev!=='keys' && !devs.includes(app.radio.dev)))) app.radio=null;
@@ -1164,7 +1173,7 @@ function openPauseMenu(dev) {
 function closePauseMenu() {
   const m = app.pauseMenu;
   if (!m) return;
-  app.pauseMenu = null; app.controls = null; app.radio = null; app.confirmMain = false;
+  app.pauseMenu = null; app.controls = null; app.radio = null; app.items = null; app.confirmMain = false;
   if (m.screen === 'game') {
     if (app.role === 'local') app.paused = false;
     else if (m.held && app.role === 'banked' && app.authority && app.authority.view().held) app.authority.toggleHold();
@@ -1198,6 +1207,7 @@ function pauseMenuChoose(item) {
   else if (item.startsWith('GOD MODE')) { toggleGod(); sfx('toggle'); }
   else if (item === 'MAIN MENU') toMainMenu(false);
   else if (item === 'SIGN IN') signIn();
+  else if (item === 'ITEMS') openItems(app.pauseMenu.dev);
   else if (item === 'RETURN TO BAR') { closePauseMenu(); requestHubReturn(runLive()); }
 }
 // YES to the question over the pause menu.
@@ -1227,6 +1237,14 @@ function openControls(dev, from) {
   sfx('open');
 }
 function closeControls() { app.controls = null; sfx('back'); }
+// A menu over the screen, which the touch controls, messages and the like make way for.
+const menuUp = () => !!(app.pauseMenu || app.radio || app.controls || app.items);
+const loadItems = () => loadGameScript('items-panel', 'CoopItems');
+function openItems(dev) {
+  const from = app.screen, menu = app.pauseMenu; // the player may have gone on, back into the fight too, before the script is here
+  loadItems().then(() => { if (app.screen === from && app.pauseMenu === menu && !app.items && !app.radio && !app.controls && !app.confirmMain) CoopItems.open(app, dev); }, () => { toast('Could not load your items. Try again.'); sfx('error'); });
+}
+const itemsUI = { hit, modal, toast, sfx, mySeats: () => mySeats(), signIn: () => { app.items = null; signIn(); }, close: () => { app.items = null; sfx('back'); } };
 function openRadio(dev) {
   app.radio = { dev, screen: app.screen, sel: 0, pad: I.isPad(dev) ? Number(dev.slice(2)) : 0 };
   sfx('open');
@@ -1450,6 +1468,7 @@ function chooseMenu(k, dev) {
   if (item === 'SETTINGS') { openRadio(I.isPad(dev) ? dev : 'keys'); return; }
   if (item === 'RETURN TO BAR') { requestHubReturn(false); return; }
   if (item === 'SIGN IN') { sfx('confirm'); signIn(true); return; }
+  if (item === 'ITEMS') { sfx('confirm'); openItems(I.isPad(dev) ? dev : 'keys'); return; }
   if (item === 'CONTROLLER SETTINGS') { openControls('any', dev); return; }
   if (item && item.startsWith('FULL SCREEN')) { toggleFullscreen(); return; }
   if (item === 'LOCAL PLAY') { dropLink(); app.role = 'local'; app.screen = 'lobby'; app.slots = defaultSlots(); claimSlot('local', 0, dev); noteLobby(); }
@@ -1616,7 +1635,7 @@ let lastNine = -Infinity;
 // FULL SCREEN picked with a key: toggled here, inside the key's own handler, because browsers
 // only grant full screen to a user gesture. The key is swallowed so the frame does not act on it.
 function fsKey(e) {
-  if (e.repeat || app.frozen || app.hub.confirming || app.confirmMain || app.panel || app.controls) return false;
+  if (e.repeat || app.frozen || app.hub.confirming || app.confirmMain || app.panel || app.items || app.controls) return false;
   const m = app.pauseMenu;
   const item = app.radio ? radioItems()[app.radio.sel] : m ? (m.dev === 'keys' ? pauseMenuItems()[m.sel] : '') : app.screen === 'title' ? titleItems()[app.menu] : '';
   if (!item || !item.startsWith('FULL SCREEN')) return false;
@@ -1635,6 +1654,7 @@ function onKeyDown(e) {
   if (fsKey(e)) return;
   // In browser full screen Esc belongs to the browser: it leaves full screen and does nothing else.
   if (e.code === 'Escape' && (document.fullscreenElement || performance.now() - fsLeftAt < 500)) return;
+  if (app.items) { if (e.code === 'Escape' && !e.repeat) itemsUI.close(); if (e.code === 'Tab') e.preventDefault(); return; }
   if (app.controls) { if (e.code === 'Escape' && !e.repeat) closeControls(); if (e.code === 'Tab') e.preventDefault(); return; }
   if (app.radio && (e.code==='Escape' || e.code==='KeyP')) { if(!e.repeat) closeRadio(); return; }
   if (app.screen==='title' && e.code==='Tab' && !app.controls) return;
@@ -1824,7 +1844,7 @@ function drawGame() {
   // Sound reads the drawn view in every role; a banked match sends no sim events (events: false).
   snd('snapshot', snap, banked ? BANKED_SOUND : LIVE_SOUND);
   const v = GAME_VIEW;
-  v.mode = snap.mode; v.paused = !!(app.paused || app.pauseMenu || app.radio || app.controls); v.snap = snap; v.mine = mine; v.cut = !!cut; v.finale = !!cut && snap.mode === 'victory';
+  v.mode = snap.mode; v.paused = !!app.paused || menuUp(); v.snap = snap; v.mine = mine; v.cut = !!cut; v.finale = !!cut && snap.mode === 'victory';
   snd('scene', v);
   noteProgress(snap, mine);
   // Banked weapon tiers are the server's: name a raise when this account's seat reports one.
@@ -1836,7 +1856,7 @@ function drawGame() {
     if (tier) app.bankedTier = tier;
   } else app.bankedTier = 0;
   // The orbit card stands in for the STAGE CLEAR! banner, which shows once the card is gone.
-  R.drawWorld(g, snap, { local: mine, noBanner: over || !!(app.storyView && app.storyView.orbit) });
+  R.drawWorld(g, snap, { local: mine, look: window.CoopItems ? CoopItems.look(mine[0]) : null, noBanner: over || !!(app.storyView && app.storyView.orbit) });
   drawStoryFx(snap, over, cut);
   if (over && !cut) {
     let why = String((snap.banner && snap.banner.sub) || '').replace(' · press START', '');
@@ -1995,7 +2015,7 @@ function drawRadioSettings() {
 
 // A small MENU box for the mouse (and a reminder of the keys) on the lobby, stage select and runs.
 function drawMenuButton() {
-  if (app.pauseMenu || app.controls || app.roster || MENU_SCREENS.indexOf(app.screen) < 0) return;
+  if (menuUp() || app.roster || MENU_SCREENS.indexOf(app.screen) < 0) return;
   const game = app.screen === 'game';
   if (PH.touch() && (game || PH.compact())) {
     // The touch controls have their own MENU button during a run; this one is for before and after.
@@ -2111,7 +2131,11 @@ function frameStep(now) {
     app.netHubLoading = true;
     loadNetHub().catch(() => {}); // the hub buttons retry
   }
-  if (app.screen !== 'game') { seen.run = false; app.summary = null; app.godSeen = false; MENU_VIEW.screen = app.screen; MENU_VIEW.paused = !!(app.pauseMenu || app.radio || app.controls); snd('scene', MENU_VIEW); }
+  if (app.booted && !app.itemsLoading && !window.CoopItems && hubSession() && Object.keys(hubSession().state.worn || {}).length) {
+    app.itemsLoading = true;
+    loadItems().catch(() => {}); // without it the game shows no looks
+  }
+  if (app.screen !== 'game') { seen.run = false; app.summary = null; app.godSeen = false; MENU_VIEW.screen = app.screen; MENU_VIEW.paused = menuUp(); snd('scene', MENU_VIEW); }
   // The feedback window is open over local play: the game holds still and reads no input.
   if (app.frozen) { /* frozen */ }
   else if (app.screen === 'join') joinPadInput();
@@ -2154,7 +2178,7 @@ function frameStep(now) {
   else if (app.screen === 'lobby') drawLobby();
   else if (app.screen === 'stages') drawStages();
   else if (app.screen === 'game') drawGame();
-  if (!app.controls && (app.screen==='game' || app.hub.kind==='account' || app.hub.kind==='guest')) drawHubStatus();
+  if (!app.controls && !app.items && (app.screen==='game' || app.hub.kind==='account' || app.hub.kind==='guest')) drawHubStatus();
   const cut = linkPanel(now);
   app.cutOff = !!cut;
   if (cut) drawLinkPanel(cut); else { if (!app.panel) saidPanel = ''; drawMenuButton(); }
@@ -2162,11 +2186,12 @@ function frameStep(now) {
   if (app.pauseMenu) drawPauseMenu();
   if (app.radio) drawRadioSettings();
   if (app.controls) drawControls();
+  if (app.items) CoopItems.draw(g, app, itemsUI);
   if ((app.panel = hubPanel())) drawLinkPanel(app.panel);
   if (app.confirmMain) drawConfirm(app.confirmMain === 'signin' ? 'LEAVE THIS ' + (runLive() ? 'RUN' : 'ROOM') + ' TO SIGN IN?' : 'LEAVE THE RUN FOR THE MAIN MENU?', confirmLeave, () => { app.confirmMain = false; sfx('back'); });
   if (app.msgT > 0) {
     app.msgT -= dt * 60 / 1000;
-    const clear = !app.radio && !app.controls && !app.roster; // the pause menu leaves the top edge free
+    const clear = !app.radio && !app.controls && !app.items && !app.roster; // the pause menu leaves the top edge free
     if (cut) { /* its panel says what is going on */ }
     else if (PH.compact()) {
       // Clear of the buttons on every screen; in a run between the two thumbs.
@@ -2193,7 +2218,7 @@ const ABILITY = { mage: 'ORB', healer: 'MEND', ranged: 'SHOT' };
 function syncPhone(now, dt) {
   const snap = app.screen === 'game' ? app.view : null;
   const over = !!snap && (snap.mode === 'gameover' || snap.mode === 'victory');
-  const covered = !!(app.pauseMenu || app.radio || app.controls || app.confirmMain || app.hub.confirming || app.frozen || app.cutOff);
+  const covered = !!(menuUp() || app.confirmMain || app.hub.confirming || app.frozen || app.cutOff);
   const seat = snap ? slotOf(ownerId(), 'k1') : -1;
   const player = (snap && snap.players.find(p => p.s === seat)) || null;
   const choosing = app.screen === 'lobby' || app.screen === 'stages';
@@ -2216,7 +2241,7 @@ function bankedPayLine() {
 }
 function drawHubStatus() {
   const h = app.hub;
-  const who = (h.kind === 'account' ? 'ACCOUNT ' + h.label : h.kind === 'guest' ? 'GUEST' : h.kind === 'error' ? 'HUB ERROR' : 'OFFLINE') + (h.ended === 'saved' ? ' (ENDED)' : '');
+  const who = (h.kind === 'account' ? 'ACCOUNT ' + h.label : h.kind === 'guest' ? 'GUEST' : h.kind === 'error' ? 'HUB ERROR' : 'OFFLINE') + (h.ended === 'saved' ? ' (ENDED)' : '') + (window.CoopItems && CoopItems.title() ? ' · ' + CoopItems.title().toUpperCase() : '');
   const bal = (h.kind === 'account' || h.kind === 'guest') && typeof h.balance === 'number' ? '   TICKETS ' + h.balance : '';
   const mode = app.role === 'banked' ? '   ·   ' + bankedPayLine() : '   ·   PRACTICE';
   if (PH.compact()) {

@@ -1415,6 +1415,7 @@ function drawBanner(g, snap) {
   g.globalAlpha = 1;
 }
 
+// opts.look: what one of them wears from the hub (items-panel.js), { s, weapon, robe, pet }.
 // opts.local: slots played on this device (they get a marker). opts.noBanner: the caller draws
 // its own end-of-run panel instead of the banner.
 function drawWorld(g, snap, opts) {
@@ -1436,6 +1437,8 @@ function drawWorld(g, snap, opts) {
     g.fillStyle = `rgba(10,7,25,${0.38 * focus})`;
     g.fillRect(0, 0, W, H);
   }
+  const look = opts && opts.look, wearer = look && snap.players.find(p => p.s === look.s);
+  if (look && look.pet && wearer) look.pet(g, snap, wearer, camX, FLOOR_TOP);
   const list = [];
   for (const it of snap.items) list.push({ y: it.y - (it.k === 'ufo' ? 0.5 : 0), d: () => drawItem(g, it, camX, snap.t) });
   // Downed players are drawn first so standing teammates appear over them while reviving.
@@ -1448,7 +1451,7 @@ function drawWorld(g, snap, opts) {
       if (p.st === 'ufo') { drawUfo(g, p, sx, sy - p.z - 6); }
       else {
         const blink = p.inv > 0 && p.st !== 'attack' && Math.floor(p.inv / 3) % 2;
-        drawFighter(g, p, sx, sy - p.z, variantOf(snap, p), S.WEAPONS[p.w].id, S.WEAPONS[p.w], blink ? 0.45 : 1, true);
+        drawFighter(g, p, sx, sy - p.z, variantOf(snap, p), S.WEAPONS[p.w].id, S.WEAPONS[p.w], blink ? 0.45 : 1, true, p === wearer ? look : null);
       }
       const tagY = sy - p.z - (p.st === 'ufo' ? 60 : 72);
       text(g, 'P' + (p.s + 1), sx, tagY, 6, S.SLOT_COLORS[p.s], 'center');

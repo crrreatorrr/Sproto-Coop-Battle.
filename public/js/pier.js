@@ -146,6 +146,7 @@
       ['SETTINGS', 12, 92],
       ['CONTROLLER SETTINGS', 109, 94],
       ['FULL SCREEN', 208, 106],
+      ['ITEMS', 318, 88],
       ['SIGN IN', 410, 91],
       ['RETURN TO BAR', 505, 123]
     ];
@@ -577,7 +578,7 @@
     tap(g, ui, 472, 286, 64, 48, 'ROOM', pick('HUB ROOM'), { label: 'HUB ROOM' });
     tap(g, ui, 540, 286, 64, 48, 'JOIN', pick('JOIN HUB'), { label: 'JOIN HUB' });
     // CONTROLLER SETTINGS is a row of SETTINGS here.
-    const tools = ['SETTINGS', 'SIGN IN', 'FULL SCREEN', 'RETURN TO BAR'].filter((key) => at(key) >= 0),
+    const tools = ['SETTINGS', 'ITEMS', 'SIGN IN', 'FULL SCREEN', 'RETURN TO BAR'].filter((key) => at(key) >= 0),
       w = Math.floor(376 / tools.length);
     tools.forEach((key, i) => tap(g, ui, 262 + i * w, 6, w - 4, 46, key, pick(key), { label: items[at(key)], lines: 2 }));
   }

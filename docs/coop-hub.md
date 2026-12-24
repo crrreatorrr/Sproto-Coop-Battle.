@@ -83,6 +83,24 @@ It is offered only on a built page whose vendored SDK can do it: `scripts/build.
 | `expired`, `superseded`, `closed` | stays attached to the player, and saves go on | goes on under the same player |
 | `signed_out` | nothing more goes to the hub. What is played stays on this device under the same player, and their next sign-in brings it to the hub. A page that loads after the sign-out is this browser's own | goes on until its connection is lost |
 
+## Items (SDK 0.17)
+
+ITEMS is in the title menu and the pause menu on a hub with `items.v1`, and for a player without a session, whom it asks to sign in. `public/js/items-panel.js` has the screen and the looks. It loads late: by the menu, or by itself for a player who already wears something. A player who went back into the fight before it was there is not interrupted. Only the player who opened the screen drives it.
+
+| Item | Slot | What this game draws |
+|---|---|---|
+| Kennel Pup (`pet_kennel_pup`) | `pet` | a small dog that runs after the Sproto, drawn on the floor before everything else |
+| Warlock Robe (`duel_warlock_robe`) | `outfit` | the fighter's own picture, dyed purple from the shoulders to the ankles; a pair has no room for it and shows none |
+| The Gavel (`pb_gavel`, 18+) | `weapon` | a gavel in place of the weapon in hand, not longer than that weapon |
+| Duelist (`fighter_duelist_title`) | `title` | text after the account's name, and on the ITEMS screen; it is chosen in the plaza |
+
+- **Only the picture changes.** The simulation, the weapon id that picks poses and swing arcs, the camera and what is sent to other players never see an item. Only the first seat of this device wears them, on this screen alone. Looks stay on in a server match.
+- **What is worn** comes with `init().worn`, so a run never waits for the inventory. Names, texts and "how to get it" come from the hub's catalog (`getInventory`). Nothing of it is stored in this game's progress.
+- **18+.** Without the account's yes (`matureOk`, from the start of the session and again with every inventory answer) an 18+ item is neither listed nor drawn.
+- **Failures.** The screen says when the hub did not answer and keeps the last list. It never shows an empty one for a failure. After the session ended it offers SIGN IN.
+- All of it is drawn in code. No picture was added.
+- Tests: `tests/items.test.js` and `tests/browser-items.cjs`, on the SDK's mock hub.
+
 ## Return
 
 Title, lobby, stage select, and a finished run (`gameover` / `victory`) return immediately. RETURN TO BAR is in every menu: the title, the pause menu, and the menu on the lobby and stage select (Tab, a pad's View, or the MENU box). A live run asks once. Attack, Enter or a second `B` confirms. Jump or Esc cancels. On a pad, A or Start confirms and B cancels. Pads reach the return from RETURN TO BAR on the title and in the pause menu (Start). The destination is the trusted hub URL plus `#from=sproto-coop-battle`:

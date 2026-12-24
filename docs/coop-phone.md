@@ -36,7 +36,7 @@ On a computer the picture stays as it was: compared with the version before, six
 
 ## The first-stage limit
 
-The phone menus are part of the startup bundle, so the build now also minifies the scripts that `main.js` and `audio.js` fetch later (`ai.js`, `party-picker.js`, `touch.js`, `audio-engine.js`, `audio-events.js`) and the page's own CSS. The first stage stays under its 3 MiB limit and the base files under their 10.25 MiB limit; neither limit changed. `npm run check:budgets` prints the measured bytes, without and with `touch.js`.
+The phone menus are part of the startup bundle, so the build now also minifies the scripts that `main.js` and `audio.js` fetch later (`ai.js`, `party-picker.js`, `items-panel.js`, `net-hub.js`, `touch.js`, `audio-engine.js`, `audio-events.js`) and the page's own CSS. The first stage stays under its 3 MiB limit and the base files under their 10.25 MiB limit; neither limit changed. `npm run check:budgets` prints the measured bytes, without and with `touch.js`.
 
 ## Coming back
 

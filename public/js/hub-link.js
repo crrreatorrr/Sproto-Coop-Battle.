@@ -190,6 +190,9 @@
       balanceJob: null,
       start: '', // how the page load began: none, resume, portal, signed_in, cancelled or refused (SDK 0.17)
       ended: '', // the session is over: 'saved' (saves go on) or 'device' (they stopped)
+      items: false, // this hub has the shared inventory (items-panel.js), what is worn here, and the 18+ answer
+      worn: null,
+      matureOk: false,
       offer: null, // progress made on this device before sign-in, to add to the account: { accountName, summary }
     };
 
@@ -320,6 +323,9 @@
       state.expiresAt = live.expiresAt || 0;
       state.kind = username ? 'account' : 'guest';
       state.label = username || 'GUEST';
+      state.items = !!(sdk && sdk.supports && sdk.supports('items.v1'));
+      state.worn = (profile && profile.worn) || null;
+      state.matureOk = !!(account && account.matureOk);
       state.message = state.ticketError ? ticketMessage(state.ticketError) : '';
       state.playable = true;
       if (state.expiresAt && now() >= state.expiresAt) {
@@ -340,6 +346,7 @@
       state.expiresAt = 0;
       state.confirming = false;
       state.offer = null;
+      state.items = false; state.worn = null; state.matureOk = false;
       state.kind = 'offline';
       state.label = 'OFFLINE';
       state.message = state.ended === 'device' ? '' // the game shows the SDK's own words

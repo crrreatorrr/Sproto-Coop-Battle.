@@ -34,6 +34,7 @@ const SYNTAX = [
   'public/js/manifest.js',
   'public/js/net.js',
   'public/js/party-picker.js',
+  'public/js/items-panel.js',
   'public/js/pier.js',
   'public/js/phone.js',
   'public/js/touch.js',
