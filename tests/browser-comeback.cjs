@@ -487,6 +487,7 @@ async function serverPart(browser, url) {
       await phone.signIn();
       await until(phone.page, () => Array.from(document.querySelectorAll('#pier-actions button')).some(b => b.textContent.trim() === 'HUB ROOM'));
       await press(phone.page, code ? 'JOIN HUB' : 'HUB ROOM');
+      if (code) await until(phone.page, () => !document.getElementById('join').hidden); // net-hub.js may still load
       if (code) await phone.page.evaluate(text => { document.getElementById('code').value = text; document.getElementById('joinForm').requestSubmit(); }, code);
       await until(phone.page, () => window.SprotoApp.code.length === 12 && window.SprotoApp.authority.view().phase === 'lobby');
       return phone;
@@ -494,11 +495,13 @@ async function serverPart(browser, url) {
 
     // The link breaks in the server room, before the first picture: this used to be a black screen.
     const a = await open('acct-ada');
+    await block(a, true); // or it is back before the panel is read
     await standin.drop('acct-ada');
     await cutOff(a.page, true);
     assert.match(await said(a.page), /RECONNECTING/);
     assert.ok((await buttons(a.page)).includes('MAIN MENU'));
     await shot(a.page, 'server-lobby-drop');
+    await block(a, false);
     await cutOff(a.page, false);
     step('a drop in a server room shows a panel, then the room again');
 
@@ -652,7 +655,8 @@ async function serverPart(browser, url) {
 
 (async () => {
   const wanted = process.argv.slice(2), parts = { guest: guestPart, seats: seatsPart, hand: handPart, local: localPart, server: serverPart };
-  relay.setLimitsForTests({ maxSocketsPerIp: 40, connectBurst: 200, connectRate: 100, joinBurst: 60, joinRate: 30 });
+  // All parts load their pages from one address at once: over 2,000 requests on a fast machine.
+  relay.setLimitsForTests({ maxSocketsPerIp: 40, connectBurst: 200, connectRate: 100, joinBurst: 60, joinRate: 30, httpBurst: 20000, httpRate: 5000 });
   await new Promise(resolve => relay.listen(0, '127.0.0.1', resolve));
   const url = 'http://127.0.0.1:' + relay.server.address().port + '/';
   const browser = await launch();
