@@ -170,7 +170,6 @@ async function server(browser, base, hub) {
 }
 
 async function main() {
-  if (!hubMock.ok('browser anchor')) return;
   const want = process.argv.slice(2), parts = { earned, waits, blocked, alone, server };
   const site = await startServer(), browser = await launch();
   try {

@@ -180,7 +180,6 @@ async function olderHub() {
 }
 
 async function main() {
-  if (!hubMock.ok('hub sign-in')) return;
   await signInAndImport();
   await savedWhileReading();
   await otherAnswers();

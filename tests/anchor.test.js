@@ -155,7 +155,7 @@ async function olderHub() {
   assert.strictEqual(await game.link.announceEarned(() => assert.fail('no catalog'), [ANCHOR]), false);
 }
 
-if (hubMock.ok('anchor')) (async () => {
+(async () => {
   for (const part of [once, godAndGuest, lostAnswer, afterTheEnd, afterSignOut, noProfile, alone, serverMatch, olderHub]) await part();
   console.log('anchor ok');
 })().catch(err => { console.error(err); process.exit(1); });

@@ -8,19 +8,19 @@ This phase is session init, Ticket balance, and return only. It does not award T
 
 | Item | Value |
 |---|---|
-| Package | `@metaverse/hub-sdk` 0.16.1 |
-| Hub commit | `b67ac08` (hub pull request 257) |
+| Package | `@metaverse/hub-sdk` 0.17.0 |
+| Hub commit | `3ef8171c` (hub pull request 275) |
 | Classic script | `vendor/hub-sdk/dist/hub-sdk.iife.js` |
 | Global | `HubSDK` |
-| IIFE sha256 | `20816f2b4334afbe63f46001575270cd7f8ce20c89f5bd84369d98b6343fe9d2` |
+| IIFE sha256 | `e00f8d989115b9421e9d7ebdd24869c24bd06a110c6425fea3603baf6a0949da` |
 | Pin | `vendor/hub-sdk/SOURCE.pin.json` |
 
-Vendored with the hub repo's `node scripts/vendor-sdk.mjs` at that commit. The page loads the file from the game origin (`vendor/hub-sdk/dist/hub-sdk.iife.js` in `dist/`). It is not loaded from a CDN. `npm run build` copies that file into `dist/` and refuses to build if the hash or pin drifts, or if the script contains an HTTP key.
+Vendored with the hub repo's `npm run vendor:sdk -- <this repo> --with-mock` at that commit. The mock hub (`dist/hub-mock.iife.js`) is for the tests and never gets into `dist/`. The page loads the file from the game origin (`vendor/hub-sdk/dist/hub-sdk.iife.js` in `dist/`). It is not loaded from a CDN. `npm run build` copies that file into `dist/` and refuses to build if the hash or pin drifts, or if the script contains an HTTP key.
 
-What this page does with 0.13 to 0.16.1 (`tests/hub-visit.test.js` plays whole visits against a stand-in hub):
+What this page does since 0.13 (`tests/hub-visit.test.js` plays whole visits against a stand-in hub):
 
 - **A ticket without an answer** (no connection, a 5xx, a timeout) comes back into the address. The page tries it once more, except after a timeout, then plays on alone and says "Reload to try again". A refused ticket is dropped. Only the SDK decides whether this tab's earlier session goes on, so a refused ticket never continues as another player.
-- **Session renewal.** The SDK renews the two hour token on a timer. A computer that slept past it renews on the next focus (`checkSession`). If the hub refuses, the visit ends with "Hub visit ended. Re-enter from the hub to save". Hub messages are shown as toasts.
+- **Session renewal.** The SDK renews the two hour token on a timer. A computer that slept past it renews on the next focus (`checkSession`). If the hub refuses, the player was signed out: see [When the session ends](#sign-in-from-the-game-sdk-017). Hub messages are shown as toasts.
 - **Saves** name the cloud version they were merged with, so an old tab cannot overwrite newer progress. This needs a hub server from 0.13 or later. RETURN TO BAR and closing the page send one last save.
 - **Rewards** are kept in memory and sent when IndexedDB is blocked or silent.
 - **Realtime heartbeat.** After 10 s without a message the SDK sends `ping`. A dead socket now reconnects like any other lost one.
@@ -169,7 +169,7 @@ Stage unlocks and the best run belong to whoever earned them. `Progress.createSt
 - **Free play** is a setting (it can be switched off again), so it is not progress. It stays on this device under `sproto-coop-settings-v1`. A browser from before this change had it inside the progress record; `Progress.loadSettings` copies it from there once.
 - **Import (SDK 0.17).** Until 0.17 device progress never reached an account. Now the game asks once, after a sign-in on the hub: "Add progress from this device to kenji? 4 stages, your best run." ADD IT merges the device's stages, cleared stages (`weaponClears`) and best run into the account, says "Adding your progress…" meanwhile and then how it went (`IMPORT_TEXT`); NOT MINE is remembered on this device; LATER asks again on the next visit, and it is chosen first. The question comes unasked, so it hears no key, button or tap for its first half second. The SDK decides when there is anything to ask (`progress.importOffer`): never for a guest, never when the cloud save could not be read, never for progress that another account took. Settings, story memory, Relics, items and Tickets never come along, an import reports nothing, and the device keeps its copy. The rules are `Progress.fromDevice`.
 - The cloud save is under 100 bytes at its largest, far below `SAVE_MAX_BYTES` (16384). Saves never grant Relics, Tickets or items.
-- Tests: `tests/account-progress.test.js` (account isolation, device progress never reaching an account by itself, 3,000 generated imports, a second device, pending wins, legacy data, save size, tabs, and the hub-link wiring against the real vendored SDK) and `tests/progress.test.js` (model and device store). `tests/hub-signin.test.js` and `tests/browser-hub-signin.cjs` play sign-in, import and every ending on the SDK's mock hub; until 0.17.0 is vendored they need `COOP_HUB_SDK` and `COOP_HUB_MOCK` (`tests/hub-mock.cjs`) and say SKIPPED without them.
+- Tests: `tests/account-progress.test.js` (account isolation, device progress never reaching an account by itself, 3,000 generated imports, a second device, pending wins, legacy data, save size, tabs, and the hub-link wiring against the real vendored SDK) and `tests/progress.test.js` (model and device store). `tests/hub-signin.test.js` and `tests/browser-hub-signin.cjs` play sign-in, import and every ending on the SDK's mock hub; `COOP_HUB_SDK` and `COOP_HUB_MOCK` name other files, to try the next SDK (`tests/hub-mock.cjs`).
 
 ## Hub status (updated 2026-11-08)
 

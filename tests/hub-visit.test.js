@@ -99,7 +99,7 @@ async function load(hub, tab, quiet) {
     readHash: () => tab.hash, writeHash: h => { tab.hash = h; }, assign: url => assigned.push(url), reload: () => reloads.push(1),
     loadSdk: async () => ({
       HUB_OUTBOX_DB_SCOPED: context.HubSDK.HUB_OUTBOX_DB_SCOPED,
-      rewardWaits: context.HubSDK.rewardWaits, // from 0.17 on, as the next one
+      rewardWaits: context.HubSDK.rewardWaits,
       waitingText: context.HubSDK.waitingText,
       createProgressStore: context.HubSDK.createProgressStore,
       createHubSdk: env => context.HubSDK.createHubSdk(Object.assign({}, env, { useMock: false, serverUrl: 'http://hub.test', serverKey: 'k', local: tab.local, session: tab.session, now: () => hub.now, requestTimeoutMs: 40, releasePointer() {} })),
@@ -186,11 +186,9 @@ async function main() {
     page.progress.update(d => P.clearStage(d, 4).data);
     page.progress.flush();
     await until('the end of the visit', () => page.state.kind === 'offline');
-    // Its clear is this account's, and the next visit brings it to the cloud. SDK 0.17 knows that the player
-    // was signed out: the game shows its words, and the page stays on the player's own copy. Before, the
-    // page said it itself and went back to this device's progress, which the clear is not mixed into.
-    assert.deepStrictEqual([page.state.message, page.state.ended, page.progress.owner().kind, page.progress.get().unlocked],
-      page.link.sdk().onSessionState ? ['', 'device', 'account', 5] : ['Hub visit ended. Re-enter from the hub to save', '', 'device', 1]);
+    // Its clear is this account's, and the next visit brings it to the cloud. The SDK knows that the player
+    // was signed out: the game shows its words, and the page stays on the player's own copy.
+    assert.deepStrictEqual([page.state.message, page.state.ended, page.progress.owner().kind, page.progress.get().unlocked], ['', 'device', 'account', 5]);
     hub.refresh = 'ok';
     tab.hash = hub.ticket('two', 'p1', 'ken');
     const next = await load(hub, tab);
@@ -267,7 +265,7 @@ async function main() {
     }
     assert.deepStrictEqual(unused.names(), [], 'looking for the report makes no database: the SDK would find it without its store');
   }
-  { // The hub did answer, but not now: the clear waits all the same. From SDK 0.17 on the line does not blame the connection.
+  { // The hub did answer, but not now: the clear waits all the same. The line does not blame the connection.
     for (const idb of [createIndexedDb(), undefined]) {
       const hub = createHub(), tab = Object.assign(openTab(), { idb });
       tab.hash = hub.ticket('one', 'p1', 'ken');
@@ -276,8 +274,7 @@ async function main() {
       const warn = console.warn; console.warn = () => {};
       let told;
       try { told = await page.link.reportStageClear(0, false, 'run-1'); } finally { console.warn = warn; }
-      const notYet = 'The hub could not take your Marina Anchor yet.';
-      assert.deepStrictEqual({ ...told }, { waits: !idb ? notYet : page.link.sdk().onSessionState ? 'Your Marina Anchor is saved and will be sent again.' : notYet + ' It is saved and will be sent again.', had: false });
+      assert.deepStrictEqual({ ...told }, { waits: idb ? 'Your Marina Anchor is saved and will be sent again.' : 'The hub could not take your Marina Anchor yet.', had: false });
       page.link.leave();
     }
   }

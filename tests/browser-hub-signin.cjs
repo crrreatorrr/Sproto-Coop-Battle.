@@ -9,6 +9,7 @@ const { startServer, launch, openPhone, PHONES, frames, startRun } = require('./
 const hubMock = require('./fixtures/hub-browser.cjs');
 
 const SHOTS = process.env.SHOTS_DIR || '';
+const SIZES = { ...PHONES, tiny: { width: 568, height: 320 }, narrow: { width: 320, height: 568 } }; // and the smallest phones
 const shot = async (page, name) => { if (SHOTS) await page.screenshot({ path: path.join(SHOTS, name + '.png') }); };
 const step = text => console.log('  ' + text);
 const until = (page, fn, arg, ms = 30000) => page.waitForFunction(fn, arg, { timeout: ms, polling: 50 });
@@ -185,6 +186,7 @@ async function unsaved(browser, base, hub) {
   await app(page, () => window.SprotoApp.progress.flush());
   await until(page, () => /Your progress is saved\./.test(window.SprotoApp.panel.text));
   assert.equal(hub.player().save('sproto-coop-battle').data.unlocked, 3);
+  await frames(page, 3); // the list is written once a frame, so it can be behind the panel
   assert.deepEqual((await app(page, () => window.panels)).map(t => /is saved\./.test(t)), [false, true]);
   // The page loads again: what is said first waits for the cloud save to be read.
   await page.reload();
@@ -256,14 +258,14 @@ async function guest(browser, base, hub) {
   const items = await app(page, () => window.SprotoApp.menuItems());
   assert.ok(items.includes('SIGN IN') && !items.includes('CREATE ACCOUNT'), items.join());
   await done();
-  for (const [name, size] of Object.entries(PHONES)) {
+  for (const [name, size] of Object.entries(SIZES)) {
     const p = await openPhone(browser, base, size, { before: page => hubMock.onMock(page, hub) });
     await p.page.goto('about:blank'); await p.page.goto(base + '/' + await enter());
     await known(p.page);
     await frames(p.page, 3);
     await shot(p.page, 'guest-' + name);
     // Five buttons in the top row: every word of them is still in one piece.
-    if (name !== 'portrait') {
+    if (size.width > size.height) {
       const drawn = await app(p.page, async () => {
         const seen = new Set(), proto = CanvasRenderingContext2D.prototype, real = proto.fillText;
         proto.fillText = function (text, ...rest) { seen.add(String(text)); return real.call(this, text, ...rest); };
@@ -323,7 +325,7 @@ async function older(browser, base, hub) {
 
 // The touch screens, with the words and buttons where a finger finds them.
 async function phone(browser, base, hub) {
-  for (const [name, size] of Object.entries(PHONES)) {
+  for (const [name, size] of Object.entries(SIZES)) {
     const p = await openPhone(browser, base, size, { before: page => hubMock.onMock(page, hub) });
     const press = async label => { await until(p.page, l => Array.from(document.querySelectorAll('#pier-actions button')).some(b => b.textContent === l), label); await p.page.getByRole('button', { name: label, exact: true }).tap(); };
     await clearStages(p.page, 2);
@@ -343,7 +345,6 @@ async function phone(browser, base, hub) {
 }
 
 async function main() {
-  if (!hubMock.ok('browser hub sign-in')) return;
   const parts = { keys, room, ended, unsaved, guest, older, phone }, want = process.argv.slice(2);
   const server = await startServer(), browser = await launch();
   try {

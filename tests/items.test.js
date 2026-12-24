@@ -213,7 +213,6 @@ function local() {
 
 async function main() {
   local();
-  if (!hubMock.ok('items')) return;
   for (const part of [wear, titles, mature, failures, owned, sessions]) await part();
   console.log('items ok');
 }
