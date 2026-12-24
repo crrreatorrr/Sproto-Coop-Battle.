@@ -190,7 +190,7 @@
     function options(HubSDK, sdk) {
       return {
         title: TITLE,
-        version: version(),
+        get version() { return version(); }, // net-hub.js, which has the fingerprint, loads later than this
         transport: HubSDK.feedbackTransportFromSdk(sdk),
         pause: pause,
         resume: resume,

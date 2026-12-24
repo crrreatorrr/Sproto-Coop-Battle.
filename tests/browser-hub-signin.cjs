@@ -1,6 +1,6 @@
 // SIGN IN, the way back, the import question and the end of a session, in a real browser on the mock
 // hub: by keyboard at 1280x720 and by touch on a phone, lying down and held upright.
-// Usage: node tests/browser-hub-signin.cjs [part ...]   (parts: keys room ended older phone; default all)
+// Usage: node tests/browser-hub-signin.cjs [part ...]   (parts: keys room ended unsaved guest older phone; default all)
 // SHOTS_DIR=<folder> saves a picture of every panel there.
 'use strict';
 const assert = require('assert/strict');
@@ -9,6 +9,7 @@ const { startServer, launch, openPhone, PHONES, frames, startRun } = require('./
 const hubMock = require('./fixtures/hub-browser.cjs');
 
 const SHOTS = process.env.SHOTS_DIR || '';
+const SIZES = { ...PHONES, tiny: { width: 568, height: 320 }, narrow: { width: 320, height: 568 } }; // and the smallest phones
 const shot = async (page, name) => { if (SHOTS) await page.screenshot({ path: path.join(SHOTS, name + '.png') }); };
 const step = text => console.log('  ' + text);
 const until = (page, fn, arg, ms = 30000) => page.waitForFunction(fn, arg, { timeout: ms, polling: 50 });
@@ -58,6 +59,7 @@ async function keys(browser, base, hub) {
   // The question comes unasked: a press meant for the menu, or one made before anybody could read it, answers nothing.
   await page.reload();
   await until(page, () => !!(window.SprotoApp && window.CoopHub));
+  await app(page, () => { const live = document.getElementById('live'); window.SprotoApp.heard = []; new MutationObserver(() => window.SprotoApp.heard.push(live.textContent)).observe(live, { childList: true }); });
   const early = await app(page, async () => {
     const a = window.SprotoApp, frame = () => new Promise(done => requestAnimationFrame(done)), log = [];
     const press = (type, code = 'Enter') => { a.panelAt = Math.max(a.panelAt, a.panel ? performance.now() : 0); document.dispatchEvent(new KeyboardEvent(type, { code, key: code, bubbles: true })); }; // always a new panel, however slow the machine is
@@ -87,7 +89,16 @@ async function keys(browser, base, hub) {
   await key(page, 'ArrowRight');
   assert.equal(await selected(page), 'add');
   await key(page, 'Enter');
-  await until(page, () => /progress was added/.test(document.getElementById('live').textContent));
+  // The hub takes its time: the page says that it is at work, and then how it went, in the SDK's words.
+  await until(page, () => window.SprotoApp.heard.some(t => /Added to your account/.test(t)));
+  assert.deepEqual((await app(page, () => window.SprotoApp.heard)).slice(-2), ['Adding your progress…', 'Added to your account.']);
+  // The offer can go away while ADD IT is pressed: then nothing is being added, and the page stops saying so.
+  await app(page, () => { const s = window.CoopHub.session, real = s.answerImport; s.answerImport = () => { s.answerImport = real; s.state.offer = null; return Promise.resolve(''); }; s.state.offer = { accountName: 'kenji', summary: ['3 stages'] }; });
+  await panel(page, 'ADD YOUR PROGRESS?');
+  await settled(page);
+  await page.getByRole('button', { name: 'ADD IT', exact: true }).click();
+  await panel(page, '');
+  await until(page, () => window.SprotoApp.msgT <= 0, null, 5000);
   assert.equal(await unlocked(page), 4);
   assert.equal(hub.player().save('sproto-coop-battle').data.unlocked, 4);
   assert.ok(!(await app(page, () => window.SprotoApp.menuItems())).includes('SIGN IN'), 'signed in: nothing to offer');
@@ -150,6 +161,127 @@ async function ended(browser, base, hub) {
   await done();
 }
 
+// The session ends and the last save did not arrive: the page does not call it saved until it has. And a
+// page that loads after a sign-out says that it is this device's now.
+async function unsaved(browser, base, hub) {
+  const { page, done } = await open(browser, base, hub, await hub.enter('sproto-coop-battle'));
+  const words = () => app(page, () => window.SprotoApp.panel && window.SprotoApp.panel.text);
+  // Every text that a panel shows from the first frame on: a wrong one that is put right at once was wrong too.
+  await page.addInitScript(() => {
+    window.panels = [];
+    const look = () => { const p = window.SprotoApp && window.SprotoApp.panel; if (p && window.panels[window.panels.length - 1] !== p.text) window.panels.push(p.text); requestAnimationFrame(look); };
+    look();
+  });
+  await until(page, () => window.SprotoApp && window.SprotoApp.hub.kind === 'account');
+  await page.reload();
+  await title(page);
+  await until(page, () => window.SprotoApp.hub.kind === 'account' && window.SprotoApp.progress.sync() === 'synced');
+  hub.fail('save.get', 'offline', 99); hub.fail('save.put', 'offline', 99);
+  await hub.enter('sproto-arcade');
+  await app(page, () => window.CoopHub.session.reportStageClear(0, false, 'the-call-that-finds-out').then(() => { for (const i of [1, 2]) window.SprotoApp.progress.update(d => window.Progress.clearStage(d, i).data); }));
+  assert.equal(await app(page, () => window.SprotoApp.hub.ended), 'saved');
+  await panel(page, 'SIGN IN AGAIN?');
+  assert.match(await words(), /^Your hub session has ended\. Your progress is kept on this device until you sign in\./);
+  hub.fail('save.get', 'offline', 0); hub.fail('save.put', 'offline', 0);
+  await app(page, () => window.SprotoApp.progress.flush());
+  await until(page, () => /Your progress is saved\./.test(window.SprotoApp.panel.text));
+  assert.equal(hub.player().save('sproto-coop-battle').data.unlocked, 3);
+  await frames(page, 3); // the list is written once a frame, so it can be behind the panel
+  assert.deepEqual((await app(page, () => window.panels)).map(t => /is saved\./.test(t)), [false, true]);
+  // The page loads again: what is said first waits for the cloud save to be read.
+  await page.reload();
+  await panel(page, 'SIGN IN AGAIN?');
+  await until(page, () => window.SprotoApp.progress.sync() === 'synced');
+  await frames(page, 3);
+  assert.deepEqual((await app(page, () => window.panels)).map(t => /is saved\./.test(t)), [true]);
+  // LATER, and a run that brings something new: the next question waits for that save, and says so meanwhile.
+  await settled(page);
+  await key(page, 'ArrowRight'); await key(page, 'Enter');
+  await panel(page, '');
+  await startRun(page);
+  await until(page, () => !!window.SprotoApp.sim);
+  await clearStages(page, 4);
+  await until(page, () => window.SprotoApp.progress.sync() === 'synced'); // a new stage goes up by itself
+  await key(page, 'Escape');
+  await until(page, () => !!window.SprotoApp.pauseMenu);
+  await choose(page, 'MAIN MENU'); await key(page, 'Enter');
+  await title(page);
+  hub.fail('save.get', 'offline', 99); hub.fail('save.put', 'offline', 99);
+  await app(page, () => {
+    const a = window.SprotoApp;
+    window.panels.length = 0; window.heard = [];
+    new MutationObserver(() => window.heard.push(document.getElementById('live').textContent)).observe(document.getElementById('live'), { childList: true });
+    a.progress.update(d => window.Progress.clearStage(d, 5).data); // the last clear of that run, not sent yet
+    a.menu = a.menuItems().indexOf('HUB QUICK');
+  });
+  await key(page, 'Enter');
+  await panel(page, 'SIGN IN AGAIN?');
+  assert.ok((await app(page, () => window.heard)).includes('Checking your progress…'));
+  assert.deepEqual((await app(page, () => window.panels)).map(t => /is saved\./.test(t)), [false]);
+  hub.fail('save.get', 'offline', 0); hub.fail('save.put', 'offline', 0);
+
+  await page.goto('about:blank');
+  await page.goto(base + '/' + await hub.enter('sproto-coop-battle'));
+  await until(page, () => window.SprotoApp && window.SprotoApp.hub.kind === 'account');
+  await hub.plaza().rpc('account.sign_out', {});
+  await page.reload();
+  await panel(page, 'SIGN IN AGAIN?');
+  assert.match(await words(), /^You are signed out of the hub\. .* What you do before that stays on this device\.$/);
+  await frames(page, 3);
+  await shot(page, 'loaded-after-sign-out');
+  step('an ended session: "saved" only when it is, and a page that loads after the sign-out says so');
+  await done();
+}
+
+// A guest whose session is on has no account yet; after its end the same row reads SIGN IN.
+async function guest(browser, base, hub) {
+  hub.player('visitor').guest = true;
+  const enter = () => hub.enter('sproto-coop-battle', { player: 'visitor' }), known = async page => { await title(page); await until(page, () => window.SprotoApp.hub.kind === 'guest'); await frames(page, 3); }; // the buttons come with the next frame
+  const { page, done } = await open(browser, base, hub, await enter());
+  await known(page);
+  assert.ok((await buttons(page)).includes('CREATE ACCOUNT') && !(await buttons(page)).includes('SIGN IN'), (await buttons(page)).join());
+  await choose(page, 'SETTINGS'); await key(page, 'Escape'); // the row is chosen below, with its arrow
+  await app(page, () => { const a = window.SprotoApp; a.menu = a.menuItems().indexOf('CREATE ACCOUNT'); }); await frames(page, 3);
+  await shot(page, 'guest');
+  await startRun(page);
+  await until(page, () => !!window.SprotoApp.sim);
+  await key(page, 'Escape');
+  await until(page, () => !!window.SprotoApp.pauseMenu);
+  await frames(page, 3);
+  await shot(page, 'guest-paused');
+  await choose(page, 'CREATE ACCOUNT');
+  assert.equal(await app(page, () => window.SprotoApp.confirmMain), 'signin');
+  await key(page, 'Escape');
+  await hub.enter('sproto-arcade', { player: 'visitor' });
+  await app(page, () => { window.CoopHub.session.reportStageClear(0, false, 'the-call-that-finds-out'); });
+  await until(page, () => window.SprotoApp.hub.ended === 'saved');
+  const items = await app(page, () => window.SprotoApp.menuItems());
+  assert.ok(items.includes('SIGN IN') && !items.includes('CREATE ACCOUNT'), items.join());
+  await done();
+  for (const [name, size] of Object.entries(SIZES)) {
+    const p = await openPhone(browser, base, size, { before: page => hubMock.onMock(page, hub) });
+    await p.page.goto('about:blank'); await p.page.goto(base + '/' + await enter());
+    await known(p.page);
+    await frames(p.page, 3);
+    await shot(p.page, 'guest-' + name);
+    // Five buttons in the top row: every word of them is still in one piece.
+    if (size.width > size.height) {
+      const drawn = await app(p.page, async () => {
+        const seen = new Set(), proto = CanvasRenderingContext2D.prototype, real = proto.fillText;
+        proto.fillText = function (text, ...rest) { seen.add(String(text)); return real.call(this, text, ...rest); };
+        for (let i = 0; i < 3; i++) await new Promise(requestAnimationFrame);
+        proto.fillText = real;
+        return [...seen];
+      });
+      for (const word of ['SETTINGS', 'ITEMS', 'CREATE', 'ACCOUNT', 'SCREEN', 'RETURN']) assert.ok(drawn.some(text => text.split(' ').includes(word)), name + ': ' + word + ' in ' + drawn.join('|'));
+    }
+    await p.page.getByRole('button', { name: 'CREATE ACCOUNT', exact: true }).tap();
+    await p.page.waitForURL(url => /signin=sproto-coop-battle/.test(url.hash) || /signin/.test(url.href));
+    await p.page.context().close();
+  }
+  step('a guest reads CREATE ACCOUNT, and SIGN IN once the session has ended');
+}
+
 // Without the hub's sign-in (an SDK before 0.17, or a page served without one) the menus are as before.
 // And when the hub cannot be reached, the pause menu says so and the run goes on.
 async function older(browser, base, hub) {
@@ -193,7 +325,7 @@ async function older(browser, base, hub) {
 
 // The touch screens, with the words and buttons where a finger finds them.
 async function phone(browser, base, hub) {
-  for (const [name, size] of Object.entries(PHONES)) {
+  for (const [name, size] of Object.entries(SIZES)) {
     const p = await openPhone(browser, base, size, { before: page => hubMock.onMock(page, hub) });
     const press = async label => { await until(p.page, l => Array.from(document.querySelectorAll('#pier-actions button')).some(b => b.textContent === l), label); await p.page.getByRole('button', { name: label, exact: true }).tap(); };
     await clearStages(p.page, 2);
@@ -213,8 +345,7 @@ async function phone(browser, base, hub) {
 }
 
 async function main() {
-  if (!hubMock.ok('browser hub sign-in')) return;
-  const parts = { keys, room, ended, older, phone }, want = process.argv.slice(2);
+  const parts = { keys, room, ended, unsaved, guest, older, phone }, want = process.argv.slice(2);
   const server = await startServer(), browser = await launch();
   try {
     for (const [name, part] of Object.entries(parts)) if (!want.length || want.includes(name)) await part(browser, server.url, hubMock.load().HubSDKMock.createMockHub({ player: { name: 'kenji' } }));

@@ -1,6 +1,6 @@
 // What the player reads about the Marina Anchor after a stage 1 clear, in a real browser on the mock hub.
 // What is sent and kept is in tests/anchor.test.js.
-// Usage: node tests/browser-anchor.cjs [part ...]   (parts: earned waits alone server; default all)
+// Usage: node tests/browser-anchor.cjs [part ...]   (parts: earned waits blocked alone server; default all)
 // SHOTS_DIR=<folder> saves pictures there.
 'use strict';
 const assert = require('assert/strict');
@@ -11,6 +11,7 @@ const hubMock = require('./fixtures/hub-browser.cjs');
 const GAME = 'sproto-coop-battle', ANCHOR = 'marina_anchor';
 const EARNED = /^You earned Marina Anchor\. Use it in /, SIGN_IN = 'Sign in to earn the Marina Anchor.';
 const SAVED = 'Your Marina Anchor is saved. Sign in to receive it.', AGAIN = 'The hub did not answer. Your Marina Anchor is saved and will be sent again.';
+const NO_ANSWER = 'The hub did not answer.';
 const SHOTS = process.env.SHOTS_DIR || '';
 const shot = async (page, name) => { if (SHOTS) await page.screenshot({ path: path.join(SHOTS, name + '.png') }); };
 const step = text => console.log('  ' + text);
@@ -104,6 +105,30 @@ async function waits(browser, base, hub) {
   await two.done();
 }
 
+// A browser that refuses all storage: the SDK has the report in this page's memory only, so the page
+// does not promise it. The next page proves that nothing was kept.
+async function blocked(browser, base, hub) {
+  const { page, done } = await open(browser, base, hub);
+  await page.addInitScript(() => { for (const area of ['indexedDB', 'localStorage', 'sessionStorage']) Object.defineProperty(window, area, { get() { throw new DOMException('The operation is insecure.', 'SecurityError'); } }); });
+  const back = async () => { await page.goto('about:blank'); await page.goto(base + '/' + await hub.enter(GAME)); await kind(page, 'account'); };
+  await back();
+  hub.fail('session.event', 'offline');
+  await startRun(page);
+  await clearStage(page);
+  await hears(page, NO_ANSWER);
+  await shot(page, 'anchor-no-answer');
+  await back();
+  await startRun(page);
+  await hub.enter('sproto-arcade'); // the session ends in the middle of the run
+  await clearStage(page);
+  await hears(page, SIGN_IN);
+  await back();
+  await page.waitForTimeout(500);
+  assert.equal(anchors(hub), 0, 'nothing was kept, so nothing may be promised');
+  step('a browser without storage: no promise that the Relic is saved');
+  await done();
+}
+
 async function alone(browser, base, hub) {
   const { page, done } = await open(browser, base, hub);
   await until(page, () => window.SprotoApp && window.SprotoApp.screen === 'title' && window.CoopHub.session && window.CoopHub.session.canSignIn());
@@ -145,8 +170,7 @@ async function server(browser, base, hub) {
 }
 
 async function main() {
-  if (!hubMock.ok('browser anchor')) return;
-  const want = process.argv.slice(2), parts = { earned, waits, alone, server };
+  const want = process.argv.slice(2), parts = { earned, waits, blocked, alone, server };
   const site = await startServer(), browser = await launch();
   try {
     for (const [name, part] of Object.entries(parts)) {

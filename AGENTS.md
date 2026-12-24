@@ -32,7 +32,8 @@ A 4-player co-op pixel beat-'em-up on Canvas 2D, written as plain classic script
 - `vendor/hub-sdk` comes from `metaverse-hub`. It is the IIFE build (global `HubSDK`), recorded in
   `vendor/hub-sdk/SOURCE.pin.json`. `npm run build` refuses a copy whose hash or version differs
   from that pin, so update the pin, `scripts/build.mjs` and `docs/coop-hub.md` together when you
-  re-vendor.
+  re-vendor. Copy it with `--with-mock`, which the tests need, and add it with
+  `git add -f vendor/hub-sdk/dist`: this repo ignores folders called `dist`.
 
 ## Checks
 

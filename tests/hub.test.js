@@ -11,7 +11,7 @@ const { spawnSync } = require('child_process');
 const root = path.join(__dirname, '..');
 const IIFE = path.join(root, 'vendor/hub-sdk/dist/hub-sdk.iife.js');
 const PIN = path.join(root, 'vendor/hub-sdk/SOURCE.pin.json');
-const EXPECTED = '20816f2b4334afbe63f46001575270cd7f8ce20c89f5bd84369d98b6343fe9d2';
+const EXPECTED = 'e00f8d989115b9421e9d7ebdd24869c24bd06a110c6425fea3603baf6a0949da';
 const SIM = 'adfd6cd0d817a44f23c86f3560d0f94bd3aaceeb9225c1a54af7ad789d2324de';
 
 function memory() {
@@ -268,7 +268,7 @@ async function main() {
   const pin = JSON.parse(fs.readFileSync(PIN, 'utf8'));
   const iife = fs.readFileSync(IIFE);
   const hash = crypto.createHash('sha256').update(iife).digest('hex');
-  assert.strictEqual(pin.version, '0.16.1');
+  assert.strictEqual(pin.version, '0.17.0');
   assert.strictEqual(pin.global, 'HubSDK');
   assert.strictEqual(pin.iifeSha256, EXPECTED);
   assert.strictEqual(hash, EXPECTED);
@@ -525,7 +525,7 @@ async function main() {
   assert.strictEqual(account.state.balance, 7);
   assert.strictEqual(calls.earn + calls.event + calls.score, 0);
   // A failing report never throws into the game loop: without an answer it waits, a final no is null.
-  assert.deepStrictEqual({ ...await account.reportStageClear(0, false, 'run-lost') }, { waits: 'answer', had: false });
+  assert.deepStrictEqual({ ...await account.reportStageClear(0, false, 'run-lost') }, { waits: 'The hub did not answer.', had: false });
   assert.strictEqual(await account.reportStageClear(0, false, 'run-fail'), null);
   assert.strictEqual(calls.event, 2);
   assert.strictEqual(calls.earn + calls.score, 0);

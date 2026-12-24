@@ -1,5 +1,6 @@
 // The Marina Anchor through hub-link.js, on the hub SDK 0.17 and its mock hub: what is sent, what waits
 // on this device, and what the game is told. What the player reads is in tests/browser-anchor.cjs.
+// Node has no IndexedDB, and the mock keeps the SDK's reports itself, so no line here calls one saved.
 'use strict';
 const assert = require('assert');
 const hubMock = require('./hub-mock.cjs');
@@ -13,6 +14,7 @@ async function start(player = {}) {
   return { sdk, hub, enter, sent, owns: () => Array.from(hub.player().relics).filter(id => id === ANCHOR).length };
 }
 const quiet = async run => { const warn = console.warn; console.warn = () => {}; try { return await run(); } finally { console.warn = warn; } };
+const NO_ANSWER = 'The hub did not answer.', SIGN_IN = 'Sign in to earn the Marina Anchor.';
 const clear = (game, run, god) => quiet(() => game.link.reportStageClear(0, !!god, run));
 /** The page asks the hub again, as the next visit does. */
 const reload = async game => { await quiet(() => game.link.sdk().init(GAME)); await settle(); };
@@ -51,7 +53,7 @@ async function lostAnswer() {
     const { hub, enter, sent, owns } = await start();
     const game = await enter();
     hub.fail('session.event', how);
-    same(await clear(game, 'r1'), { waits: 'answer', had: false }, String(how));
+    same(await clear(game, 'r1'), { waits: NO_ANSWER, had: false }, String(how));
     assert.strictEqual(owns(), given);
     await reload(game);
     assert.deepStrictEqual(sent(), [KEY + 'r1', KEY + 'r1'], 'the same key');
@@ -72,10 +74,10 @@ async function afterTheEnd() {
   const { hub, enter, owns } = await start();
   const game = await enter();
   await hub.enter('sproto-arcade'); // the player opened another game: this session is over
-  same(await clear(game, 'finds-out'), { waits: 'session', had: false });
+  same(await clear(game, 'finds-out'), { waits: SIGN_IN, had: false });
   await settle();
   assert.strictEqual(game.state.ended, 'saved');
-  same(await clear(game, 'after'), { waits: 'session', had: false }, 'known to be over, and still kept');
+  same(await clear(game, 'after'), { waits: SIGN_IN, had: false }, 'known to be over, and still kept');
   assert.strictEqual(owns(), 0);
   await enter();
   await settle();
@@ -87,10 +89,10 @@ async function afterTheEnd() {
   const one = await has.enter();
   assert.strictEqual((await clear(one, 'r1')).granted, ANCHOR);
   await has.hub.enter('sproto-arcade');
-  same(await clear(one, 'r2'), { waits: 'session', had: true }, 'earned on this page');
+  same(await clear(one, 'r2'), { waits: SIGN_IN, had: true }, 'earned on this page');
   const two = await has.enter();
   await has.hub.enter('sproto-arcade');
-  same(await clear(two, 'r3'), { waits: 'session', had: true }, 'earned on an earlier page');
+  same(await clear(two, 'r3'), { waits: SIGN_IN, had: true }, 'earned on an earlier page');
 }
 
 /** Opened on its own: nothing is sent, and nothing is stored for a later sign-in. */
@@ -112,7 +114,7 @@ async function afterSignOut() {
   const game = await enter();
   await hub.plaza().rpc('account.sign_out', {});
   const late = await visit(sdk, game.page.reload());
-  same([late.state.ended, late.state.kind, late.link.canSignIn()], ['device', 'offline', true]);
+  same([late.state.ended, late.state.kind, late.link.canSignIn()], ['loaded', 'offline', true]);
   assert.strictEqual(await clear(late, 'r1'), null);
   await enter();
   await settle();
@@ -153,7 +155,7 @@ async function olderHub() {
   assert.strictEqual(await game.link.announceEarned(() => assert.fail('no catalog'), [ANCHOR]), false);
 }
 
-if (hubMock.ok('anchor')) (async () => {
+(async () => {
   for (const part of [once, godAndGuest, lostAnswer, afterTheEnd, afterSignOut, noProfile, alone, serverMatch, olderHub]) await part();
   console.log('anchor ok');
 })().catch(err => { console.error(err); process.exit(1); });

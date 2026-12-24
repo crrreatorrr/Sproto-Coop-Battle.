@@ -487,6 +487,7 @@ async function serverPart(browser, url) {
       await phone.signIn();
       await until(phone.page, () => Array.from(document.querySelectorAll('#pier-actions button')).some(b => b.textContent.trim() === 'HUB ROOM'));
       await press(phone.page, code ? 'JOIN HUB' : 'HUB ROOM');
+      if (code) await until(phone.page, () => !document.getElementById('join').hidden); // net-hub.js may still load
       if (code) await phone.page.evaluate(text => { document.getElementById('code').value = text; document.getElementById('joinForm').requestSubmit(); }, code);
       await until(phone.page, () => window.SprotoApp.code.length === 12 && window.SprotoApp.authority.view().phase === 'lobby');
       return phone;
@@ -494,11 +495,13 @@ async function serverPart(browser, url) {
 
     // The link breaks in the server room, before the first picture: this used to be a black screen.
     const a = await open('acct-ada');
+    await block(a, true); // or it is back before the panel is read
     await standin.drop('acct-ada');
     await cutOff(a.page, true);
     assert.match(await said(a.page), /RECONNECTING/);
     assert.ok((await buttons(a.page)).includes('MAIN MENU'));
     await shot(a.page, 'server-lobby-drop');
+    await block(a, false);
     await cutOff(a.page, false);
     step('a drop in a server room shows a panel, then the room again');
 
@@ -581,6 +584,61 @@ async function serverPart(browser, url) {
     assert.equal(await b.page.evaluate(() => window.SprotoApp.authority.view().code), code);
     step('a reloaded page offers the same server room');
 
+    // The same on a slow line: the client for server matches takes a while. The dialog stays and says what
+    // it waits for, CANCEL ends that for good, and a second try goes through.
+    let arrive = [], fetched = 0;
+    await b.page.route('**/js/net-hub.js*', route => { fetched++; arrive.push(() => route.continue().catch(() => {})); });
+    const dialog = () => b.page.evaluate(() => { const e = document.getElementById('joinError'); return [window.SprotoApp.screen, !document.getElementById('join').hidden, e.hidden ? '' : e.textContent, document.getElementById('code').readOnly]; });
+    const OPENING = ['join', true, 'Opening the server room…', true], submit = () => b.page.evaluate(() => document.getElementById('joinForm').requestSubmit());
+    await b.page.reload();
+    await until(b.page, () => window.SprotoApp && window.SprotoApp.screen === 'join', null, 60000);
+    // Nobody is signed in: "in a moment" only while the sign-in may still be on its way. After that the hub may
+    // have refused it or not answered, and the line is true for both.
+    await until(b.page, () => window.CoopHub.session && window.CoopHub.session.state.ready);
+    await b.page.evaluate(() => { window.realtime = window.SPROTO_COOP_REALTIME; window.SPROTO_COOP_REALTIME = null; });
+    await submit();
+    assert.equal((await dialog())[2], 'No hub session on this page. Reload it, or sign in to the hub.');
+    await b.page.evaluate(() => { window.CoopHub.session.state.ready = false; });
+    await submit();
+    assert.equal((await dialog())[2], 'Not signed in to the hub yet. Try again in a moment.');
+    await b.page.evaluate(() => { window.CoopHub.session.state.ready = true; window.SPROTO_COOP_REALTIME = window.realtime; });
+    await b.signIn();
+    await submit(); await submit();
+    assert.deepEqual(await dialog(), OPENING);
+    await b.page.waitForTimeout(1000);
+    assert.deepEqual(await dialog(), OPENING, 'for as long as it takes');
+    await shot(b.page, 'server-join-slow');
+    // Any pad may cancel it, not only the first one.
+    await b.page.evaluate(() => {
+      const pad = index => ({ index, id: 'Test pad', connected: true, mapping: 'standard', axes: [0, 0, 0, 0], buttons: Array.from({ length: 17 }, () => ({ pressed: false, value: 0 })) });
+      window.pads = [pad(0), pad(1), null, null];
+      navigator.getGamepads = () => window.pads;
+    });
+    await frames(b.page, 3);
+    await b.page.evaluate(() => { window.pads[1].buttons[1] = { pressed: true, value: 1 }; });
+    await until(b.page, () => window.SprotoApp.screen === 'title');
+    await b.page.evaluate(() => { window.pads = [null, null, null, null]; });
+    assert.deepEqual((await dialog()).slice(0, 2), ['title', false]);
+    await press(b.page, 'JOIN ONLINE'); // another dialog is open when the file comes
+    assert.equal(fetched, 1);
+    arrive.splice(0).forEach(go => go());
+    await until(b.page, () => !!window.NetHub);
+    await frames(b.page, 5);
+    assert.deepEqual(await dialog(), ['join', true, '', false], 'the join that was cancelled does not come back');
+    // Who cancelled is not asked again after a reload. Another try, as from a page that was still in the room.
+    await b.page.evaluate(room => sessionStorage.setItem('sproto-coop-battle.room.v1', JSON.stringify({ role: 'banked', code: room, at: Date.now() })), code);
+    await b.page.reload();
+    await until(b.page, () => window.SprotoApp && window.SprotoApp.screen === 'join', null, 60000);
+    await b.signIn();
+    await submit();
+    assert.deepEqual(await dialog(), OPENING);
+    arrive.splice(0).forEach(go => go());
+    await until(b.page, () => window.SprotoApp.authority && ['lobby', 'playing'].includes(window.SprotoApp.authority.view().phase));
+    assert.ok(!await b.page.isVisible('#join'));
+    assert.equal(await b.page.evaluate(() => window.SprotoApp.authority.view().code), code);
+    await b.page.unroute('**/js/net-hub.js*');
+    step('while the server room opens slowly the dialog says so, and CANCEL ends it');
+
     // A room that is really gone: the title and the reason, not the same code once more.
     await b.page.reload();
     await until(b.page, () => window.SprotoApp && window.SprotoApp.screen === 'join', null, 60000);
@@ -597,7 +655,8 @@ async function serverPart(browser, url) {
 
 (async () => {
   const wanted = process.argv.slice(2), parts = { guest: guestPart, seats: seatsPart, hand: handPart, local: localPart, server: serverPart };
-  relay.setLimitsForTests({ maxSocketsPerIp: 40, connectBurst: 200, connectRate: 100, joinBurst: 60, joinRate: 30 });
+  // All parts load their pages from one address at once: over 2,000 requests on a fast machine.
+  relay.setLimitsForTests({ maxSocketsPerIp: 40, connectBurst: 200, connectRate: 100, joinBurst: 60, joinRate: 30, httpBurst: 20000, httpRate: 5000 });
   await new Promise(resolve => relay.listen(0, '127.0.0.1', resolve));
   const url = 'http://127.0.0.1:' + relay.server.address().port + '/';
   const browser = await launch();

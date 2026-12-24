@@ -3,7 +3,7 @@
 'use strict';
 const assert = require('assert');
 const hubMock = require('./hub-mock.cjs');
-const { visit, settle, same } = require('./fixtures/hub-page.cjs');
+const { open, visit, settle, same } = require('./fixtures/hub-page.cjs');
 const P = require('../public/js/progress.js');
 
 const GAME = 'sproto-coop-battle';
@@ -21,7 +21,11 @@ async function signInAndImport() {
   alone.progress.update(d => P.recordRun(d, run(5, 1234, 9000)).data);
   same(hub.calls(), []);
 
+  alone.fire('pageshow', { persisted: true });
+  assert.strictEqual(alone.reloads.length, 0, 'a run on a page without the hub goes on');
   assert.strictEqual(await alone.link.signIn(), true);
+  alone.fire('pageshow', { persisted: true });
+  assert.strictEqual(alone.reloads.length, 1, 'Back from the sign-in: somebody may be signed in by now');
   const url = alone.page.left();
   assert.match(url, /^https:\/\/hub\.test\/hub\/#signin=sproto-coop-battle&state=[\w-]{43}$/, 'the sign-in page of our own hub');
   assert.strictEqual(alone.state.navigated, false, 'RETURN TO BAR still works when the player comes back with Back');
@@ -46,6 +50,19 @@ async function signInAndImport() {
 
   const later = await visit(sdk, hub.page(GAME, { hash: await hub.enter(GAME) }));
   assert.strictEqual(later.state.offer, null, 'it asks once');
+}
+
+/** Something is saved while the store still reads the account: it goes up first, and then the question comes. */
+async function savedWhileReading() {
+  const sdk = hubMock.load(), hub = sdk.HubSDKMock.createMockHub();
+  clear((await visit(sdk, hub.page(GAME))).progress, 1, 2);
+  const game = open(sdk, hub.page(GAME, { hash: await hub.enter(GAME) }));
+  const attach = game.progress.attach;
+  game.progress.attach = (...args) => { const job = attach(...args); clear(game.progress, 3); return job; };
+  await game.link.connect();
+  await settle();
+  assert.strictEqual(hub.player().save(GAME).data.unlocked, 4);
+  assert.ok(game.state.offer, 'the question');
 }
 
 /** Closing the question asks again, "Not mine" does not, and a guest is never asked. */
@@ -150,7 +167,7 @@ async function endings() {
   const game = await visit(sdk, hub.page(GAME, { hash: await hub.enter(GAME) }));
   await hub.plaza().rpc('account.sign_out', {});
   const late = await visit(sdk, game.page.reload());
-  same([late.state.ended, late.state.kind, late.progress.owner().kind], ['device', 'offline', 'device']);
+  same([late.state.ended, late.state.kind, late.progress.owner().kind], ['loaded', 'offline', 'device']);
 }
 
 /** An older hub, without any of the new features: today's visit, and no question. */
@@ -163,8 +180,8 @@ async function olderHub() {
 }
 
 async function main() {
-  if (!hubMock.ok('hub sign-in')) return;
   await signInAndImport();
+  await savedWhileReading();
   await otherAnswers();
   await otherWaysBack();
   await endings();

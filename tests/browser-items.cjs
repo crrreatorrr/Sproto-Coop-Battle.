@@ -214,7 +214,6 @@ async function phone(browser, base, hub) {
 }
 
 async function main() {
-  if (!hubMock.ok('browser items')) return;
   const parts = { keys, late, same, older, phone }, want = process.argv.slice(2);
   const server = await startServer(), browser = await launch();
   try {

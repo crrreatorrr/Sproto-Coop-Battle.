@@ -162,7 +162,7 @@
     var loc = deps.location || root.location || { protocol: 'https:', hostname: '', hash: '', search: '' };
     var config = deps.config || root.SPROTO_COOP_HUB || {};
     var sdk = deps.sdk || null;
-    var lib = null; // the loaded HubSDK, for its helpers
+    var lib = {}; // the loaded HubSDK, for its helpers
     var started = null; // what init() said about the player of this session
     var anchored = false; // the hub answered a clear of this session: the Relic is granted now, or was before
     var tabId = deps.tabId || ('tab-' + Math.random().toString(36).slice(2));
@@ -192,7 +192,7 @@
       navigated: false,
       balanceJob: null,
       start: '', // how the page load began: none, resume, portal, signed_in, cancelled or refused (SDK 0.17)
-      ended: '', // the session is over: 'saved' (saves go on) or 'device' (they stopped)
+      ended: '', // the session is over: 'saved' (saves go on), 'device' (they stopped) or 'loaded' (it was before this page)
       items: false, // this hub has the shared inventory (items-panel.js), what is worn here, and the 18+ answer
       worn: null,
       matureOk: false,
@@ -281,9 +281,11 @@
       } catch (err) { warnProgress(err); }
     }
     // The SDK decides if there is anything to ask: never a guest, and once for each account.
+    // What was played while the store read the account's save goes up first: until then it asks nothing.
     function askImport() {
       var gen = state.generation;
-      return progress.importOffer && progress.importOffer().then(function (offer) {
+      if (!progress.importOffer) return;
+      return Promise.resolve(progress.sync() === 'syncing' && progress.flush()).then(function () { return progress.importOffer(); }).then(function (offer) {
         if (!offer || gen !== state.generation || state.left) return;
         state.offer = offer;
         emit();
@@ -373,7 +375,7 @@
     // progress and a running server match; Relics wait on the device. After a sign-out the name, the
     // Tickets and the saves to the hub stop. The game shows the words and a SIGN IN button when no fight is on.
     function onSession(session) {
-      var ended = !session || session.status !== 'ended' ? '' : session.savesContinue ? 'saved' : 'device';
+      var ended = !session || session.status !== 'ended' ? '' : session.savesContinue ? 'saved' : session.atLoad ? 'loaded' : 'device';
       if (ended === state.ended || state.left) return;
       state.ended = ended;
       if (ended === 'device' && state.playerId) clearIdentity('ended');
@@ -423,16 +425,15 @@
     function saveOnExit() {
       try { if (progress && progress.saveOnExit) progress.saveOnExit(); } catch (err) { warnProgress(err); }
     }
-    // Back from the back/forward cache: settle what the keepalive save sent.
-    function onPageShow(event) {
-      try { if (event && event.persisted && progress) progress.flush().then(null, warnProgress); } catch (err) { warnProgress(err); }
-    }
+    // The browser's Back shows a page as it was, with the player of that moment: load it again.
+    function onPageShow(event) { if (event && event.persisted && deps.reload) deps.reload(); }
 
     function leave() {
       if (state.left) return;
       state.left = true;
       state.confirming = false;
       unlistenAll();
+      listen(deps.events || root, 'pageshow', onPageShow);
       saveOnExit(); // before exit() drops the session it is sent with
       try { if (deps.release) deps.release(); } catch (err) { /* still leave */ }
       try { if (sdk && sdk.exit) sdk.exit('return'); } catch (err) { /* still leave */ }
@@ -513,6 +514,7 @@
       signing = Promise.resolve(pending).then(function () {
         return sdk || inTime(deps.loadSdk ? deps.loadSdk() : loadClassicSdk(), deps.sdkLoadMs || SDK_LOAD_MS).then(openSdk);
       }).then(function (hub) {
+        listen(deps.events || root, 'pageshow', onPageShow);
         hub.signIn(GAME_ID, { search: loc.search || '', hash: readHash() });
         return true;
       }).catch(function () {
@@ -628,8 +630,8 @@
     // or the saved hub session); standalone play does nothing. The key is unique per run and the body
     // is fixed for it, so a retry is idempotent. It never throws or rejects: errors resolve null.
     // A clear after the session ended still goes to the SDK, which keeps it for this player's next
-    // session, but not on a page that loaded after it: nobody is known there. What waits on this device resolves { waits: 'session' } or, when the hub gave no
-    // answer, { waits: 'answer' }; `had` says that the player owns the Relic already.
+    // session, but not on a page that loaded after it: nobody is known there. What waits resolves
+    // { waits, had }: the line for the player, and whether they own the Relic already.
     // Banked runs do not call it; the hub's server grants the Relic for them.
     var reportedRuns = {}, visited = false; // visited: this page had a session
     function hasAnchor() {
@@ -637,9 +639,36 @@
     }
     // The SDK keeps a report until the hub gives a final answer. A lost connection is a plain error
     // without a code; an HTTP error or a retryable code is no answer either. For a ticket or a renewal
-    // an HTTP refusal is final: that is unanswered(), above.
+    // an HTTP refusal is final: that is unanswered(), above. SDK 0.17 tells it itself.
     function reportWaits(err) {
+      if (lib.rewardWaits) return lib.rewardWaits(err);
       return !!err && (!err.code || err.status !== undefined || err.retryable === true);
+    }
+    // Is a waiting report really on this device? Where the browser refuses IndexedDB the SDK has it only
+    // in this page's memory, and it is gone with the page.
+    function isStored(key) {
+      return inTime(new Promise(function (resolve) {
+        var ask = root.indexedDB.open(lib.HUB_OUTBOX_DB_SCOPED), no = function () { resolve(false); };
+        ask.onupgradeneeded = function () { ask.transaction.abort(); }; // it is the SDK's to make
+        ask.onerror = no;
+        ask.onsuccess = function () {
+          try {
+            var rows = ask.result.transaction('writes').objectStore('writes').getAll();
+            rows.onerror = no;
+            rows.onsuccess = function () { resolve(rows.result.some(function (row) { return row.key === key; })); };
+          } catch (err) { no(); }
+          ask.result.close(); // once the read is through: left open it would hold up the SDK's next change to it
+        };
+      }), 2000).then(Boolean, function () { return false; });
+    }
+    // The line for a report that waits: called saved only when it outlives this page. SDK 0.17 has the words.
+    function waitText(err, stored) {
+      if (stored && lib.waitingText) return lib.waitingText('Marina Anchor', err);
+      if (err && err.code === 'session_closed') return 'Sign in to earn the Marina Anchor.';
+      if (err && ['rate_limited', 'too_soon', 'maintenance'].indexOf(err.code) >= 0) { // that is an answer
+        return 'The hub could not take your Marina Anchor yet.' + (stored ? ' It is saved and will be sent again.' : '');
+      }
+      return 'The hub did not answer.' + (stored ? ' Your Marina Anchor is saved and will be sent again.' : '');
     }
     function warnReport(err) {
       try { if (root.console) root.console.warn('[hub] stage clear report failed', (err && (err.code || err.message)) || String(err)); } catch (e) { /* no console */ }
@@ -659,8 +688,7 @@
           return result && typeof result === 'object' ? result : {};
         }, function (err) {
           warnReport(err);
-          var waits = err && err.details && err.details.queued ? 'session' : reportWaits(err) ? 'answer' : '';
-          return waits ? { waits: waits, had: hasAnchor() } : null;
+          return reportWaits(err) ? isStored(key).then(function (stored) { return { waits: waitText(err, stored), had: hasAnchor() }; }) : null;
         });
         reportedRuns[run] = job;
         return job;
@@ -674,7 +702,7 @@
     // gave. Without it the hub is asked a little later what its own server gave after a match. Resolves
     // false when this hub or SDK cannot say it.
     function announceEarned(show, granted) {
-      if (!lib || !lib.announceEarned || !sdk || !started || !state.items) return Promise.resolve(false);
+      if (!lib.announceEarned || !sdk || !started || !state.items) return Promise.resolve(false);
       return lib.announceEarned(sdk, started, show, granted).then(function () { return true; }, function () { return false; });
     }
 
@@ -756,6 +784,7 @@
       writeUrl: function (url) { root.history.replaceState(null, '', url); },
       onStart: hooks.onStart,
       assign: function (url) { root.location.assign(url); },
+      reload: function () { root.location.reload(); },
       release: hooks.release,
       onChange: hooks.onChange,
       progress: hooks.progress || null,

@@ -8,19 +8,19 @@ This phase is session init, Ticket balance, and return only. It does not award T
 
 | Item | Value |
 |---|---|
-| Package | `@metaverse/hub-sdk` 0.16.1 |
-| Hub commit | `b67ac08` (hub pull request 257) |
+| Package | `@metaverse/hub-sdk` 0.17.0 |
+| Hub commit | `3ef8171c` (hub pull request 275) |
 | Classic script | `vendor/hub-sdk/dist/hub-sdk.iife.js` |
 | Global | `HubSDK` |
-| IIFE sha256 | `20816f2b4334afbe63f46001575270cd7f8ce20c89f5bd84369d98b6343fe9d2` |
+| IIFE sha256 | `e00f8d989115b9421e9d7ebdd24869c24bd06a110c6425fea3603baf6a0949da` |
 | Pin | `vendor/hub-sdk/SOURCE.pin.json` |
 
-Vendored with the hub repo's `node scripts/vendor-sdk.mjs` at that commit. The page loads the file from the game origin (`vendor/hub-sdk/dist/hub-sdk.iife.js` in `dist/`). It is not loaded from a CDN. `npm run build` copies that file into `dist/` and refuses to build if the hash or pin drifts, or if the script contains an HTTP key.
+Vendored with the hub repo's `npm run vendor:sdk -- <this repo> --with-mock` at that commit. The mock hub (`dist/hub-mock.iife.js`) is for the tests and never gets into `dist/`. The page loads the file from the game origin (`vendor/hub-sdk/dist/hub-sdk.iife.js` in `dist/`). It is not loaded from a CDN. `npm run build` copies that file into `dist/` and refuses to build if the hash or pin drifts, or if the script contains an HTTP key.
 
-What this page does with 0.13 to 0.16.1 (`tests/hub-visit.test.js` plays whole visits against a stand-in hub):
+What this page does since 0.13 (`tests/hub-visit.test.js` plays whole visits against a stand-in hub):
 
 - **A ticket without an answer** (no connection, a 5xx, a timeout) comes back into the address. The page tries it once more, except after a timeout, then plays on alone and says "Reload to try again". A refused ticket is dropped. Only the SDK decides whether this tab's earlier session goes on, so a refused ticket never continues as another player.
-- **Session renewal.** The SDK renews the two hour token on a timer. A computer that slept past it renews on the next focus (`checkSession`). If the hub refuses, the visit ends with "Hub visit ended. Re-enter from the hub to save". Hub messages are shown as toasts.
+- **Session renewal.** The SDK renews the two hour token on a timer. A computer that slept past it renews on the next focus (`checkSession`). If the hub refuses, the player was signed out: see [When the session ends](#sign-in-from-the-game-sdk-017). Hub messages are shown as toasts.
 - **Saves** name the cloud version they were merged with, so an old tab cannot overwrite newer progress. This needs a hub server from 0.13 or later. RETURN TO BAR and closing the page send one last save.
 - **Rewards** are kept in memory and sent when IndexedDB is blocked or silent.
 - **Realtime heartbeat.** After 10 s without a message the SDK sends `ping`. A dead socket now reconnects like any other lost one.
@@ -65,18 +65,19 @@ Offline, a failed init, and a rejected ticket still reach local play.
 
 ## Sign in from the game (SDK 0.17)
 
-SIGN IN is in the title menu and the pause menu for everyone but an account whose session still counts. A run or a room asks first, because it ends. It is the one time a page without a hub visit loads the SDK.
+SIGN IN is in the title menu and the pause menu for everyone but an account whose session still counts. A guest whose session is on reads CREATE ACCOUNT there. A run or a room asks first, because it ends. It is the one time a page without a hub visit loads the SDK.
 
 It is offered only on a built page whose vendored SDK can do it: `scripts/build.mjs` looks for `beginHubVisit` in the SDK and then sets `CoopHubSignIn` in the page, which `hub-config.js` hands to `canSignIn()`. With an SDK before 0.17, and with `npm start`, which serves no SDK, the menus stay as they were.
 
 - `CoopHub.session.signIn()` goes to `<hub>/#signin=sproto-coop-battle&state=…`. The hub sends the player back with a ticket, or with `signin=cancelled`. The SDK's address is followed only when it is that page of the trusted hub; every other exit still uses the page's own hub address.
 - **The way back.** `hub-link.js` keeps one copy of the address the page was opened with, takes `t`, `state` and `signin` off the address bar, loads the SDK and hands the copy to `beginHubVisit` and `createHubSdk` (`visit`). The SDK puts the player's own query and fragment back. `main.js` then reads the address again: a `?room=` link opens the join dialog, and so does a room this tab was in.
 - **A ticket from another site** is dropped before anyone redeems it, and the title says so.
+- **The browser's Back** shows a page as it was, with the player of that moment. A page that left through SIGN IN or RETURN TO BAR, or that has a hub visit, loads again then (`pageshow` with `persisted`).
 - The account's name and whether it is a guest come from `init().account`. An older hub does not send it, and the rule for `usn` above applies.
 
-`net-hub.js` (the client of the server match) is fetched on the title once the hub is ready, or by the first hub button, and is no startup script any more: this feature's code took its place in the size budget.
+`net-hub.js` (the client of the server match) is fetched on the title once the hub is ready, or by the first hub button, and is no startup script any more: this feature's code took its place in the size budget. A JOIN that comes before it, as after a reload, keeps the join dialog open with "Opening the server room…" until the file is there; CANCEL ends it.
 
-**When the session ends** (`onSessionState`), the title, the crew board or the stage select shows the hub's own words and SIGN IN, never a run. A new server match asks for the sign-in first, because it could pay nothing.
+**When the session ends** (`onSessionState`), the title, the crew board or the stage select shows the hub's own words and SIGN IN, never a run. A new server match asks for the sign-in first, because it could pay nothing. The words are `SESSION_ENDED_TEXT[state.ended]`: `saved`, `device`, or `loaded` for a page that loaded after the sign-out. For `saved` the panel first waits for the player's last save (`progress.flush()`), and it says `device` when that did not arrive (`progress.sync()` is not `synced`).
 
 | Reason | Progress | Server match |
 |---|---|---|
@@ -129,12 +130,14 @@ Clearing stage 1 (Tidebreak Marina, boss `01-marina-bront`, `stageIdx` 0) grants
 |---|---|---|
 | The hub gave the Relic | `{ granted: 'marina_anchor' }` | The hub's "You earned Marina Anchor. Use it in …" (`announceEarned`). An older hub: `Relic: Marina Anchor` |
 | Owned before | the answer without `granted` | Nothing |
-| No answer: lost connection, timeout, HTTP error | `{ waits: 'answer', had }` | "The hub did not answer. Your Marina Anchor is saved and will be sent again." |
-| The session is over (`details.queued`) | `{ waits: 'session', had }` | "Your Marina Anchor is saved. Sign in to receive it." |
+| No answer: lost connection, timeout, HTTP error | `{ waits, had }` | "The hub did not answer. Your Marina Anchor is saved and will be sent again." Where the browser refuses storage: only "The hub did not answer." |
+| The hub did answer, but not now (`rate_limited`, `too_soon`, `maintenance`) | `{ waits, had }` | "Your Marina Anchor is saved and will be sent again." With an SDK before 0.17: "The hub could not take your Marina Anchor yet. It is saved and will be sent again." Where the browser refuses storage: only the first sentence of that |
+| The session is over (`session_closed`) | `{ waits, had }` | "Your Marina Anchor is saved. Sign in to receive it." Where the browser refuses storage: "Sign in to earn the Marina Anchor." |
 | A final no from the hub | `null` | Nothing; it is logged |
 | Opened on its own, or loaded after a sign-out | `null`; nothing is sent or stored | "Sign in to earn the Marina Anchor." |
 
 - `had` is true when the player owns the Relic already; then nothing is said about waiting. The SDK's outbox keeps what waits, under the same key, and sends it when the player's next session starts. The game stores nothing itself, and a stage 1 clear from before the sign-in does not give the Relic.
+- `waits` is the line for the player, in the words of `HubSDK.waitingText` once the SDK has it; `HubSDK.rewardWaits` says whether anything waits. It says "saved" only when the report is really in the SDK's outbox in IndexedDB (`isStored` looks for its key there). A browser that refuses storage leaves the SDK only this page's memory, and what waits there is gone with the page.
 - In a banked run the page only reads: at the clear of stage 1 it calls `announceEarned` without a list, which asks the hub 2 and 6 seconds later what the account got. Guests win nothing there, so nothing is asked for them.
 - Tests: `tests/anchor.test.js` (what is sent and kept) and `tests/browser-anchor.cjs` (what the player reads).
 
@@ -145,7 +148,7 @@ Pressing **N twice** opens the hub's feedback window (`HubSDK.installFeedback`; 
 - **Pause.** Local play freezes: the adapter sets `app.frozen`, and while it is set `main.js` runs no sim step and reads no menu or pad input. `app.paused`, the pause menu and the screen are not touched, so closing the window restores exactly what was there (still paused, still in the menu, or playing). Host, guest and server (banked) play return `false`: the match keeps running, the window says so, and no server hold is taken.
 - **Keys.** The SDK swallows key events in a window capture listener while the window is open, and the N key always. The game has no capture listeners of its own. Held keys are dropped (`Input.keys.clear()`) when the window opens and closes. Typing N in the join dialog's fields works as usual.
 - **Context.** Stage (`01 Tidebreak Marina`), mode and role, the local player's position, character, weapon, health, lives, score and combo, the stage clock (`snap.t / 60`), and extras: screen, section (`play` / `clear` / ...), camera progress, waves done (local and host only, where this page runs the sim), boss name, phase and health, player and human counts, God Mode, and the content fingerprint. It reads the snapshot `drawGame` last drew (`app.view`), so every role reports the same way.
-- **Version.** `0.1.0+<first 8 of the content fingerprint>`.
+- **Version.** `0.1.0+<first 8 of the content fingerprint>`, read for each note, because `net-hub.js`, which has the fingerprint, loads after the window is installed. A note sent before that says `0.1.0`.
 - **Screenshot.** The whole page as the player sees it, taken before the window appears. The adapter names the `#game` canvas, which the SDK copies directly; the title, lobby, HUD and pause menu are drawn on that canvas. Since SDK 0.7.2 the SDK also draws the page's HTML over it, which here is the JOIN ONLINE dialog and the crash panel. Before 0.7.2 only the canvas was copied, so a report sent with the join dialog open showed only the game behind it. The Google Fonts `<link>` in `index.html` carries `crossorigin="anonymous"` so Press Start 2P is drawn in the screenshot instead of a system font. `overlay` is left at its default (on). SDK 0.7.1's additive `tickets` field on `reportEvent` is not used here (the Marina Anchor pays no Tickets).
 - **Errors.** The crash guard's distinct errors (`CrashGuard.onCrash`), newest last, up to ten.
 - **Breadcrumbs.** `role_change`, `stage_start`, `wave_start`, `boss_start`, `boss_phase`, `player_down`, `stage_clear` and `run_end`, noted by `main.js` from the snapshot being drawn.
@@ -164,9 +167,9 @@ Stage unlocks and the best run belong to whoever earned them. `Progress.createSt
 - **Slow SDK script.** `hub-link.js` takes the `#t=` ticket off the address bar before it loads the SDK, and hands it to the SDK once. If the script has not loaded after 10 s the visit goes on without the hub, with any progress kept in this browser.
 - **Tabs.** `main.js` passes `storage` events through `progress.watches(key)` and `refresh()`.
 - **Free play** is a setting (it can be switched off again), so it is not progress. It stays on this device under `sproto-coop-settings-v1`. A browser from before this change had it inside the progress record; `Progress.loadSettings` copies it from there once.
-- **Import (SDK 0.17).** Until 0.17 device progress never reached an account. Now the game asks once, after a sign-in on the hub: "Add progress from this device to kenji? 4 stages, your best run." ADD IT merges the device's stages, cleared stages (`weaponClears`) and best run into the account; NOT MINE is remembered on this device; LATER asks again on the next visit, and it is chosen first. The question comes unasked, so it hears no key, button or tap for its first half second. The SDK decides when there is anything to ask (`progress.importOffer`): never for a guest, never when the cloud save could not be read, never for progress that another account took. Settings, story memory, Relics, items and Tickets never come along, an import reports nothing, and the device keeps its copy. The rules are `Progress.fromDevice`.
+- **Import (SDK 0.17).** Until 0.17 device progress never reached an account. Now the game asks once, after a sign-in on the hub: "Add progress from this device to kenji? 4 stages, your best run." ADD IT merges the device's stages, cleared stages (`weaponClears`) and best run into the account, says "Adding your progress…" meanwhile and then how it went (`IMPORT_TEXT`); NOT MINE is remembered on this device; LATER asks again on the next visit, and it is chosen first. The question comes unasked, so it hears no key, button or tap for its first half second. The SDK decides when there is anything to ask (`progress.importOffer`): never for a guest, never when the cloud save could not be read, never for progress that another account took. Settings, story memory, Relics, items and Tickets never come along, an import reports nothing, and the device keeps its copy. The rules are `Progress.fromDevice`.
 - The cloud save is under 100 bytes at its largest, far below `SAVE_MAX_BYTES` (16384). Saves never grant Relics, Tickets or items.
-- Tests: `tests/account-progress.test.js` (account isolation, device progress never reaching an account by itself, 3,000 generated imports, a second device, pending wins, legacy data, save size, tabs, and the hub-link wiring against the real vendored SDK) and `tests/progress.test.js` (model and device store). `tests/hub-signin.test.js` and `tests/browser-hub-signin.cjs` play sign-in, import and every ending on the SDK's mock hub; until 0.17.0 is vendored they need `COOP_HUB_SDK` and `COOP_HUB_MOCK` (`tests/hub-mock.cjs`) and say SKIPPED without them.
+- Tests: `tests/account-progress.test.js` (account isolation, device progress never reaching an account by itself, 3,000 generated imports, a second device, pending wins, legacy data, save size, tabs, and the hub-link wiring against the real vendored SDK) and `tests/progress.test.js` (model and device store). `tests/hub-signin.test.js` and `tests/browser-hub-signin.cjs` play sign-in, import and every ending on the SDK's mock hub; `COOP_HUB_SDK` and `COOP_HUB_MOCK` name other files, to try the next SDK (`tests/hub-mock.cjs`).
 
 ## Hub status (updated 2026-11-08)
 
