@@ -68,7 +68,8 @@ function connect(rooms, userId, net) {
           net.sent.push([op, body]);
           if (net.deaf) return;
           if (net.refuse && op === NetHub.OP.HELLO && body.devices.length) { room.state.out.push({ to: presence, op: NetHub.OP.REJECT, body: { reason: net.refuse } }); }
-          else if (op === NetHub.OP.HELLO) room.hello(presence, JSON.parse(JSON.stringify(body)));
+          // The room runs this page's version. For an older hub it takes that hub's version for its own.
+          else if (op === NetHub.OP.HELLO) room.hello(presence, { ...JSON.parse(JSON.stringify(body)), fingerprint: net.version && body.fingerprint === net.version.fingerprint ? NetHub.FINGERPRINT : body.fingerprint });
           else if (op === NetHub.OP.READY) room.ready(presence);
           else if (op === NetHub.OP.RELEASE) room.release(presence, body);
           rooms.deliver(room);
@@ -196,7 +197,55 @@ async function trouble() {
   hub.fail('party.arrival', { error: 'version_mismatch', status: 409 }, 99);
   const late = await pageOf(old, hub, roomsOn(hub), page, 'player-1');
   await late.ended;
+  assert.strictEqual(hub.calls('party.arrival').length, 1);
   same([late.shown, late.said], [null, ['This page is out of date. Reload it to join your party.']]);
+}
+
+/** A hub that is older than this page. net-hub.js plays on two earlier versions, so the way in must not end at the hub's answer. */
+async function olderHub() {
+  const old = '658a844079162287e6343e114becf24bf00df9f02b3243327d15bd971e952e17', want = { protocol: '1', fingerprint: old };
+  for (const [wanted, joins] of [[want, true], [{ ...want, fingerprint: 'f'.repeat(64) }, false], [{ ...want, protocol: '2' }, false]]) {
+    const sdk = hubMock.load(), { hub, page } = await sdk.HubSDKMock.mockArrival({ game: GAME, size: 1 });
+    hub.fail('party.arrival', { error: 'version_mismatch', want: wanted });
+    const me = await pageOf(sdk, hub, roomsOn(hub), page, 'player-1', { net: { version: { enabled: true, protocol: 1, fingerprint: old } } });
+    await me.ended;
+    const asked = hub.calls('party.arrival').map(call => call.body.versions);
+    if (joins) {
+      same([asked.length, asked.at(-1), me.net.lines[0].meta.fingerprint], [2, want, old]);
+      same([seats(me), me.said], [[['player-1', 'k1']], []]);
+    } else same([asked.length, me.net.tries, me.said], [1, 0, ['This page is out of date. Reload it to join your party.']]);
+  }
+}
+
+/** The connection was gone for so long that the server gave the place up: REJOIN goes the same way in again. */
+async function lostPlace() {
+  const { sdk, hub, rooms, page, others, first } = await arrival(2), second = await pageOf(sdk, hub, rooms, others[0], 'player-2');
+  await Promise.all([first.ended, second.ended]);
+  const lose = async () => { const ctl = first.shown; const back = first.party.again(); first.shown = null; await ctl.leave(); first.party.frame(); return back; };
+  const old = first.shown;
+  same([first.party.holds(old), first.party.holds(null), second.party.holds(old)], [true, false, false]);
+  await lose();
+  same([first.shown !== old, first.shown.view().matchId, first.party.holds(old), first.party.holds(first.shown), first.said], [true, 'room-1', false, true, []]);
+  await settle();
+  same(seats(first).sort(), [['player-1', 'k1'], ['player-2', 'k1']]);
+  // No way in this time, and a reload tries again.
+  first.net.errors.push('match_rejected:match_full');
+  await lose();
+  same([first.shown, first.said, first.trip.over], [null, ['The room of your party is full.'], true]);
+  const next = page.reload(), back = await pageOf(sdk, hub, rooms, next, 'player-1');
+  await back.ended;
+  assert.strictEqual(back.shown.view().matchId, 'room-1');
+  // PLAY ALONE on the way back: the hub keeps the seat of somebody who was in the room, but a reload stays out.
+  back.net.hold = new Promise(() => {});
+  const ctl = back.shown;
+  void back.party.again();
+  back.shown = null;
+  await ctl.leave();
+  await until(() => back.net.tries === 2, 'the join');
+  back.party.alone();
+  const later = await pageOf(sdk, hub, rooms, next.reload(), 'player-1');
+  await later.ended;
+  same([await seatOf(hub, 'player-1'), later.shown, later.net.tries], ['joined', null, 0]);
 }
 
 /** Play alone: while the page waits, just as the room answers, and before the hub has said anything. */
@@ -332,14 +381,29 @@ async function switchedOff() {
   same([bare.trip.over, bare.said], [true, []]);
 }
 
-/** The place goes from one device to another in one step of the server. */
+/** The place goes from one device to another in one step of the server. Who was ready before stays ready. */
 async function otherDevice() {
-  const { first } = await arrival(1);
+  for (const ready of [false, true]) {
+    const { rooms, first } = await arrival(1);
+    await first.ended;
+    const room = rooms.live.get('room-1');
+    if (ready) first.shown.ready();
+    first.shown.move('k1', 'gp0');
+    await settle();
+    same([seats(first), first.shown.view().yours], [[['player-1', 'gp0']], ['gp0']]);
+    room.loop(Date.now());
+    assert.strictEqual(room.state.phase, ready ? 'playing' : 'lobby');
+  }
+  // A player who gives the place back is not ready any more, also not on the next device.
+  const { rooms, first } = await arrival(1);
   await first.ended;
+  const room = rooms.live.get('room-1');
+  first.shown.ready();
   first.shown.release('k1');
-  first.shown.claim('gp0');
-  await settle();
-  same([seats(first), first.shown.view().yours], [[['player-1', 'gp0']], ['gp0']]);
+  first.shown.claim('k2');
+  first.shown.move('k2', 'gp0');
+  room.loop(Date.now());
+  assert.strictEqual(room.state.phase, 'lobby');
 }
 
 /** A device that the server has no place for is told so. */
@@ -350,7 +414,7 @@ function refusedDevice() {
 }
 
 (async () => {
-  const all = { twoPages, heartbeat, otherAnswers, trouble, alone, atWork, reload, theCard, switchedOff, otherDevice, refusedDevice };
+  const all = { twoPages, heartbeat, otherAnswers, trouble, olderHub, lostPlace, alone, atWork, reload, theCard, switchedOff, otherDevice, refusedDevice };
   const only = process.argv.slice(2);
   for (const name of only) assert.ok(all[name], 'no part named ' + name);
   let bad = 0;

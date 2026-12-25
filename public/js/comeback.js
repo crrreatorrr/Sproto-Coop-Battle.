@@ -64,6 +64,7 @@ const LOST = {
   open: 'YOUR SEAT WAS GIVEN UP. THE ROOM MAY STILL BE OPEN.',
   alone: 'YOUR SEAT WAS GIVEN UP. THE ROOM MAY BE CLOSED.',
   expired: 'YOUR SEAT WAS GIVEN UP. THE ROOM CODE HAS RUN OUT.',
+  party: 'YOUR SEAT WAS GIVEN UP. YOUR PARTY MAY STILL BE THERE.', // its room has no code; the hub knows the way (party.js)
   seat: 'YOUR SEAT WAS GIVEN UP.', // a quick match has no code to go back by
 };
 function afterLoss(view, since, at) {
@@ -87,7 +88,7 @@ function serverPanel(view, touch, lost) {
   if (view.phase === 'replaced') return { title: 'PLAYING SOMEWHERE ELSE', text: 'THIS ACCOUNT OPENED THE GAME IN ANOTHER TAB OR DEVICE.', actions: ['practice', 'menu'] };
   if (view.phase === 'ended') {
     const cut = view.endReason === 'reconnect_timeout';
-    return { title: cut ? 'YOU LOST THE CONNECTION' : 'THE MATCH IS OVER', text: cut ? LOST[lost] || LOST.seat : 'THE SERVER CLOSED IT.', actions: (lost === 'open' || lost === 'alone' ? ['rejoin'] : []).concat('practice', 'menu') };
+    return { title: cut ? 'YOU LOST THE CONNECTION' : 'THE MATCH IS OVER', text: cut ? LOST[lost] || LOST.seat : 'THE SERVER CLOSED IT.', actions: (['open', 'alone', 'party'].includes(lost) ? ['rejoin'] : []).concat('practice', 'menu') };
   }
   return null;
 }

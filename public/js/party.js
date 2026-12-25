@@ -30,7 +30,8 @@ const LEFT = 'sproto-coop-battle.party.v1';
 
 // host: what main.js gives.
 //   sdk, lib       the hub's SDK for this visit, and its script's global
-//   trip           { known, over }: is there a room to go to, and is the way there done with. Shared with
+//   trip           { known, over, back }: is there a room to go to, is the way there done with, and was this
+//                  player in it before. Shared with
 //                  main.js, which ends the way with "Play alone" (alone() below)
 //   reloaded       this page load goes on with a visit; it did not come from the hub
 //   me(), clock()  this player's id; the hub's time in ms
@@ -45,6 +46,9 @@ const LEFT = 'sproto-coop-battle.party.v1';
 function create(host) {
   const { trip } = host, social = host.lib.socialFromSdk(host.sdk, { timers: host.timers });
   if (!social) return null;
+  // The SDK knows this page's list of features by the object, so the object stays and its function changes.
+  const ask = social.arrival;
+  let hub = null, pin = null; // pin: the versions of a hub that has not taken this page's yet
   let travelId = '', named = false, room = null, inside = false, away = false, stopped = false;
   let gate = null; // a join that waits until the player has closed a menu
   let answered = ''; // the trip this player stays out of
@@ -62,8 +66,9 @@ function create(host) {
     quiet(room.leave());
     room = null;
   }
-  // The way to the room is over before it began: nobody there waits for this player.
-  const decline = id => quiet(social.party.stay(id));
+  // The way to the room is over before it began: nobody there waits for this player. The hub keeps the seat of
+  // somebody who has been in the room before, so this tab remembers it too.
+  const decline = id => { memory(id); quiet(social.party.stay(id)); };
 
   // Play alone. An answer that comes later is ignored, and a room joined meanwhile is left.
   function alone() {
@@ -100,11 +105,16 @@ function create(host) {
     host.enter(ctl, fresh ? device : '');
   }
 
+  // An older hub that net-hub.js can still play on names its own versions. It is asked once more with those.
+  const versed = versions => ask(pin || versions).catch(err => {
+    const want = !pin && err && err.code === 'version_mismatch' && err.details && err.details.want;
+    if (!want || !hub.speaks(want.protocol, want.fingerprint)) throw err;
+    return ask(pin = want);
+  });
+
   async function arrive() {
-    // The SDK knows this page's list of features by the object, so the object stays and its function changes.
-    const ask = social.arrival;
     social.arrival = async versions => {
-      const answer = stopped ? null : await ask(versions).catch(err => {
+      const answer = stopped ? null : await versed(versions).catch(err => {
         if (err && SEATED.includes(err.code)) named = true;
         throw err;
       });
@@ -118,7 +128,7 @@ function create(host) {
     };
     let end = { result: 'none' };
     try {
-      const hub = await host.load().catch(host.load);
+      hub = await host.load().catch(host.load);
       end = await host.lib.runPartyArrival(social, { versions: { protocol: String(hub.PROTOCOL), fingerprint: hub.FINGERPRINT }, join }, host.timers);
     } catch (err) { console.warn('[party] no way into a room', (err && err.message) || err); } // net-hub.js did not load
     const mine = !trip.over; // the player has not gone on by themselves
@@ -126,6 +136,14 @@ function create(host) {
     drop();
     frame();
     if (mine && named && end.result === 'failed') host.toast(words(end.code));
+  }
+
+  // The connection was gone for so long that the server gave the place up. The same way in again, as after a reload.
+  function again() {
+    room = null;
+    inside = away = trip.over = false;
+    trip.back = true;
+    return arrive();
   }
 
   // The party goes somewhere else and keeps a place for this player: { text, go, stay }, or null.
@@ -158,7 +176,9 @@ function create(host) {
       drop();
       frame();
     },
-    frame, alone, card, stay,
+    // Is this the controller of the party's room?
+    holds: ctl => inside && ctl === room,
+    frame, alone, again, card, stay,
   };
 }
 

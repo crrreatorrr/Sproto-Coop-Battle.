@@ -271,6 +271,7 @@ function createAuthorityMatch(opts) {
     const released = CoopProtocol.releaseSeat(session, { slot: slot, accountId: account.userId, generation: account.generation });
     if (!released.ok) return reject(presence, released.reason);
     account.devices = account.devices.filter(item => item !== device);
+    if (!account.devices.length) account.ready = false;
     account.released = true; // as the live room: its answer to a claim in the same step has the seat, but no device in `yours`
     if (JSON.stringify(life()) !== before) throw new Error('life-reset');
     broadcastSeats();

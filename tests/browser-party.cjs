@@ -1,7 +1,7 @@
 // Friends and party trips in a real browser on the mock hub, with the rooms of the stand-in server: the way
 // into the party's room, "Play alone", and the card when the party goes to another game. By keyboard and
 // controller at 1280x720, and by touch at 568x320 and 320x568.
-// Usage: node tests/browser-party.cjs [part ...]   (parts: arrival pad waiting reload card quiet phone; default all)
+// Usage: node tests/browser-party.cjs [part ...]   (parts: arrival pad ready late lost waiting reload card quiet phone; default all)
 // SHOTS_DIR=<folder> saves pictures there.
 'use strict';
 const assert = require('assert/strict');
@@ -19,7 +19,7 @@ const until = (page, fn, arg, ms = 30000) => page.waitForFunction(fn, arg, { tim
 const app = (page, fn, arg) => page.evaluate(fn, arg);
 const screen = (page, name) => until(page, want => window.SprotoApp && window.SprotoApp.screen === want, name);
 const panel = (page, name) => until(page, want => ((window.SprotoApp.panel || {}).title || '') === want, name);
-const settled = page => until(page, () => { const a = window.SprotoApp; return performance.now() - Math.max(a.panelAt, a.cardAt) > 550; });
+const settled = page => until(page, () => { const a = window.SprotoApp; return performance.now() - Math.max(a.panelAt, a.cardAt, a.roomAt) > 550; });
 const buttons = page => app(page, () => Array.from(document.querySelectorAll('#pier-actions button')).map(b => b.textContent));
 const key = async (page, code) => { await page.keyboard.down(code); await frames(page, 2); await page.keyboard.up(code); await frames(page, 2); };
 const view = page => app(page, () => { const v = window.SprotoApp.authority && window.SprotoApp.authority.view(); return v && { matchId: v.matchId, phase: v.phase, yours: v.yours, people: v.seats.filter(s => s.human).map(s => s.accountId) }; });
@@ -52,7 +52,7 @@ function prepare(world, hub, userId, more) {
   return async page => {
     await hubMock.onMock(page, hub);
     await page.addInitScript(({ url, token }) => {
-      window.SPROTO_COOP_REALTIME = () => window.HubSDK.createRealtime({ serverUrl: url, getToken: async () => token, reconnect: { baseDelayMs: 40, maxDelayMs: 200, maxAttempts: 30 } });
+      window.SPROTO_COOP_REALTIME = extra => window.HubSDK.createRealtime({ serverUrl: url, getToken: async () => token, reconnect: window.__line ? extra.reconnect : { baseDelayMs: 40, maxDelayMs: 200, maxAttempts: 30 } });
     }, { url: world.nakama, token: tokenFor(userId, userId) });
     if (more) await more(page);
   };
@@ -64,8 +64,8 @@ async function open(world, hub, userId, hash, more) {
   await page.goto(world.base + '/' + hash);
   return { page, done: async () => { assert.deepEqual(errors, []); await ctx.close(); } };
 }
-async function openSmall(world, hub, userId, hash, size) {
-  const p = await openPhone(world.browser, world.base + '/' + hash, size, { before: prepare(world, hub, userId) });
+async function openSmall(world, hub, userId, hash, size, more) {
+  const p = await openPhone(world.browser, world.base + '/' + hash, size, { before: prepare(world, hub, userId, more) });
   return { ...p, done: async () => { assert.deepEqual(p.errors, []); await p.context.close(); } };
 }
 const withPad = page => page.addInitScript(() => {
@@ -87,6 +87,7 @@ async function arrival(world) {
   assert.deepEqual(await app(one.page, () => [window.SprotoApp.screen, window.SprotoApp.role, window.SprotoApp.panel, document.activeElement.tagName]), ['lobby', 'banked', null, 'BODY']);
   await shot(one.page, 'room'); await shot(two.page, 'room-tiny');
   // Both are ready, and the run starts as after a room code.
+  for (const { page } of [one, two]) await settled(page);
   await key(one.page, 'Enter');
   await press(two.page, 'READY');
   await until(one.page, () => window.SprotoApp.authority.view().phase === 'playing');
@@ -100,6 +101,7 @@ async function pad(world) {
   const { page, done } = await open(world, hub, 'player-1', hashes[0], withPad);
   await screen(page, 'lobby');
   assert.deepEqual((await view(page)).yours, ['k1'], 'nothing pressed yet: the keyboard has the place');
+  await settled(page);
   await padPress(page, 0);
   await until(page, () => window.SprotoApp.authority.view().yours.join() === 'gp0');
   assert.deepEqual((await view(page)).people, ['player-1'], 'one player, one place');
@@ -107,6 +109,109 @@ async function pad(world) {
   await until(page, () => window.SprotoApp.authority.view().phase === 'playing');
   step('the first press of a controller takes the place over');
   await done();
+}
+
+const two = page => until(page, () => { const v = window.SprotoApp.authority && window.SprotoApp.authority.view(); return v && ['lobby', 'playing'].includes(v.phase) && v.seats.filter(s => s.human).length === 2; });
+
+/** READY by mouse, and then the first press of a controller: the place moves, and the player stays ready. */
+async function ready(world) {
+  const { hub, hashes } = await trip(world, 2);
+  const one = await open(world, hub, 'player-1', hashes[0], withPad), pal = await open(world, hub, 'player-2', hashes[1]);
+  for (const { page } of [one, pal]) { await two(page); await settled(page); }
+  const room = world.standin.matches.get((await view(one.page)).matchId).state;
+  await one.page.getByRole('button', { name: 'READY', exact: true }).click();
+  await until(one.page, () => /You are ready/.test(window.SprotoApp.msg));
+  await padPress(one.page, 0);
+  await until(one.page, () => window.SprotoApp.authority.view().yours.join() === 'gp0');
+  assert.equal(room.phase, 'lobby');
+  await pal.page.getByRole('button', { name: 'READY', exact: true }).click();
+  for (const { page } of [one, pal]) await until(page, () => window.SprotoApp.screen === 'game', null, 8000);
+  step('ready stays ready when another device takes the place over');
+  await one.done(); await pal.done();
+}
+
+/** The room comes up unasked. A press that was meant for the title or for PLAY ALONE is no READY, and leaves nothing. */
+async function late(world) {
+  for (const how of ['Enter', 'Escape', 'KeyB', 'pad', 'button', 'click']) {
+    const { hub, hashes } = await trip(world, 1);
+    const { page, done } = await open(world, hub, 'player-1', hashes[0], async page => {
+      await withPad(page);
+      await page.addInitScript(how => {
+        const press = () => {
+          const a = window.SprotoApp;
+          if (!a || a.screen !== 'lobby') { requestAnimationFrame(press); return; }
+          const ready = Array.from(document.querySelectorAll('#pier-actions button')).find(b => b.textContent === 'READY'), canvas = document.querySelector('canvas');
+          if ((how === 'button' || how === 'click') && !ready) { requestAnimationFrame(press); return; }
+          window.__late = performance.now() - a.roomAt;
+          if (how === 'pad') { window.__press(9, true); setTimeout(() => window.__press(9, false), 100); }
+          else if (how === 'button') ready.click();
+          else if (how === 'click') { const r = ready.getBoundingClientRect(); canvas.dispatchEvent(new MouseEvent('click', { bubbles: true, clientX: r.left + r.width / 2, clientY: r.top + r.height / 2 })); }
+          else { const e = type => document.dispatchEvent(new KeyboardEvent(type, { code: how, key: how, bubbles: true })); e('keydown'); setTimeout(() => e('keyup'), 100); }
+        };
+        requestAnimationFrame(press);
+      }, how);
+    });
+    await until(page, () => window.__late !== undefined);
+    await page.waitForTimeout(800);
+    assert.deepEqual(await app(page, () => [window.SprotoApp.screen, window.SprotoApp.role]), ['lobby', 'banked'], how + ' ' + await app(page, () => window.__late) + ' ms after the room came');
+    assert.equal(world.standin.matches.get((await view(page)).matchId).state.phase, 'lobby', how);
+    await key(page, 'Enter');
+    await screen(page, 'game');
+    await done();
+  }
+  step('a press in the first half second of the room is not for the room');
+}
+
+/** No connection for longer than the server holds the place: REJOIN by touch, keyboard and controller. */
+async function lost(world) {
+  for (const [how, playing] of [['touch', false], ['keyboard', false], ['pad', true]]) {
+    const { hub, hashes } = await trip(world, 2), line = async page => {
+      await withPad(page);
+      await page.addInitScript(() => {
+        const Real = window.WebSocket;
+        window.__line = 'up';
+        class Dead extends EventTarget {
+          constructor() { super(); this.readyState = 3; setTimeout(() => { const e = new CloseEvent('close', { code: 1006 }); if (this.onclose) this.onclose(e); this.dispatchEvent(e); }, 50); }
+          send() {}
+          close() {}
+        }
+        window.WebSocket = new Proxy(Real, { construct: (target, args) => (window.__line === 'up' ? new target(...args) : new Dead()) });
+      });
+    };
+    const small = how === 'touch', one = small ? await openSmall(world, hub, 'player-1', hashes[0], SIZES.tiny, line) : await open(world, hub, 'player-1', hashes[0], line), pal = await open(world, hub, 'player-2', hashes[1]);
+    const { page } = one;
+    for (const p of [page, pal.page]) { await two(p); await settled(p); }
+    const { matchId } = await view(page);
+    if (playing) {
+      // Two at this screen, on the controller and on the arrow keys.
+      await padPress(page, 0);
+      await app(page, () => window.SprotoApp.authority.claim('k2'));
+      await until(page, () => window.SprotoApp.authority.view().yours.join() === 'gp0,k2');
+      for (const p of [page, pal.page]) await key(p, 'Enter');
+      for (const p of [page, pal.page]) await screen(p, 'game');
+    }
+    const devices = (await view(page)).yours;
+    await app(page, () => { window.__line = 'down'; });
+    await world.standin.drop('player-1');
+    await until(page, () => window.SprotoApp.authority.view().phase === 'ended', null, 40000);
+    await panel(page, 'YOU LOST THE CONNECTION');
+    await until(page, () => document.querySelectorAll('#pier-actions button').length === 3);
+    assert.deepEqual(await buttons(page), ['REJOIN', 'PRACTICE RUN', 'MAIN MENU'], how);
+    assert.match(await app(page, () => document.getElementById('live').textContent), /YOUR PARTY MAY STILL BE THERE/);
+    await shot(page, 'lost-' + how);
+    await app(page, () => { window.__line = 'up'; });
+    await settled(page);
+    if (small) await press(page, 'REJOIN'); else if (how === 'pad') await padPress(page, 0); else await key(page, 'Enter');
+    await until(page, id => { const a = window.SprotoApp, v = a.authority && a.authority.view(); return v && v.matchId === id && a.screen === (v.phase === 'playing' ? 'game' : 'lobby'); }, matchId);
+    await until(page, want => window.SprotoApp.authority.view().yours.join() === want, devices.join());
+    assert.equal((await view(page)).phase, playing ? 'playing' : 'lobby');
+    assert.deepEqual([...new Set((await view(page)).people)].sort(), ['player-1', 'player-2'], how);
+    // It is the party's room as before: a reload comes back to it.
+    await page.reload();
+    await until(page, id => { const v = window.SprotoApp && window.SprotoApp.authority && window.SprotoApp.authority.view(); return v && v.matchId === id; }, matchId);
+    step('REJOIN after a lost connection: ' + how + (playing ? ', in the run' : ', on the crew board'));
+    await one.done(); await pal.done();
+  }
 }
 
 async function waiting(world) {
@@ -163,6 +268,7 @@ async function reload(world) {
   const { hub, hashes } = await trip(world, 1);
   const { page, done } = await open(world, hub, 'player-1', hashes[0]);
   await screen(page, 'lobby');
+  await settled(page);
   await key(page, 'Enter');
   await screen(page, 'game');
   const { matchId } = await view(page);
@@ -328,7 +434,7 @@ async function phone(world) {
 async function startStage(page) { await press(page, 'START STAGE'); await screen(page, 'game'); await until(page, () => !!window.SprotoApp.sim); await frames(page, 5); }
 
 async function main() {
-  const parts = { arrival, pad, waiting, reload, card, quiet, phone }, want = process.argv.slice(2);
+  const parts = { arrival, pad, ready, late, lost, waiting, reload, card, quiet, phone }, want = process.argv.slice(2);
   for (const name of want) assert.ok(parts[name], 'no part named ' + name);
   const server = await startServer(), browser = await launch(), standin = createStandin({ features: true });
   const world = { browser, base: server.url, standin, rooms: 0, nakama: 'http://127.0.0.1:' + await standin.listen() };

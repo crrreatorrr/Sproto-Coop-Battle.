@@ -45,6 +45,7 @@ const app = {
   items: null, // the ITEMS screen while open: { dev, screen, sel } (items-panel.js)
   trip: null, card: null, cardAt: 0, // came with a party: { since, listed, known, over }; the party goes on: party.js card()
   autoSeat: '', // the device that a party's room gave a place by itself, until somebody presses something
+  roomAt: -Infinity, // when that room came up
   fsCalls: 0, mouseAt: -Infinity,
 };
 function defaultSlots() {
@@ -232,7 +233,7 @@ function hitAt(e) {
   for (let i = hits.length - 1; i >= 0; i--) { const h = hits[i]; if (x >= h.x && x < h.x + h.w && y >= h.y && y < h.y + h.h) return h; }
   return null;
 }
-cv.addEventListener('click', e => { if (app.frozen) return; const h = hitAt(e); if (h) { snd('ensure'); h.act(); } });
+cv.addEventListener('click', e => { if (app.frozen || roomIsNew()) return; const h = hitAt(e); if (h) { snd('ensure'); h.act(); } });
 cv.addEventListener('mousemove', e => {
   app.mouseAt = performance.now();
   const h = app.frozen ? null : hitAt(e);
@@ -279,7 +280,7 @@ function syncActions() {
     b.style.setProperty('--h', (h.h / S.H) * 100 + '%');
     b.addEventListener('click', (e) => {
       press = null;
-      if (!app.frozen && actionHits[i]) {
+      if (!app.frozen && !roomIsNew() && actionHits[i]) {
         snd('ensure');
         actionHits[i].act();
       }
@@ -738,7 +739,7 @@ const waiting = view => view.phase === 'queue' && !view.matchId; // for a match,
 // What stands between this device and its match right now, or null. Asked once a frame.
 function linkPanel(now) {
   if (app.role === 'banked') {
-    if (!app.authority) return null;
+    if (!app.authority || lostParty()) return null;
     const view = app.authority.view(), at = Date.now();
     if (view.code && view.code !== app.hubRoom.code) app.hubRoom = { code: view.code, since: at };
     return app.screen === 'game' ? CB.serverPanel(view, PH.touch(), CB.afterLoss(view, app.hubRoom.since, at)) : null;
@@ -749,8 +750,10 @@ function linkPanel(now) {
 }
 // The seat in a server match is gone, but its room may still be open: join it again by its code, with
 // the devices that played. The old controller is let go first, so nothing of the lost match is carried over.
+// The party's room has no code. The hub is asked for the way again.
 function rejoinServer() {
   const view = app.authority && app.authority.view(), code = (view && view.code) || app.code, devs = view ? view.slots.filter(s => s.ctrl === 'local').map(s => s.dev) : [];
+  if (lostParty()) { backDevs = devs; party.again(); toMainMenu(true); return; }
   if (app.authority) app.authority.leave();
   app.authority = null;
   if (code.length !== 12) { toMainMenu(true); return; }
@@ -763,6 +766,8 @@ let lastSave = null; // of a session that ended
 function hubPanel() {
   if (tripHolds()) return tripPanel();
   tripShown = 0;
+  const lost = lostParty();
+  if (lost) return menuUp() || app.confirmMain || app.hub.confirming ? null : lost;
   const s = hubSession() && hubSession().state;
   if (app.screen === 'game') lastSave = null; // a run can bring something new to save
   if (!s || app.cutOff || app.hub.confirming || app.confirmMain || menuUp() || app.roster || !['title', 'lobby', 'stages'].includes(app.screen)) return null;
@@ -783,7 +788,7 @@ function pickPanel(key) {
   if (!panelReady() || !app.panel.actions.includes(key)) return;
   sfx(key === 'later' ? 'back' : 'confirm'); app.panelSel = 0; LINK_ACTIONS[key][1]();
 }
-const closePanel = () => pickPanel(app.panel.actions[app.panel.actions.length - 1]); // LATER or PLAY ALONE
+const closePanel = () => pickPanel(app.panel.actions[app.panel.actions.length - 1]); // LATER, PLAY ALONE or MAIN MENU
 function panelInput(devs) {
   if (!panelReady()) return;
   const keys = app.panel.actions, n = keys.length;
@@ -990,6 +995,7 @@ function abandonBanked() {
 // Only on a hub that has parties, and only for its signed-in players.
 const TRIP_ASK_MS = 6000, TRIP_QUIET_MS = 500; // the longest wait for that; a wait this short shows nothing
 let party = null, partyJob = null, tripShown = 0, comeInLater = false;
+let backDevs = []; // the devices that played in a party's room that was lost
 let cardSaid = '', partyRoom = null; // [controller, device] of a room that was ready before the title was
 function place() {
   if (app.screen === 'game' || app.screen === 'brief' || app.startPending || (app.role !== 'local' && app.screen !== 'join')) return 'playing';
@@ -1004,8 +1010,16 @@ function tripPanel() {
   const now = performance.now();
   if (!tripShown) tripShown = now;
   if (now - tripShown < TRIP_QUIET_MS) return null;
-  return app.trip.known ? { title: 'JOINING YOUR PARTY', text: 'YOUR PLACE IN THE ROOM IS KEPT.', actions: ['alone'] } : { title: 'ONE MOMENT', text: 'ASKING THE HUB FOR YOUR PARTY.', actions: ['alone'] };
+  return app.trip.known ? { title: 'JOINING YOUR PARTY', text: app.trip.back ? 'GOING BACK TO THE ROOM.' : 'YOUR PLACE IN THE ROOM IS KEPT.', actions: ['alone'] } : { title: 'ONE MOMENT', text: 'ASKING THE HUB FOR YOUR PARTY.', actions: ['alone'] };
 }
+// The party's room is out of reach for good. This panel answers to keys and controllers too: there is no code to type.
+function lostParty() {
+  if (app.screen !== 'game' || !party || !app.authority || !party.holds(app.authority)) return null;
+  const view = app.authority.view();
+  return CB.afterLoss(view) ? CB.serverPanel(view, true, 'party') : null;
+}
+// The room comes up unasked, so a press meant for what was there before is no READY.
+const roomIsNew = () => app.screen === 'lobby' && performance.now() - app.roomAt < PANEL_MS;
 function syncParty() {
   const hub = hubSession(), s = hub.state, sdk = hub.sdk();
   if (s.ended || !['account', 'error'].includes(s.kind) || !sdk || !sdk.getSession()) {
@@ -1022,7 +1036,7 @@ function syncParty() {
       sdk, lib: window.HubSDK, trip, place, toast, get store() { return sessionStorage; }, reloaded: s.start === 'resume',
       me: () => s.playerId || sdk.getSession()?.playerId, clock: () => Date.now() + s.skew,
       load: () => loadNetHub().then(() => NetHub), room: () => makeHub(true), shown: () => (partyRoom ? partyRoom[0] : app.authority), enter: enterParty,
-      device: () => (I.lastKind() === 'pad' && I.devices().find(I.isPad)) || 'k1',
+      device: () => (backDevs = backDevs.filter(dev => !padGone(dev)))[0] || (I.lastKind() === 'pad' && I.devices().find(I.isPad)) || 'k1',
     });
     party.start();
   }).catch(() => { trip.over = true; });
@@ -1032,8 +1046,11 @@ function enterParty(ctl, dev) {
   partyRoom = null;
   closePauseMenu();
   dropLink();
-  Object.assign(app, { role: 'banked', sim: null, snap: null, prevSnap: null, code: '', queued: false, autoSeat: dev, slots: defaultSlots() });
+  const more = dev ? backDevs.slice(1) : [];
+  backDevs = [];
+  Object.assign(app, { role: 'banked', sim: null, snap: null, prevSnap: null, code: '', queued: false, autoSeat: more.length ? '' : dev, roomAt: performance.now(), slots: defaultSlots() });
   ctl.enter();
+  more.forEach(one => ctl.claim(one));
   sfx('connect');
 }
 // The room gave its place to a device nobody may be using. The first press from another one moves it there.
@@ -1041,7 +1058,7 @@ function moveAutoSeat(dev) {
   const from = app.autoSeat;
   app.autoSeat = '';
   if (from === dev || !app.authority) return false;
-  app.authority.release(from); app.authority.claim(dev);
+  app.authority.move(from, dev);
   sfx('join'); I.latch(dev);
   return true;
 }
@@ -1153,7 +1170,7 @@ function localDevicesInput() {
     return;
   }
   if (app.panel) { panelInput(devs); return; }
-  if (tripHolds()) return;
+  if (tripHolds() || roomIsNew()) return;
   const menu = app.pauseMenu;
   if (menu && app.screen !== menu.screen) closePauseMenu();
   else if (menu && menu.dev !== 'keys' && devs.indexOf(menu.dev) < 0) { if (app.paused) orphanPauseMenu(); else closePauseMenu(); }
@@ -1823,7 +1840,7 @@ function onKeyDown(e) {
   if (app.controls) { if (e.code === 'Escape' && !e.repeat) closeControls(); if (e.code === 'Tab') e.preventDefault(); return; }
   if (app.radio && (e.code==='Escape' || e.code==='KeyP')) { if(!e.repeat) closeRadio(); return; }
   if (app.screen==='title' && e.code==='Tab' && !app.controls) return;
-  if (app.panel) { if (e.code === 'Escape' && !e.repeat) closePanel(); if (e.code === 'Tab') e.preventDefault(); return; }
+  if (app.panel || roomIsNew()) { if (app.panel && e.code === 'Escape' && !e.repeat) closePanel(); if (e.code === 'Tab') e.preventDefault(); return; }
   if (app.confirmMain) { if (e.code === 'Escape') { app.confirmMain = false; sfx('back'); } return; }
   if (e.code === 'Tab') {
     if (e.preventDefault) e.preventDefault();
@@ -1913,6 +1930,7 @@ function shareCode() {
 function drawLobby() {
   if (window.PartyPicker) PartyPicker.draw(g, app, lobbyUI);
   else {
+    if (roomIsNew() && !app.partyLoadFailed) app.roomAt = performance.now(); // there is nothing to see yet
     T(g, 'LOADING PARTY…', S.W / 2, S.H / 2, 9, '#fff', 'center');
     if (app.partyLoadFailed) {
       const again = () => { app.partyLoadFailed = false; app.partyLoading = false; };
@@ -2039,8 +2057,8 @@ function drawGame() {
     T(g, banked.payout || bankedPayLine(), S.W / 2, 46, PH.compact() ? 8 : 6, '#ffd23d', 'center'); // under the player panels
     const note = banked.background ? 'TAB IN BACKGROUND — MATCH CONTINUES' : banked.held ? 'YOUR INPUTS ARE HELD — MATCH CONTINUES' : banked.phase === 'reconnecting' ? (banked.restarting ? 'SERVER RESTARTING — RECONNECTING' + (banked.resumeMs > 0 ? ' IN ' + Math.ceil(banked.resumeMs / 1000) + 's' : '…') : 'RECONNECTING ' + Math.ceil((banked.reconnectMs || 0) / 1000) + 's — NOT A LOCAL HOST') : banked.stalledMs > 0 ? 'NO SIGNAL FROM THE SERVER. WAITING ' + Math.floor(banked.stalledMs / 1000) + 's' : '';
     if (note) drawNote(note);
-    // By touch the link panel and the end of the run have a button for it.
-    if (banked.offerPractice && !PH.touch()) T(g, 'START BEGINS A NEW PRACTICE RUN', S.W / 2, 88, 6, '#fff', 'center');
+    // By touch the link panel and the end of the run have a button for it, and a party's room has its own panel.
+    if (banked.offerPractice && !PH.touch() && !app.panel) T(g, 'START BEGINS A NEW PRACTICE RUN', S.W / 2, 88, 6, '#fff', 'center');
   } else if (app.paused && !app.pauseMenu) { g.fillStyle = 'rgba(0,0,0,.5)'; g.fillRect(0, 0, S.W, S.H); T(g, 'PAUSED', S.W / 2, S.H / 2, 20, '#fff', 'center'); }
   if (app.role === 'guest' && performance.now() - app.snapAt > STALL_MS) drawNote('NO SIGNAL FROM THE HOST. WAITING ' + Math.floor((performance.now() - app.snapAt) / 1000) + 's');
   const free = app.slots.some(cpuSeat);
@@ -2390,7 +2408,7 @@ const ABILITY = { mage: 'ORB', healer: 'MEND', ranged: 'SHOT' };
 function syncPhone(now, dt) {
   const snap = app.screen === 'game' ? app.view : null;
   const over = !!snap && (snap.mode === 'gameover' || snap.mode === 'victory');
-  const covered = !!(menuUp() || app.confirmMain || app.hub.confirming || app.frozen || app.cutOff);
+  const covered = !!(menuUp() || app.confirmMain || app.hub.confirming || app.frozen || app.cutOff || app.panel);
   const seat = snap ? slotOf(ownerId(), 'k1') : -1;
   const player = (snap && snap.players.find(p => p.s === seat)) || null;
   const choosing = app.screen === 'lobby' || app.screen === 'stages';

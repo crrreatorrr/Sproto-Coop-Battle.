@@ -74,6 +74,10 @@
     }
     return ids;
   }
+  // Can this page play on a server with these versions?
+  function speaks(protocol, fingerprint) {
+    return Number(protocol) === PROTOCOL && (fingerprint === FINGERPRINT || LEGACY_ROSTER_SLOTS.has(fingerprint));
+  }
   function normalizeCode(input) {
     var code = String(input || '').toUpperCase().replace(/[\s-]/g, '');
     if (code.length !== 12) return '';
@@ -766,6 +770,7 @@
     var leaving = false;
     var retry = null;
     var expiryTimer = null;
+    var saidReady = false; // this player has pressed READY
     function now() { return opts.now ? opts.now() : Date.now(); }
     function wallNow() { return opts.wallNow ? opts.wallNow() : Date.now(); }
     function later(fn, ms) {
@@ -1035,7 +1040,7 @@
         emit();
         return false;
       }
-      if (version.protocol !== PROTOCOL || (version.fingerprint !== FINGERPRINT && !LEGACY_ROSTER_SLOTS.has(version.fingerprint))) {
+      if (!speaks(version.protocol, version.fingerprint)) {
         state.phase = 'dark';
         state.banked = false;
         state.message = 'Sim version does not match this client';
@@ -1141,7 +1146,20 @@
       var left = [];
       for (var i = 0; i < state.wanted.length; i++) if (state.wanted[i] !== dev) left.push(state.wanted[i]);
       state.wanted = left;
+      if (!left.length) saidReady = false;
       if (state.yours.indexOf(dev) >= 0) send(OP.RELEASE, { t: 'release', device: dev });
+    }
+    function ready() {
+      if (state.phase !== 'lobby') return;
+      saidReady = true;
+      send(OP.READY, { t: 'ready' });
+    }
+    // The place goes from one device to another. For the server a player without a device is not ready any more.
+    function move(from, to) {
+      var again = saidReady;
+      release(from);
+      claim(to);
+      if (again) ready();
     }
     function draft(seat, store, id) {
       var pick = store[id];
@@ -1281,7 +1299,8 @@
       cycle: cycle,
       pick: pickSeat,
       pickCpu: pickCpu,
-      ready: function () { if (state.phase === 'lobby') send(OP.READY, { t: 'ready' }); },
+      move: move,
+      ready: ready,
       toggleHold: function () {
         state.held = !state.held;
         state.message = state.held ? 'Your inputs are held. The match continues.' : '';
@@ -1459,6 +1478,7 @@
     RESUME_WINDOW_MS: RESUME_WINDOW_MS,
     resumeDelay: resumeDelay,
     retryAtMs: retryAtMs,
+    speaks: speaks,
     normalizeCode: normalizeCode,
     payoutCopy: payoutCopy,
     createState: createState,

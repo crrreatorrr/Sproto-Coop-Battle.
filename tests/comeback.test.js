@@ -97,6 +97,10 @@ assert.ok(C.serverPanel({ phase: 'reconnecting', restarting: true, resumeMs: 300
     const quick = panel({ ...view, code: '' }, at);
     assert.ok(!quick.actions.includes('rejoin') && !/CODE|CLOSED|OPEN/.test(quick.text) && /YOUR SEAT/.test(quick.text), quick.text);
   }
+  // The room of a party has no code either, but the hub knows the way to it.
+  const own = C.serverPanel({ ...party, code: '' }, true, 'party');
+  assert.deepStrictEqual(own.actions, ['rejoin', 'practice', 'menu']);
+  assert.ok(/YOUR PARTY MAY STILL BE THERE/.test(own.text));
   for (const endReason of ['abandoned', 'resume_failed', 'server_restart', '']) { const p = panel({ ...party, endReason }, 5 * min); assert.ok(!p.actions.includes('rejoin') && /SERVER CLOSED IT/.test(p.text), endReason); }
 }
 for (const mode of ['gameover', 'victory']) assert.strictEqual(C.serverPanel({ phase: 'ended', snapshot: { mode } }, true), null, 'the run summary covers a finished match');
