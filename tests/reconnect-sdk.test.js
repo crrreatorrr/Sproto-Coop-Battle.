@@ -127,6 +127,36 @@ function world(opts) {
   }
 
   {
+    // On the crew board the server frees the place of a lost line, and the player is not ready any more. Who had
+    // pressed READY is ready again with the place, once; who had not, or who has another room since, is not.
+    for (const pressed of [true, false]) {
+      const w = world(), ready = () => w.sent.filter(m => m.op === OP.READY).length;
+      const seat = { slot: 0, accountId: 'acct-ada', device: 'k1', human: 1, ctrl: 'local' };
+      const welcome = (op, yours = ['k1']) => { w.socket().deliver(op, { t: 'welcome', phase: 'lobby', generation: 1, yours, seats: yours.length ? [seat] : [] }); return w.flush(); };
+      w.ctl.claim('k1');
+      w.ctl.state.matchId = 'm1';
+      await w.ctl.rejoin();
+      await w.flush();
+      await welcome(OP.WELCOME);
+      if (pressed) w.ctl.ready();
+      await w.flush();
+      assert.strictEqual(ready(), pressed ? 1 : 0);
+      w.socket().drop();
+      await w.advance(4000);
+      assert.strictEqual(ready(), pressed ? 1 : 0, 'not before the server has given the place again');
+      await welcome(OP.RESUME);
+      assert.strictEqual(ready(), pressed ? 2 : 0);
+      await welcome(OP.RESUME);
+      assert.strictEqual(ready(), pressed ? 2 : 0, 'once');
+      w.socket().drop();
+      await w.advance(4000);
+      await welcome(OP.RESUME, []);
+      assert.strictEqual(ready(), pressed ? 2 : 0, 'not without a place');
+    }
+    console.log('sdk socket drop on the crew board: ready again with the place');
+  }
+
+  {
     // The network stays down: the hold ends the run at 15 s and the SDK stops retrying soon after.
     const w = world();
     await w.start();

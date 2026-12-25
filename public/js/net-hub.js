@@ -775,6 +775,7 @@
     var retry = null;
     var expiryTimer = null;
     var saidReady = false; // this player has pressed READY
+    var readyDue = false; // the line was lost since: the server frees the place, and READY with it
     function now() { return opts.now ? opts.now() : Date.now(); }
     function wallNow() { return opts.wallNow ? opts.wallNow() : Date.now(); }
     function later(fn, ms) {
@@ -843,7 +844,14 @@
       var op = msg.opCode != null ? msg.opCode : msg.op;
       applyMessage(state, op, body, now());
       if (body && (body.phase === 'playing' || body.phase === 'lobby')) state.serverPhase = body.phase;
-      if (op === OP.START) state.serverPhase = 'playing';
+      if (op === OP.START) {
+        state.serverPhase = 'playing';
+        saidReady = readyDue = false;
+      }
+      if (readyDue && (op === OP.WELCOME || op === OP.RESUME)) {
+        readyDue = false;
+        if (state.yours.length) ready();
+      }
       if (op === OP.END && state.resume === 'server' && !leaving) {
         // The server that sent this is shutting down. Do not ask it; retry the restarted one.
         match = null;
@@ -970,7 +978,7 @@
       // can still close or deliver late; that must not touch the new match.
       if (handle.onMessage) handle.onMessage(function (msg) { if (match === handle) onMatchMessage(msg); });
       if (handle.onClose) handle.onClose(function (reason) { if (match === handle) onClose(reason); });
-      if (handle.onRejoin) handle.onRejoin(function () { sendHello(); });
+      if (handle.onRejoin) handle.onRejoin(function () { readyDue = saidReady; sendHello(); });
       if (handle.self && handle.self.userId && !state.accountId) state.accountId = handle.self.userId;
       sendHello();
     }
@@ -1081,6 +1089,7 @@
         if (opened.disconnect && !opts.keepSocket) { try { opened.disconnect(); } catch (err) { /* already closed */ } }
         return null;
       }
+      if (state.matchId !== matchId) saidReady = readyDue = false;
       state.matchId = matchId;
       state.banked = true;
       if (state.phase !== 'playing') state.phase = 'lobby';
