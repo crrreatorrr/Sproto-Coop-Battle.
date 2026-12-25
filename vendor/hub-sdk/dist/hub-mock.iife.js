@@ -1,4 +1,4 @@
-/*! @metaverse/hub-sdk/mock 0.17.0 IIFE global HubSDKMock. For tests and local play only. */
+/*! @metaverse/hub-sdk/mock 0.17.3 IIFE global HubSDKMock. For tests and local play only. */
 "use strict";
 var HubSDKMock = (() => {
   var __defProp = Object.defineProperty;
@@ -143,11 +143,11 @@ var HubSDKMock = (() => {
     { raw: '{"text":"hey","color":"red","effect":"wave","extra":1}', expect: "ok:hey|red|wave" },
     { raw: '{"text":"hey","color":"blink","effect":"spin"}', expect: "ok:hey" }
   ];
-  function takeChatToken(state4, now, refillMs, burst = CHAT_RATE.burst) {
+  function takeChatToken(state5, now, refillMs, burst = CHAT_RATE.burst) {
     let tokens = burst;
     let last = now;
-    if (state4) {
-      const [t, l] = state4.split(":");
+    if (state5) {
+      const [t, l] = state5.split(":");
       const pt = Number(t);
       const pl = Number(l);
       if (Number.isFinite(pt) && Number.isFinite(pl)) {
@@ -180,8 +180,8 @@ var HubSDKMock = (() => {
       }
     }
     return {
-      async list(state4) {
-        const answer = await call("friends.list", state4 === void 0 ? {} : { state: state4 });
+      async list(state5) {
+        const answer = await call("friends.list", state5 === void 0 ? {} : { state: state5 });
         return answer.friends ?? [];
       },
       async add(target) {
@@ -337,6 +337,7 @@ var HubSDKMock = (() => {
     }
   };
   var MATCH_QUEUE_MAX = 256;
+  var CONNECTING = 0;
   var OPEN = 1;
   var HEARTBEAT_GRACE_MS = 1e3;
   function samePresence(a, b) {
@@ -391,7 +392,7 @@ var HubSDKMock = (() => {
       giveUpAfterMs: options.reconnect?.giveUpAfterMs ?? Infinity
     };
     const heartbeatMs = options.heartbeat === false ? 0 : options.heartbeat?.intervalMs ?? 1e4;
-    let state4 = "idle";
+    let state5 = "idle";
     let self = null;
     let socket = null;
     let cid = 0;
@@ -414,19 +415,25 @@ var HubSDKMock = (() => {
     const pending = /* @__PURE__ */ new Map();
     const orphans = /* @__PURE__ */ new Map();
     let joinsInFlight = 0;
-    async function joinRequest(body) {
+    async function joinRequest(body, use) {
       joinsInFlight += 1;
       try {
-        return await request({ match_join: body }, "match_join");
+        return use(await request({ match_join: body }, "match_join"));
       } finally {
         joinsInFlight -= 1;
+        if (joinsInFlight === 0) orphans.clear();
       }
     }
-    function takeOrphans(matchId) {
+    function holdOrphan(matchId, env) {
+      if (joinsInFlight === 0 || !matchId) return;
+      const held = orphans.get(matchId) ?? [];
+      if (held.length < 256) held.push(env);
+      orphans.set(matchId, held);
+    }
+    function replayOrphans(matchId) {
       const held = orphans.get(matchId) ?? [];
       orphans.delete(matchId);
-      if (joinsInFlight === 0) orphans.clear();
-      return held;
+      for (const env of held) onEnvelope(env);
     }
     const matches = /* @__PURE__ */ new Map();
     const channels = /* @__PURE__ */ new Map();
@@ -436,8 +443,11 @@ var HubSDKMock = (() => {
     const notificationEvents = new Emitter();
     const errorEvents = new Emitter();
     function setState(next, info = {}) {
-      if (state4 === next) return;
-      state4 = next;
+      if (state5 === next) return;
+      state5 = next;
+      const page = globalThis;
+      if (next === "reconnecting") page.addEventListener?.("online", onOnline);
+      else page.removeEventListener?.("online", onOnline);
       stateEvents.emit(next, { attempt, ...info });
     }
     function httpBase() {
@@ -454,8 +464,8 @@ var HubSDKMock = (() => {
       socket.send(JSON.stringify(env));
     }
     function request(env, kind = "other") {
-      if (!socket || socket.readyState !== OPEN || state4 !== "open" && !restoring) {
-        return Promise.reject(new HubSdkError(state4 === "reconnecting" ? "rt_disconnected" : "rt_closed", "Realtime socket is not open"));
+      if (!socket || socket.readyState !== OPEN || state5 !== "open" && !restoring) {
+        return Promise.reject(new HubSdkError(state5 === "reconnecting" ? "rt_disconnected" : "rt_closed", "Realtime socket is not open"));
       }
       cid += 1;
       const id = String(cid);
@@ -545,11 +555,7 @@ var HubSDKMock = (() => {
         const sender = d.presence && d.presence.user_id ? presenceFromWire(d.presence) : null;
         const bytes = d.data ? base64ToBytes(d.data) : new Uint8Array(0);
         if (!entry) {
-          if (joinsInFlight > 0 && d.match_id) {
-            const held = orphans.get(d.match_id) ?? [];
-            if (held.length < 64) held.push(matchData(d.match_id, opCodeFromWire(d.op_code), bytes, sender, d.reliable !== false));
-            orphans.set(d.match_id, held);
-          }
+          holdOrphan(d.match_id, env);
           return;
         }
         const msg = matchData(entry.matchId, opCodeFromWire(d.op_code), bytes, sender, d.reliable !== false);
@@ -563,7 +569,10 @@ var HubSDKMock = (() => {
       if (env.match_presence_event) {
         const e = env.match_presence_event;
         const entry = matches.get(e.match_id ?? "");
-        if (!entry) return;
+        if (!entry || entry.rejoining) {
+          holdOrphan(e.match_id, env);
+          return;
+        }
         const joins = (e.joins ?? []).map(presenceFromWire).filter((p) => !samePresence(p, entry.self));
         const leavesAll = (e.leaves ?? []).map(presenceFromWire);
         if (leavesAll.some((p) => samePresence(p, entry.self))) {
@@ -578,6 +587,7 @@ var HubSDKMock = (() => {
       if (env.match_ended) {
         const entry = matches.get(env.match_ended.match_id ?? "");
         if (entry) closeMatch(entry, "ended");
+        else holdOrphan(env.match_ended.match_id, env);
         return;
       }
       if (env.matchmaker_matched) {
@@ -651,8 +661,8 @@ var HubSDKMock = (() => {
           })
         ]);
       } catch (error) {
-        if (expired) {
-          attemptPromise.catch(() => void 0);
+        if (expired) attemptPromise.catch(() => void 0);
+        if (expired && isCurrent(gen)) {
           const ws = socket;
           if (ws && ws.readyState !== OPEN) {
             socket = null;
@@ -716,16 +726,20 @@ var HubSDKMock = (() => {
       for (const entry of [...matches.values()]) {
         if (entry.closed) continue;
         try {
-          const env = await joinRequest({ match_id: entry.matchId, metadata: entry.metadata ?? {} });
-          if (!isCurrent(gen)) throw superseded();
-          const m = env.match ?? {};
-          const held = takeOrphans(entry.matchId);
-          if (entry.message.size === 0) entry.early.push(...held);
-          else for (const msg of held) entry.message.emit(msg);
-          entry.self = presenceFromWire(m.self);
-          if (entry.self.sessionId) self = entry.self;
-          entry.label = labelFromWire(m.label);
-          entry.presences = (m.presences ?? []).map(presenceFromWire).filter((p) => !samePresence(p, entry.self));
+          entry.rejoining = true;
+          await joinRequest({ match_id: entry.matchId, metadata: entry.metadata ?? {} }, (env) => {
+            if (!isCurrent(gen)) throw superseded();
+            const m = env.match ?? {};
+            entry.self = presenceFromWire(m.self);
+            if (entry.self.sessionId) self = entry.self;
+            entry.label = labelFromWire(m.label);
+            entry.presences = (m.presences ?? []).map(presenceFromWire).filter((p) => !samePresence(p, entry.self));
+            entry.rejoining = false;
+            replayOrphans(entry.matchId);
+          }).finally(() => {
+            entry.rejoining = false;
+          });
+          if (entry.closed) continue;
           while (entry.queued.length) {
             rawSend({ match_data_send: entry.queued[0] });
             entry.queued.shift();
@@ -778,10 +792,33 @@ var HubSDKMock = (() => {
       if (socket) heartbeat(socket);
       setState("open");
     }
+    function reconnect() {
+      reconnectTimer = null;
+      if (!wanted) return;
+      const gen = generation;
+      establish(true, gen).catch((error) => {
+        if (!isCurrent(gen)) return;
+        if (reconnectTimer || socket && socket.readyState === OPEN) return;
+        socket = null;
+        scheduleReconnect(void 0, error instanceof Error ? error.message : String(error));
+      });
+    }
+    function onOnline() {
+      if (socket && socket.readyState !== CONNECTING) return;
+      if (reconnectTimer) {
+        timers.clearTimeout(reconnectTimer);
+      } else {
+        generation += 1;
+        const ws = socket;
+        socket = null;
+        ws?.close(1e3, "online again");
+      }
+      reconnect();
+    }
     function scheduleReconnect(code, reason) {
       if (!downSince) downSince = now();
-      const tooLong = reconnectCfg ? now() - downSince >= reconnectCfg.giveUpAfterMs : false;
-      if (!reconnectCfg || !wanted || attempt >= reconnectCfg.maxAttempts || tooLong) {
+      const left = reconnectCfg ? reconnectCfg.giveUpAfterMs - (now() - downSince) : 0;
+      if (!reconnectCfg || !wanted || attempt >= reconnectCfg.maxAttempts || left <= 0) {
         wanted = false;
         downSince = 0;
         restoring = false;
@@ -791,19 +828,17 @@ var HubSDKMock = (() => {
       }
       for (const entry of matches.values()) entry.rejoined = false;
       setState("reconnecting", { code, reason });
-      const delay = Math.min(reconnectCfg.maxDelayMs, reconnectCfg.baseDelayMs * 2 ** attempt) * Math.random();
+      const hundredth = reconnectCfg.giveUpAfterMs / 100;
+      if (left < hundredth) {
+        reconnectTimer = timers.setTimeout(() => {
+          reconnectTimer = null;
+          if (wanted) scheduleReconnect(code, reason);
+        }, left + hundredth);
+        return;
+      }
+      const limit = Math.min(reconnectCfg.maxDelayMs, reconnectCfg.baseDelayMs * 2 ** attempt, left / 2);
       attempt += 1;
-      reconnectTimer = timers.setTimeout(() => {
-        reconnectTimer = null;
-        if (!wanted) return;
-        const gen = generation;
-        establish(true, gen).catch((error) => {
-          if (!isCurrent(gen)) return;
-          if (reconnectTimer || socket && socket.readyState === OPEN) return;
-          socket = null;
-          scheduleReconnect(void 0, error instanceof Error ? error.message : String(error));
-        });
-      }, delay);
+      reconnectTimer = timers.setTimeout(reconnect, limit * Math.random());
     }
     function handleClose(ws, code, reason) {
       if (socket !== ws) return;
@@ -832,11 +867,11 @@ var HubSDKMock = (() => {
         },
         get state() {
           if (entry.closed) return "closed";
-          return state4 === "open" || entry.rejoined ? "open" : "reconnecting";
+          return state5 === "open" || entry.rejoined ? "open" : "reconnecting";
         },
         send(opCode, data, opts) {
           if (entry.closed) return false;
-          const live = !!socket && socket.readyState === OPEN && (state4 === "open" || entry.rejoined);
+          const live = !!socket && socket.readyState === OPEN && (state5 === "open" || entry.rejoined);
           if (!live && !opts?.queue) return false;
           const body = {
             match_id: entry.matchId,
@@ -872,7 +907,7 @@ var HubSDKMock = (() => {
         async leave() {
           if (entry.closed) return;
           try {
-            if (state4 === "open") await request({ match_leave: { match_id: entry.matchId } });
+            if (state5 === "open") await request({ match_leave: { match_id: entry.matchId } });
           } catch {
           } finally {
             closeMatch(entry, "left");
@@ -914,7 +949,7 @@ var HubSDKMock = (() => {
           entry.closed = true;
           channels.delete(entry.id);
           try {
-            if (state4 === "open") await request({ channel_leave: { channel_id: entry.id } });
+            if (state5 === "open") await request({ channel_leave: { channel_id: entry.id } });
           } catch {
           }
           entry.message.clear();
@@ -952,23 +987,23 @@ var HubSDKMock = (() => {
       return text2 ? JSON.parse(text2) : {};
     }
     async function ensureOpen() {
-      if (state4 === "open") return;
-      if (state4 === "idle" || state4 === "closed") await api.connect();
+      if (state5 === "open") return;
+      if (state5 === "idle" || state5 === "closed") await api.connect();
       else if (connecting) await connecting;
-      if (state4 !== "open") throw new HubSdkError("rt_disconnected", "Realtime socket is not open");
+      if (state5 !== "open") throw new HubSdkError("rt_disconnected", "Realtime socket is not open");
     }
     const friends = createFriends((id, body) => api.rpc(id, body));
     const api = {
       get state() {
-        return state4;
+        return state5;
       },
       get self() {
         return self;
       },
       connect() {
-        if (state4 === "open") return Promise.resolve();
+        if (state5 === "open") return Promise.resolve();
         if (connecting) return connecting;
-        if (state4 === "reconnecting") {
+        if (state5 === "reconnecting") {
           return new Promise((resolve, reject) => {
             const off = stateEvents.on((next) => {
               if (next === "open") {
@@ -1045,30 +1080,34 @@ var HubSDKMock = (() => {
         await ensureOpen();
         const body = "matchId" in target ? { match_id: target.matchId } : { token: target.token };
         if (metadata) body.metadata = metadata;
-        const env = await joinRequest(body);
-        const m = env.match ?? {};
-        const matchId = m.match_id ?? ("matchId" in target ? target.matchId : "");
-        const existing = matches.get(matchId);
-        if (existing) closeMatch(existing, "left");
-        const me = presenceFromWire(m.self);
-        if (me.sessionId) self = me;
-        const entry = {
-          matchId,
-          label: labelFromWire(m.label),
-          self: me,
-          presences: (m.presences ?? []).map(presenceFromWire).filter((p) => !samePresence(p, me)),
-          metadata,
-          message: new Emitter(),
-          early: takeOrphans(matchId),
-          presence: new Emitter(),
-          rejoin: new Emitter(),
-          close: new Emitter(),
-          closed: false,
-          queued: [],
-          rejoined: false
-        };
-        matches.set(matchId, entry);
-        return matchHandle(entry);
+        return joinRequest(body, (env) => {
+          const m = env.match ?? {};
+          const matchId = m.match_id ?? ("matchId" in target ? target.matchId : "");
+          const existing = matches.get(matchId);
+          if (existing) closeMatch(existing, "left");
+          const me = presenceFromWire(m.self);
+          if (me.sessionId) self = me;
+          const entry = {
+            matchId,
+            label: labelFromWire(m.label),
+            self: me,
+            presences: (m.presences ?? []).map(presenceFromWire).filter((p) => !samePresence(p, me)),
+            metadata,
+            message: new Emitter(),
+            early: [],
+            presence: new Emitter(),
+            rejoin: new Emitter(),
+            close: new Emitter(),
+            closed: false,
+            queued: [],
+            rejoined: false,
+            rejoining: false
+          };
+          matches.set(matchId, entry);
+          replayOrphans(matchId);
+          if (entry.closed) throw new HubSdkError("match_ended", "The match ended before the join was done");
+          return matchHandle(entry);
+        });
       },
       async listMatches(query) {
         const params = new URLSearchParams({ authoritative: "true", limit: String(query?.limit ?? 100) });
@@ -1110,7 +1149,7 @@ var HubSDKMock = (() => {
       async removeMatchmaker(ticket) {
         const entry = matchmaker.get(ticket);
         matchmaker.delete(ticket);
-        if (state4 !== "open") return;
+        if (state5 !== "open") return;
         await request({ matchmaker_remove: { ticket: entry?.current ?? ticket } });
       },
       onMatchmakerMatched: (cb) => matchedEvents.on(cb),
@@ -1692,7 +1731,7 @@ var HubSDKMock = (() => {
   }
 
   // packages/hub-sdk/src/features.ts
-  var HUB_FEATURES = ["identity.v1", "import.v1", "items.v1", "rewards.v1", "friends.v1", "party.v1"];
+  var HUB_FEATURES = ["identity.v1", "import.v1", "items.v1", "rewards.v1", "friends.v1", "party.v1", "ghosts.v1"];
 
   // packages/hub-sdk/src/social.ts
   var BEAT_MS = 45e3;
@@ -1745,7 +1784,7 @@ var HubSDKMock = (() => {
     const inviteGone = listeners();
     const friendsChanged = listeners();
     const met = /* @__PURE__ */ new Set();
-    async function listed(feature) {
+    async function listed2(feature) {
       if (!options.supports || met.has(feature)) return true;
       if (!await options.supports(feature)) return met.has(feature);
       met.add(feature);
@@ -1759,7 +1798,7 @@ var HubSDKMock = (() => {
       }
     }
     async function call(feature, id, body) {
-      if (!await listed(feature)) throw missing(feature);
+      if (!await listed2(feature)) throw missing(feature);
       const answer = await ask(id, body);
       met.add(feature);
       return answer;
@@ -1896,7 +1935,7 @@ var HubSDKMock = (() => {
     };
     const social = {
       friends: {
-        list: (state4) => rest.list(state4),
+        list: (state5) => rest.list(state5),
         add: (target) => changing(rest.add(target)),
         remove: (userId) => changing(rest.remove(userId)),
         unblock: (userId) => changing(rest.unblock(userId)),
@@ -1958,7 +1997,7 @@ var HubSDKMock = (() => {
           if (unlisted) begin();
           return answer.arrival ?? null;
         } catch (error) {
-          if (isMissing(error) || codeOf(error) === "unsupported" && !await listed("party.v1")) return null;
+          if (isMissing(error) || codeOf(error) === "unsupported" && !await listed2("party.v1")) return null;
           throw error;
         }
       },
@@ -1981,7 +2020,7 @@ var HubSDKMock = (() => {
       onInviteGone: inviteGone.on,
       onFriends: (cb) => friendsChanged.on(() => cb())
     };
-    listsParties.set(social, () => listed("party.v1"));
+    listsParties.set(social, () => listed2("party.v1"));
     return social;
   }
 
@@ -2176,7 +2215,7 @@ var HubSDKMock = (() => {
   });
 
   // packages/hub-sdk/src/mock/items.gen.ts
-  var CATALOG_VERSION = "30d8905812bb3419";
+  var CATALOG_VERSION = "25e681400e817a9e";
   var SLOTS = { "hub": ["title", "trail", "outfit", "held"], "hpos10i": ["feet", "pet"], "nobu": ["raft", "trail"], "sproto": ["staff_look", "bolt"], "sproto-fighter": ["nameplate"], "sproto-arcade": ["vehicle", "pet"], "sproto-coop-battle": ["weapon", "outfit", "pet"], "sproto-open-world": ["trail", "outfit", "pet"], "sproto-racer": ["trail", "passenger", "decal"] };
   var TARGET_NAMES = { "hub": "the plaza", "hpos10i": "HPOS10I", "nobu": "NOBU: Saviour Dog", "sproto": "Sproto Duel", "sproto-fighter": "Sproto Fighter", "sproto-arcade": "Sproto Arcade", "sproto-coop-battle": "Sproto Coop Battle", "sproto-open-world": "Sproto Open World", "sproto-racer": "Sproto Racer" };
   var STARTERS = ["pet_starter", "pet_gorilla", "pet_condor", "duel_staff_sproto"];
@@ -2205,7 +2244,9 @@ var HubSDKMock = (() => {
     { "id": "pet_scrapjaw", "name": "Scrapjaw", "type": "pet", "sourceGame": "sproto-open-world", "howTo": "Beat Scrapjaw in Sproto Open World.", "art": {}, "uses": { "hub": { "slot": "pet", "kind": "look", "text": "Follows you." }, "hpos10i": { "slot": "pet", "kind": "look", "text": "Follows you." }, "sproto-arcade": { "slot": "pet", "kind": "look", "text": "Follows you." }, "sproto-racer": { "slot": "passenger", "kind": "look", "text": "Rides in your kart." } }, "maxQty": 1, "accountBound": true, "mature": false, "status": "live", "sort": 240, "signedInOnly": false },
     { "id": "racer_racing_stripes", "name": "Racing Stripes", "type": "wearable", "sourceGame": "sproto-racer", "howTo": "Win an online race in Sproto Racer.", "art": {}, "uses": { "hpos10i": { "slot": "feet", "kind": "look", "text": "Striped shoes." }, "nobu": { "slot": "raft", "kind": "look", "text": "A striped raft." }, "sproto-arcade": { "slot": "vehicle", "kind": "look", "text": "Stripes on your vehicle." } }, "maxQty": 1, "accountBound": true, "mature": false, "status": "live", "sort": 250, "signedInOnly": true },
     { "id": "fighter_duelist_title", "name": "Duelist", "type": "title", "sourceGame": "sproto-fighter", "howTo": "Win an online duel in Sproto Fighter.", "art": {}, "uses": { "hub": { "slot": "title", "kind": "look", "text": "Shown with your name in the plaza, and in games that draw titles." } }, "maxQty": 1, "accountBound": true, "mature": false, "status": "live", "sort": 260, "signedInOnly": true },
+    { "id": "duel_spellbreaker_title", "name": "Spellbreaker", "type": "title", "sourceGame": "sproto", "howTo": "", "art": {}, "uses": { "hub": { "slot": "title", "kind": "look", "text": "Shown with your name in the plaza, and in games that draw titles." } }, "maxQty": 1, "accountBound": true, "mature": false, "status": "unreleased", "sort": 265, "signedInOnly": true },
     { "id": "arc_the_remote", "name": "The Remote", "type": "trophy", "sourceGame": "sproto-arcade", "howTo": "Finish the campaign in Sproto Arcade.", "art": {}, "uses": { "hub": { "slot": "held", "kind": "look", "text": "Hold it in the plaza." }, "sproto": { "slot": "bolt", "kind": "look", "text": "Your bolts look like TV static." } }, "maxQty": 1, "accountBound": true, "mature": false, "status": "live", "sort": 270, "signedInOnly": false },
+    { "id": "arcade_player_two_title", "name": "Player Two", "type": "title", "sourceGame": "sproto-arcade", "howTo": "", "art": {}, "uses": { "hub": { "slot": "title", "kind": "look", "text": "Shown with your name in the plaza, and in games that draw titles." } }, "maxQty": 1, "accountBound": true, "mature": false, "status": "unreleased", "sort": 275, "signedInOnly": true },
     { "id": "pet_starter", "name": "Spark", "type": "pet", "sourceGame": "hub", "howTo": "Everyone has it.", "art": { "model": "/world/v2/pets/pet_starter.glb" }, "uses": { "hub": { "slot": "pet", "kind": "look", "text": "Follows you." } }, "maxQty": 1, "accountBound": true, "mature": false, "status": "live", "sort": 300, "signedInOnly": false },
     { "id": "pet_gorilla", "name": "Gorilla", "type": "pet", "sourceGame": "hub", "howTo": "Everyone has it.", "art": { "model": "/world/v2/pets/pet_gorilla.glb" }, "uses": { "hub": { "slot": "pet", "kind": "look", "text": "Follows you." } }, "maxQty": 1, "accountBound": true, "mature": false, "status": "live", "sort": 310, "signedInOnly": false },
     { "id": "pet_condor", "name": "Condor", "type": "pet", "sourceGame": "hub", "howTo": "Everyone has it.", "art": { "model": "/world/v2/pets/pet_condor.glb" }, "uses": { "hub": { "slot": "pet", "kind": "look", "text": "Follows you." } }, "maxQty": 1, "accountBound": true, "mature": false, "status": "live", "sort": 320, "signedInOnly": false },
@@ -2273,7 +2314,9 @@ var HubSDKMock = (() => {
     { "game": "sproto-arcade", "event": "arcade.campaign_complete", "match": { "complete": true }, "itemId": "arc_the_remote", "trust": "reported" },
     { "game": SERVER_ONLY_GAME, "event": "pb.quest_complete", "match": { "questId": "quest_way_out" }, "itemId": "pb_gavel", "trust": "verified" },
     { "game": "sproto-racer", "event": "srv.racer.race_won", "match": { "online": true }, "itemId": "racer_racing_stripes", "trust": "verified" },
-    { "game": "sproto-fighter", "event": "srv.fighter.duel_won", "match": { "online": true }, "itemId": "fighter_duelist_title", "trust": "verified" }
+    { "game": "sproto-fighter", "event": "srv.fighter.duel_won", "match": { "online": true }, "itemId": "fighter_duelist_title", "trust": "verified" },
+    { "game": "sproto", "event": "srv.sproto.duel_won", "match": { "checked": true }, "itemId": "duel_spellbreaker_title", "trust": "verified" },
+    { "game": "sproto-arcade", "event": "srv.arcade.coop_cleared", "match": { "checked": true }, "itemId": "arcade_player_two_title", "trust": "verified" }
   ];
 
   // packages/hub-sdk/src/mock/refuse.ts
@@ -2829,7 +2872,7 @@ ${stable({ eventId, data })}`, refusal });
           if (!session.ranked && ctx.player.guest) return { accepted: false, reason: "guest" };
           if (!session.ranked) variant = "open";
         }
-        const { scores, posts } = state2(ctx);
+        const { scores: scores2, posts } = state2(ctx);
         const key = `${boardId}:${variant}:${ctx.player.id}`;
         const list = `${boardId}:${variant === "open" ? "" : variant}:${ctx.player.id}`;
         if (ctx.now - (posts.get(list) ?? -Infinity) < SCORE_EVERY_MS) throw refuse("rate_limited");
@@ -2838,11 +2881,11 @@ ${stable({ eventId, data })}`, refusal });
         if (!session.ranked && game === "sproto") return { accepted: false, reason: "unranked" };
         if ([body.godMode, body.god_mode, meta.godMode, meta.god, meta.god_mode].includes(true)) return { accepted: false, reason: "god_mode" };
         if (BOARD_GAME[boardId] !== game) throw refuse("bad_board", "This is another game's board");
-        const before = scores.get(key);
+        const before = scores2.get(key);
         const ascending = ASCENDING.has(boardId);
         const whole = Math.round(value);
         const best = before === void 0 ? whole : ascending ? Math.min(before, whole) : Math.max(before, whole);
-        scores.set(key, best);
+        scores2.set(key, best);
         return { accepted: true, posted: best !== before, value: best, order: ascending ? "asc" : "desc" };
       },
       "leaderboard.top": (ctx, body) => {
@@ -2872,76 +2915,6 @@ ${stable({ eventId, data })}`, refusal });
       }
     };
   }
-
-  // packages/hub-sdk/src/mock/identity.ts
-  function state3(ctx) {
-    return ctx.hub.state("identity", () => ({ signedOut: /* @__PURE__ */ new Set(), imported: /* @__PURE__ */ new Set() }));
-  }
-  function sessionState(ctx, session) {
-    if (sessionIsOpen(session, ctx.now)) return "open";
-    if (state3(ctx).signedOut.has(session.sid)) return "signed_out";
-    if (ctx.now >= session.leaseUntil) return "expired";
-    return ctx.hub.openSession(ctx.player.id) ? "superseded" : "closed";
-  }
-  function importKey(ctx) {
-    const { game } = requireGame(ctx);
-    if (ctx.player.guest) throw refuse("sign_in_required", "Sign in to a hub account first");
-    return `${ctx.player.id}
-${game}`;
-  }
-  var reset = {
-    "account.reset_status": () => ({ available: false }),
-    "account.reset_request": (ctx) => {
-      requireHub(ctx);
-      throw refuse("reset_unavailable", "Password reset by email is not available yet");
-    },
-    "account.reset_confirm": (ctx) => {
-      requireHub(ctx);
-      throw refuse("reset_invalid", "This link does not work any more");
-    }
-  };
-  var identityArea = {
-    name: "identity",
-    profile(ctx) {
-      if (!ctx.hub.has("identity.v1")) return {};
-      const { player, session } = ctx;
-      return {
-        account: { name: player.guest ? null : player.name, guest: player.guest, matureOk: player.matureOk },
-        ...session ? { session: { state: sessionState(ctx, session), leaseUntil: session.leaseUntil } } : {}
-      };
-    },
-    rpcs: {
-      "identity.v1": {
-        ...reset,
-        "account.sign_out": (ctx) => {
-          requireHub(ctx);
-          const { signedOut } = state3(ctx);
-          for (const session of ctx.hub.sessions(ctx.player.id)) {
-            signedOut.add(session.sid);
-            ctx.hub.closeSession(session);
-          }
-          return { ok: true };
-        },
-        "account.mature_set": (ctx, body) => {
-          if (ctx.scope === "game" && ctx.game !== SERVER_ONLY_GAME) throw refuse("wrong_scope", "This game cannot store the 18+ answer");
-          if (typeof body.ok !== "boolean") throw refuse("bad_json", "ok must be boolean");
-          ctx.player.matureOk = body.ok;
-          return { matureOk: body.ok };
-        }
-      },
-      "import.v1": {
-        "account.import_get": (ctx) => ({ decision: state3(ctx).imported.has(importKey(ctx)) ? "imported" : null, name: ctx.player.name }),
-        "account.import_decide": (ctx, body) => {
-          const key = importKey(ctx);
-          if (body.decision !== "imported") throw refuse("bad_decision", 'Only "imported" is stored');
-          const { imported } = state3(ctx);
-          const first = !imported.has(key);
-          imported.add(key);
-          return { decision: "imported", first };
-        }
-      }
-    }
-  };
 
   // packages/hub-sdk/src/mock/social.ts
   var SECOND = 1e3;
@@ -2977,11 +2950,11 @@ ${game}`;
   };
   var ROOMS = {
     "sproto-coop-battle": { kind: "private", match: "sproto_coop", min: 1, seats: 4, versions: ["protocol", "fingerprint"] },
-    "sproto-racer": { kind: "private", match: "sproto_racer", min: 2, seats: 6, options: { courseId: (id) => typeof id === "string" && id !== "" } },
-    "sproto-fighter": { kind: "private", match: "sproto_duel", min: 2, seats: 2 },
-    sproto: { kind: "private", match: "sproto_arena", min: 2, seats: 2 },
-    "sproto-arcade": { kind: "private", match: "sproto_arcade_coop", min: 2, seats: 2, options: { level: (n) => Number.isInteger(n) && Number(n) >= 1 && Number(n) <= 14 } },
-    [SERVER_ONLY_GAME]: { kind: "world", match: "pb_world", min: 1, seats: 6 }
+    "sproto-racer": { kind: "private", match: "sproto_racer", min: 2, seats: 6, versions: ["version", "simVersion"] },
+    "sproto-fighter": { kind: "private", match: "sproto_duel", min: 2, seats: 2, versions: ["sim"] },
+    sproto: { kind: "private", match: "sproto_arena", min: 2, seats: 2, versions: ["v"] },
+    "sproto-arcade": { kind: "private", match: "sproto_arcade_coop", min: 2, seats: 2, versions: ["v"], options: { level: (n) => Number.isInteger(n) && Number(n) >= 1 && Number(n) <= 14 } },
+    [SERVER_ONLY_GAME]: { kind: "world", match: "pb_world", min: 1, seats: 6, versions: ["proto", "sim"] }
   };
   var NO_ROOM = { kind: "none", match: "", min: 1, seats: PARTY_MAX };
   var isMature = (game) => game === SERVER_ONLY_GAME;
@@ -3011,8 +2984,8 @@ ${game}`;
       return found;
     }
     const nameOf = (id) => hub.find(id)?.name ?? "";
-    const blocked = (a, b) => person(a).blocks.has(b) || person(b).blocks.has(a);
-    const blockedIn = (party, id) => party.members.some((member) => blocked(member.id, id));
+    const blocked2 = (a, b) => person(a).blocks.has(b) || person(b).blocks.has(a);
+    const blockedIn = (party, id) => party.members.some((member) => blocked2(member.id, id));
     const askedAt = (from, to) => person(from).asked.get(to) ?? 0;
     const requestsTo = (id) => [...people.keys()].filter((other) => person(other).sent.has(id)).reverse().sort((a, b) => askedAt(b, id) - askedAt(a, id));
     const friendsChanged = (...ids) => ids.forEach((id) => hub.notify(id, { code: 1104, subject: "friends_changed", content: {} }));
@@ -3027,7 +3000,7 @@ ${game}`;
     function addFriend(me, other) {
       const mine = person(me);
       if (mine.friends.has(other)) return 0;
-      if (person(other).sent.has(me) || person(other).hidden.has(me) && !blocked(me, other)) {
+      if (person(other).sent.has(me) || person(other).hidden.has(me) && !blocked2(me, other)) {
         if (mine.friends.size + mine.sent.size + mine.hidden.size >= FRIENDS_MAX) throw refuse("friends_full");
         befriend(me, other);
         friendsChanged(me, other);
@@ -3076,7 +3049,7 @@ ${game}`;
       friendsChanged(me, ...noticed ? [other] : []);
       for (const party2 of parties.values()) {
         for (const [id, invite2] of party2.invites) {
-          if (blocked(invite2.from, invite2.to) || blockedIn(party2, invite2.to)) party2.invites.delete(id);
+          if (blocked2(invite2.from, invite2.to) || blockedIn(party2, invite2.to)) party2.invites.delete(id);
         }
       }
       const party = partyOf(me);
@@ -3102,7 +3075,7 @@ ${game}`;
       if (party.kicked.has(viewer) || blockedIn(party, viewer)) return null;
       return party;
     }
-    function friendsOf(viewer, state4) {
+    function friendsOf(viewer, state5) {
       const mine = person(viewer);
       const row = (userId, as) => ({ userId, username: nameOf(userId), online: false, state: as });
       const friends = [...mine.friends].reverse().map((id) => {
@@ -3118,7 +3091,7 @@ ${game}`;
         ...requestsTo(viewer).slice(0, RECEIVED_SHOWN).map((id) => row(id, 2)),
         ...[...mine.blocks].reverse().map((id) => row(id, 3))
       ];
-      return state4 === void 0 ? all : all.filter((friend) => friend.state === state4);
+      return state5 === void 0 ? all : all.filter((friend) => friend.state === state5);
     }
     const here = (member) => hub.now() - member.seenAt < AWAY;
     const memberOf = (party, id) => party.members.find((member) => member.id === id);
@@ -3231,7 +3204,7 @@ ${game}`;
         game: trip.game,
         room: trip.room,
         enterBy: trip.enterBy,
-        seats: [...trip.seats].map(([userId, { state: state4, code }]) => ({ userId, state: code === "removed" ? "failed" : state4, ...code ? { code } : {} }))
+        seats: [...trip.seats].map(([userId, { state: state5, code }]) => ({ userId, state: code === "removed" ? "failed" : state5, ...code ? { code } : {} }))
       };
     }
     function invitesOf(id) {
@@ -3267,7 +3240,7 @@ ${game}`;
       const old = partyOf(me);
       if (old) leave(old, me);
       party.members.push({ id: me, seenAt: hub.now() });
-      for (const [id, open] of party.invites) if (open.to === me || blocked(open.to, me)) party.invites.delete(id);
+      for (const [id, open] of party.invites) if (open.to === me || blocked2(open.to, me)) party.invites.delete(id);
       changed(party);
       return party;
     }
@@ -3448,11 +3421,11 @@ ${game}`;
       const mine = mySeat(ctx);
       if (!mine || mine.seat.state === "declined") return null;
       const { trip, seat } = mine;
-      const answer = (state4, more = {}) => ({
+      const answer = (state5, more = {}) => ({
         travelId: trip.id,
         game: trip.game,
         room: trip.room,
-        state: state4,
+        state: state5,
         ...more,
         leaderId: trip.leader,
         seats: roster(trip).map((userId) => ({ userId, name: nameOf(userId) })),
@@ -3572,9 +3545,9 @@ ${game}`;
   }
   var friendRpcs = {
     "friends.list": any((ctx, body) => {
-      const { state: state4 } = body;
-      if (state4 !== void 0 && ![0, 1, 2, 3].includes(state4)) throw refuse("bad_json");
-      return { friends: serverOf(ctx.hub).friendsOf(ctx.player.id, state4) };
+      const { state: state5 } = body;
+      if (state5 !== void 0 && ![0, 1, 2, 3].includes(state5)) throw refuse("bad_json");
+      return { friends: serverOf(ctx.hub).friendsOf(ctx.player.id, state5) };
     }),
     "friends.add": any((ctx, body) => {
       if (body.userId === void 0 === (body.username === void 0)) throw refuse("bad_json", "userId or username");
@@ -3761,7 +3734,7 @@ ${game}`;
     for (const id of members) if (id !== leader) server.join(hub.player(id).id, party);
   }
   async function mockArrival(options) {
-    const { game, size, state: state4 = "ready" } = options;
+    const { game, size, state: state5 = "ready" } = options;
     const hub = createMockHub();
     const server = behind(hub);
     const ids = Array.from({ length: size }, (_, i) => `player-${i + 1}`);
@@ -3769,13 +3742,286 @@ ${game}`;
     seedSocial(hub, { party: { leader: ids[0], members: ids } });
     const { party } = await hub.plaza().rpc("party.travel", { game });
     const trip = server.trips.find((one) => one.id === party.travel.travelId);
-    if (state4 === "solo") trip.room = "none";
+    if (state5 === "solo") trip.room = "none";
     const pages = [];
     for (const id of ids) pages.push(hub.page(game, { hash: await hub.enter(game, { player: id, travel: trip.id }), device: id }));
-    if (state4 === "wait") trip.creatingAt = hub.now();
-    if (state4 === "ended") Object.assign(trip, { matchId: "over", rooms: ROOMS_PER_TRIP });
+    if (state5 === "wait") trip.creatingAt = hub.now();
+    if (state5 === "ended") Object.assign(trip, { matchId: "over", rooms: ROOMS_PER_TRIP });
     return { hub, page: pages[0], others: pages.slice(1), travelId: trip.id };
   }
+
+  // packages/hub-sdk/src/mock/ghosts.ts
+  var FORMAT = 1;
+  var BODY_MAX2 = 4096;
+  var HPOS_LONGEST = 18788;
+  var NOBU_LONGEST = 44204;
+  var GHOST_BODY_MAX = NOBU_LONGEST + 2048;
+  var PUT_EVERY_MS = 5e3;
+  var BOARD_ROWS = 50;
+  var BEST_MAX = 5;
+  var FRIENDS_MAX2 = 20;
+  var HPOS_TICKS_MAX = 36e3;
+  var HPOS_BYTES_MAX = 14e3;
+  var HPOS_FAR = 131072;
+  var HPOS_LOOKS = 15;
+  var HPOS_FALLS = [3, 10, 11, 12];
+  var HPOS_PULL = 0.21875;
+  var HPOS_TEXT = /^HPOSGHOST\|1\|z1_retro_rush_hills:1\|([1-9]\d{0,4})\|([0-9a-f]{1,8})\|((?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?)\|([0-9a-f]{1,8})$/;
+  var HPOS_COURSE = /^(?:0|[1-9a-f][0-9a-f]{0,7})$/;
+  var NOBU_TEXT = /^\{[A-Za-z0-9+/=[\]{}",:.-]+\}$/;
+  var NOBU_STEP = 0.1;
+  var NOBU_SLACK = 0.05;
+  var NOBU_SAMPLES_MAX = 3001;
+  var NOBU_LIST_MAX = 64;
+  var NOBU_FAR = 1e4;
+  var NOBU_TRIALS = ["1v2", "2v2", "3v2", "4", "6", "5"];
+  function checksum(text2) {
+    let h = 2166136261;
+    for (let i = 0; i < text2.length; i += 1) h = Math.imul(h ^ text2.charCodeAt(i), 16777619);
+    return (h >>> 0).toString(16);
+  }
+  function hposPoints(raw, ticks) {
+    let at = 0;
+    const byte = () => raw.charCodeAt(at++) || 0;
+    const count = () => {
+      let v = 0;
+      for (let unit = 1; unit <= 2097152; unit *= 128) {
+        const b = byte();
+        v += (b & 127) * unit;
+        if (b < 128) return v;
+      }
+      return NaN;
+    };
+    const signed = () => {
+      const v = count();
+      return v % 2 ? -(v + 1) / 2 : v / 2;
+    };
+    let [t, x, y, turn, look] = [0, 0, 0, 0, -1];
+    let [speedX, speedY, span] = [0, 0, 0];
+    while (at < raw.length) {
+      const head = count();
+      const dt = Math.floor(head / 8);
+      const pull = HPOS_FALLS.includes(look & 15) ? HPOS_PULL * (span + dt) * dt / 2 : 0;
+      if (head & 1) look = byte();
+      if (head & 2) turn += signed();
+      const both = head & 4 ? byte() : -1;
+      const dx = Math.round(speedX * dt) + (both < 0 ? signed() : (both >> 4) - 8);
+      const dy = Math.round(speedY * dt + pull) + (both < 0 ? signed() : (both & 15) - 8);
+      t += dt;
+      x += dx;
+      y += dy;
+      if (!(dt >= 1 && Math.abs(x) <= HPOS_FAR && Math.abs(y) <= HPOS_FAR && Math.abs(turn) <= HPOS_FAR)) return false;
+      if (look > 31 || (look & 15) >= HPOS_LOOKS) return false;
+      [speedX, speedY, span] = [dx / dt, dy / dt, dt];
+    }
+    return at === raw.length && t === ticks;
+  }
+  function hposTicks(text2, course) {
+    const [, time, layout, points = "", sum = ""] = text2.length <= HPOS_LONGEST && HPOS_TEXT.exec(text2) || [];
+    if (layout === void 0 || layout !== course || sum !== checksum(text2.slice(0, -sum.length - 1))) return 0;
+    const raw = atob(points);
+    return Number(time) <= HPOS_TICKS_MAX && raw.length <= HPOS_BYTES_MAX && hposPoints(raw, Number(time)) ? Number(time) : 0;
+  }
+  var isWhole = (value, least, most) => Number.isInteger(value) && Number(value) >= least && Number(value) <= most;
+  function nobuMs(raw, variant) {
+    const { ms, n, o, q, holds, cuts, d } = raw;
+    if (raw.v !== FORMAT || raw.variant !== variant || !isWhole(ms, 1, Infinity) || !isWhole(n, 2, NOBU_SAMPLES_MAX)) return 0;
+    if (!Array.isArray(o) || o.length !== 3 || !o.every((value) => typeof value === "number" && Math.abs(value) <= NOBU_FAR)) return 0;
+    if (typeof q !== "number" || !(q > 0 && q <= 0.1)) return 0;
+    let secs = ms / 1e3;
+    let last = 0;
+    if (!Array.isArray(holds) || holds.length > NOBU_LIST_MAX) return 0;
+    for (const hold of holds) {
+      if (!Array.isArray(hold) || !isWhole(hold[0], last, ms) || !isWhole(hold[1], 0, Infinity)) return 0;
+      last = hold[0];
+      secs += hold[1] / 1e3;
+    }
+    const spare = (n - 1) * NOBU_STEP - secs;
+    if (spare < -NOBU_SLACK || spare > NOBU_STEP + NOBU_SLACK) return 0;
+    last = 0;
+    if (!Array.isArray(cuts) || cuts.length > NOBU_LIST_MAX) return 0;
+    for (const cut of cuts) {
+      if (!Array.isArray(cut) || cut.length !== 7 || !cut.every((value) => isWhole(value, -NOBU_FAR * 100, NOBU_FAR * 100))) return 0;
+      if (cut[0] < last || cut[0] / 1e3 > (n - 1) * NOBU_STEP + NOBU_SLACK) return 0;
+      last = cut[0];
+    }
+    return typeof d === "string" && d.length === n * 12 && /^[A-Za-z0-9+/]+$/.test(d) ? ms : 0;
+  }
+  var hpos = (ranked) => ({
+    game: "hpos10i",
+    board: `hpos10i_act_time:${ranked ? "" : "open"}:`,
+    isCourse: (value) => typeof value === "string" && HPOS_COURSE.test(value),
+    timeOf: hposTicks,
+    onBoard: (ticks) => Math.round(ticks / 60)
+  });
+  var nobu = (variant) => ({
+    game: "nobu",
+    board: `nobu_trial_time:${variant}:`,
+    isCourse: (value) => Number.isInteger(value) && Number(value) >= 1 && Number(value) <= 9999,
+    timeOf(text2) {
+      if (text2.length > NOBU_LONGEST || !NOBU_TEXT.test(text2)) return 0;
+      try {
+        return nobuMs(JSON.parse(text2), variant);
+      } catch {
+        return 0;
+      }
+    },
+    onBoard: (ms) => ms
+  });
+  function trackOf(name, ranked) {
+    if (name === "z1a1") return hpos(ranked);
+    return typeof name === "string" && NOBU_TRIALS.includes(name) ? nobu(name) : null;
+  }
+  var state3 = (hub) => hub.state("ghosts", () => ({ ghosts: /* @__PURE__ */ new Map(), puts: /* @__PURE__ */ new Map() }));
+  var scores = (hub) => hub.state("core", () => ({ keys: /* @__PURE__ */ new Map(), earnedToday: /* @__PURE__ */ new Map(), verseToday: /* @__PURE__ */ new Map(), verseEarned: /* @__PURE__ */ new Map(), scores: /* @__PURE__ */ new Map(), posts: /* @__PURE__ */ new Map(), notes: 0 })).scores;
+  function ghostOf(hub, track, userId) {
+    const ghost = state3(hub).ghosts.get(track.board + userId);
+    const row = scores(hub).get(track.board + userId);
+    return ghost && row !== void 0 && track.onBoard(ghost.time) >= row ? ghost : null;
+  }
+  function listed(ctx, player, as) {
+    const list = socialArea.rpcs["friends.v1"]["friends.list"];
+    const { friends } = list({ ...ctx, player, scope: "hub", game: null, session: null }, { state: as });
+    return friends.map((friend) => friend.userId);
+  }
+  function blocked(ctx, other) {
+    return listed(ctx, ctx.player, 3).includes(other.id) || listed(ctx, other, 3).includes(ctx.player.id);
+  }
+  var shownName = (player) => player.name.replace(/[^A-Za-z0-9 _.-]/g, "").slice(0, 24) || player.id.slice(0, 8);
+  var served = (put, run) => (ctx, body) => {
+    if (!ctx.session) throw refuse("wrong_scope");
+    if (ctx.session.closedAt !== null) throw refuse("session_closed");
+    if (put) {
+      if (ctx.player.guest) throw refuse("sign_in_required");
+      const { puts } = state3(ctx.hub);
+      const page = `${ctx.game}:${ctx.player.id}`;
+      if (ctx.now - (puts.get(page) ?? -Infinity) < PUT_EVERY_MS) throw refuse("rate_limited");
+      puts.set(page, ctx.now);
+    }
+    sized(body, put ? GHOST_BODY_MAX : BODY_MAX2);
+    const track = trackOf(body.track, ctx.session.ranked);
+    if (!track || track.game !== ctx.game) throw refuse("bad_track");
+    if (!track.isCourse(body.course)) throw refuse("bad_json");
+    if (!put && !(Number.isInteger(body.format) && Number(body.format) >= 1)) throw refuse("bad_json");
+    return run(ctx, body, track);
+  };
+  var ghostRpcs = {
+    "ghosts.put": served(true, (ctx, body, track) => {
+      const { text: text2, course } = body;
+      if (typeof text2 !== "string" || !text2) throw refuse("bad_json");
+      const time = track.timeOf(text2, course);
+      if (!time) throw refuse("bad_ghost");
+      const key = track.board + ctx.player.id;
+      const row = scores(ctx.hub).get(key);
+      if (row === void 0 || track.onBoard(time) < row) throw refuse("no_score");
+      const old = ghostOf(ctx.hub, track, ctx.player.id);
+      if (old && old.course === course && old.format === FORMAT && old.time <= time) return { kept: false, time: old.time };
+      state3(ctx.hub).ghosts.set(key, { time, course, format: FORMAT, text: text2 });
+      return { kept: true, time };
+    }),
+    "ghosts.list": served(false, (ctx, body, track) => {
+      const friendIds = ctx.hub.has("friends.v1") ? listed(ctx, ctx.player, 0) : [];
+      const board = [...scores(ctx.hub)].filter(([key]) => key.startsWith(track.board)).map(([key, value]) => ({ userId: key.slice(track.board.length), value })).sort((a, b) => a.value - b.value || (a.userId < b.userId ? -1 : 1));
+      const rows = board.flatMap(({ userId }, place) => {
+        const player = ctx.hub.find(userId);
+        const ghost = ghostOf(ctx.hub, track, userId);
+        if (!player || !ghost || ghost.course !== body.course || ghost.format !== body.format || blocked(ctx, player)) return [];
+        return [{ userId, name: shownName(player), time: ghost.time, place }];
+      });
+      const others = rows.filter((row) => row.userId !== ctx.player.id).sort((a, b) => a.time - b.time || (a.userId < b.userId ? -1 : 1));
+      const shown2 = (row) => ({ userId: row.userId, name: row.name, time: row.time });
+      return {
+        mine: rows.filter((row) => row.userId === ctx.player.id).map(shown2)[0] ?? null,
+        friends: others.filter((row) => friendIds.includes(row.userId)).slice(0, FRIENDS_MAX2).map(shown2),
+        best: others.filter((row) => row.place < BOARD_ROWS).slice(0, BEST_MAX).map(shown2)
+      };
+    }),
+    "ghosts.get": served(false, (ctx, body, track) => {
+      if (typeof body.userId !== "string" || !body.userId) throw refuse("bad_json");
+      const player = ctx.hub.find(body.userId);
+      const ghost = player && !blocked(ctx, player) ? ghostOf(ctx.hub, track, player.id) : null;
+      return ghost && ghost.course === body.course && ghost.format === body.format ? { time: ghost.time, text: ghost.text } : { time: null };
+    })
+  };
+  var ghostsArea = {
+    name: "ghosts",
+    rpcs: { "ghosts.v1": ghostRpcs },
+    switched: ["ghosts.v1"],
+    onAdvance(hub) {
+      cores2.set(hub.realtime, hub);
+    }
+  };
+  var cores2 = /* @__PURE__ */ new WeakMap();
+
+  // packages/hub-sdk/src/mock/identity.ts
+  function state4(ctx) {
+    return ctx.hub.state("identity", () => ({ signedOut: /* @__PURE__ */ new Set(), imported: /* @__PURE__ */ new Set() }));
+  }
+  function sessionState(ctx, session) {
+    if (sessionIsOpen(session, ctx.now)) return "open";
+    if (state4(ctx).signedOut.has(session.sid)) return "signed_out";
+    if (ctx.now >= session.leaseUntil) return "expired";
+    return ctx.hub.openSession(ctx.player.id) ? "superseded" : "closed";
+  }
+  function importKey(ctx) {
+    const { game } = requireGame(ctx);
+    if (ctx.player.guest) throw refuse("sign_in_required", "Sign in to a hub account first");
+    return `${ctx.player.id}
+${game}`;
+  }
+  var reset = {
+    "account.reset_status": () => ({ available: false }),
+    "account.reset_request": (ctx) => {
+      requireHub(ctx);
+      throw refuse("reset_unavailable", "Password reset by email is not available yet");
+    },
+    "account.reset_confirm": (ctx) => {
+      requireHub(ctx);
+      throw refuse("reset_invalid", "This link does not work any more");
+    }
+  };
+  var identityArea = {
+    name: "identity",
+    profile(ctx) {
+      if (!ctx.hub.has("identity.v1")) return {};
+      const { player, session } = ctx;
+      return {
+        account: { name: player.guest ? null : player.name, guest: player.guest, matureOk: player.matureOk },
+        ...session ? { session: { state: sessionState(ctx, session), leaseUntil: session.leaseUntil } } : {}
+      };
+    },
+    rpcs: {
+      "identity.v1": {
+        ...reset,
+        "account.sign_out": (ctx) => {
+          requireHub(ctx);
+          const { signedOut } = state4(ctx);
+          for (const session of ctx.hub.sessions(ctx.player.id)) {
+            signedOut.add(session.sid);
+            ctx.hub.closeSession(session);
+          }
+          return { ok: true };
+        },
+        "account.mature_set": (ctx, body) => {
+          if (ctx.scope === "game" && ctx.game !== SERVER_ONLY_GAME) throw refuse("wrong_scope", "This game cannot store the 18+ answer");
+          if (typeof body.ok !== "boolean") throw refuse("bad_json", "ok must be boolean");
+          ctx.player.matureOk = body.ok;
+          return { matureOk: body.ok };
+        }
+      },
+      "import.v1": {
+        "account.import_get": (ctx) => ({ decision: state4(ctx).imported.has(importKey(ctx)) ? "imported" : null, name: ctx.player.name }),
+        "account.import_decide": (ctx, body) => {
+          const key = importKey(ctx);
+          if (body.decision !== "imported") throw refuse("bad_decision", 'Only "imported" is stored');
+          const { imported } = state4(ctx);
+          const first = !imported.has(key);
+          imported.add(key);
+          return { decision: "imported", first };
+        }
+      }
+    }
+  };
 
   // packages/hub-sdk/src/mock/hub.ts
   var MOCK_HUB_URL = "https://hub.test/";
@@ -3802,7 +4048,7 @@ ${game}`;
   function createMockHub(options = {}) {
     const features = options.features ?? HUB_FEATURES;
     const clock = options.now ?? (() => Date.now());
-    const areas = [identityArea, itemsArea, socialArea];
+    const areas = [identityArea, itemsArea, socialArea, ghostsArea];
     const catalog = catalogOf(options.items);
     const mainId = options.player?.id ?? "player-1";
     const scripts = globalThis;
@@ -3978,7 +4224,7 @@ ${game}`;
           if (!rpcs || !Object.prototype.hasOwnProperty.call(rpcs, id)) continue;
           if (core.has(feature)) {
             return (ctx, body) => {
-              sized(body);
+              sized(body, id === "ghosts.put" ? GHOST_BODY_MAX : void 0);
               return rpcs[id](ctx, body);
             };
           }
@@ -4154,9 +4400,9 @@ ${game}`;
       async signIn(url, opts = {}) {
         const params = new URLSearchParams(new URL(url, MOCK_HUB_URL).hash.slice(1));
         const game = canonicalGameId(params.get("signin") ?? "");
-        const state4 = params.get("state") ?? "";
-        if (!game || !/^[A-Za-z0-9_-]{43}$/.test(state4)) throw new Error(`The hub opens the plaza for "${url}": that is no sign-in request`);
-        const rest = `&state=${state4}${lowHint(opts.graphics)}`;
+        const state5 = params.get("state") ?? "";
+        if (!game || !/^[A-Za-z0-9_-]{43}$/.test(state5)) throw new Error(`The hub opens the plaza for "${url}": that is no sign-in request`);
+        const rest = `&state=${state5}${lowHint(opts.graphics)}`;
         if (opts.cancel) return `#signin=cancelled${rest}`;
         const { ticket } = await plaza(opts.player).rpc("portal.enter", { game, ranked: false });
         return `#t=${ticket}${rest}`;
@@ -4167,8 +4413,8 @@ ${game}`;
         if (times > 0) failures.push({ rpc, how, left: times });
         else failures = failures.filter((planned) => rpc !== "*" && planned.rpc !== rpc);
       },
-      network(state4) {
-        network = state4;
+      network(state5) {
+        network = state5;
       },
       calls: (rpc) => log.filter((call) => rpc === void 0 || call.rpc === rpc),
       now,
