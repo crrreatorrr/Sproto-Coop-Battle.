@@ -53,6 +53,8 @@
     body.phone #pier-actions [aria-label^="Next "]::before {content:">"}
     body.phone #pier-actions [aria-label="Open crew radio"] {font-size:0}
     body.phone #pier-actions [aria-label="Open crew radio"]::before {content:"MENU"; font-size:12px}
+    /* The party goes on (drawCard): first in the list, except in a run, where the way back is. */
+    body.phone #pier-actions:not(:has([aria-label="RESUME"])) :is([aria-label^="GO WITH PARTY"],[aria-label^="STAY HERE"]) {order:-1}
   }
   #live { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap; }
   #join { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; background: rgba(0,0,0,.6); }

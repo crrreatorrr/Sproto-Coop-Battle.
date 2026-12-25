@@ -161,7 +161,7 @@ function createAuthorityMatch(opts) {
     const snap = CoopProtocol.snapshotEnvelope(session);
     return {
       t: kind, protocol: PROTOCOL, fingerprint: FINGERPRINT, matchId: state.id, generation: account.generation,
-      nextSeq: 1, tick: session.state.t, phase: state.phase, seats: seatView(), yours: account.devices.slice(),
+      nextSeq: 1, tick: session.state.t, phase: state.phase, seats: seatView(), yours: account.released ? [] : account.devices.slice(),
       snapshot: snap, full: kind === 'resume' ? Sim.exportState(session.state) : null,
       rewards: 0, hostTakeover: 0, acceptClientState: 0, snapshotHz: 10, loopHz: 20, substeps: 3, mode: 'banked',
     };
@@ -271,6 +271,8 @@ function createAuthorityMatch(opts) {
     const released = CoopProtocol.releaseSeat(session, { slot: slot, accountId: account.userId, generation: account.generation });
     if (!released.ok) return reject(presence, released.reason);
     account.devices = account.devices.filter(item => item !== device);
+    if (!account.devices.length) account.ready = false;
+    account.released = true; // as the live room: its answer to a claim in the same step has the seat, but no device in `yours`
     if (JSON.stringify(life()) !== before) throw new Error('life-reset');
     broadcastSeats();
     return null;
@@ -385,6 +387,7 @@ function createAuthorityMatch(opts) {
 
   function loop(now) {
     state.loop++;
+    for (const account of Object.values(state.accounts)) account.released = false;
     const clock = typeof now === 'number' ? now : state.loop * LOOP_MS;
     ingest(clock);
     if (state.phase === 'lobby') tryStart();

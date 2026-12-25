@@ -196,6 +196,7 @@
       items: false, // this hub has the shared inventory (items-panel.js), what is worn here, and the 18+ answer
       worn: null,
       matureOk: false,
+      skew: 0, // the hub's clock minus this device's, in ms
       offer: null, // progress made on this device before sign-in, to add to the account: { accountName, summary }
     };
 
@@ -332,6 +333,7 @@
       state.items = !!(sdk && sdk.supports && sdk.supports('items.v1'));
       state.worn = (profile && profile.worn) || null;
       started = profile || null;
+      if (profile && profile.serverTime > 1) state.skew = profile.serverTime - now();
       anchored = false;
       state.matureOk = !!(account && account.matureOk);
       state.message = state.ticketError ? ticketMessage(state.ticketError) : '';

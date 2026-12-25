@@ -102,6 +102,22 @@ ITEMS is in the title menu and the pause menu on a hub with `items.v1`, and for 
 - All of it is drawn in code. No picture was added.
 - Tests: `tests/items.test.js` and `tests/browser-items.cjs`, on the SDK's mock hub.
 
+## Friends and party trips (SDK 0.17)
+
+`public/js/party.js` does this for a signed-in player. It loads late: at once on a hub that lists `party.v1`, else after the title is up. A page without a hub visit, a guest and an offline page load nothing and ask nothing. The rules of a trip are the hub's and the SDK's (`socialFromSdk`, `runPartyArrival`); this page adds what the player sees.
+
+- **Friends see "in Coop Battle"** by the SDK's heartbeat (every 45 s). It stops with the session, when the page leaves, and by itself on a hub without friends.
+- **Coming with a party.** On a hub with `party.v1` the title does not listen until the hub has said whether there is a trip, for 6 s at most. After half a second a panel says what it waits for, with PLAY ALONE (Enter, Esc, controller or touch). On every other hub the title listens at once. The page sends `protocol` and `fingerprint` of `net-hub.js`, gets a match id, and goes in with `joinMatch(matchId, device)`: a new connection each try, no code. It counts as there once the server has given it a place. Then the crew board is the normal one. It comes up unasked, so it listens after half a second: a press meant for the title is no READY.
+- **An older hub.** When the hub refuses the versions and names its own, and `net-hub.js` can play on those (`speaks`), the page asks once more with them, as a hub room does. Otherwise the title says that this page is out of date.
+- **The first device.** The place goes to the keyboard, or to the controller that was used last. The first press of another device takes it over, and a player who was ready stays ready.
+- **PLAY ALONE** tells the hub, so nobody waits for this player. A room that answers after that is left again. A player who has begun a run by themselves counts as playing alone. A menu that is open is not closed: the page goes in when it is.
+- **When it fails** the title is there with one line that says why (`WORDS` in `party.js`), and no code. Without a trip nothing is said.
+- **A reload** goes back to the same places. A room that the player has left is remembered in `sessionStorage` (`sproto-coop-battle.party.v1`), and a reload does not go in again; "Rejoin" in the plaza does.
+- **A connection that was lost for more than 15 s** ends the place in the room. The panel offers REJOIN, PRACTICE RUN and MAIN MENU, to touch, keys and controllers. REJOIN asks the hub for the way again, as a reload does, and takes the same devices. The other two leave the room.
+- **The party goes to another game.** A strip on the title, the crew board and the stage select has GO and STAY HERE, and both are the last rows of the menus there. In a run only the pause menu has them. The strip never takes the focus or the selection, and a press in its first half second answers nothing. GO is RETURN TO BAR: it asks in a run, saves, and the plaza takes the player along. STAY HERE tells the hub.
+- Questions about older rooms or progress on this device come after the arrival, never over it.
+- Tests: `tests/party.test.js` and `tests/browser-party.cjs`, on the SDK's mock hub with rooms that run the game's own simulation.
+
 ## Return
 
 Title, lobby, stage select, and a finished run (`gameover` / `victory`) return immediately. RETURN TO BAR is in every menu: the title, the pause menu, and the menu on the lobby and stage select (Tab, a pad's View, or the MENU box). A live run asks once. Attack, Enter or a second `B` confirms. Jump or Esc cancels. On a pad, A or Start confirms and B cancels. Pads reach the return from RETURN TO BAR on the title and in the pause menu (Start). The destination is the trusted hub URL plus `#from=sproto-coop-battle`:

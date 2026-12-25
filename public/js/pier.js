@@ -883,6 +883,7 @@
     stages,
     radio,
     plate,
+    button,
     // The rest is for touch: main.js and party-picker.js draw with the same parts.
     phone: { compact, stacked, tap, words, shade, menuButton, message, bindings, ask, page, summary }
   };

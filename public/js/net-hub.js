@@ -35,7 +35,8 @@
   var PUMP_GAP_MS = 500; // a longer gap between pumps means this tab was asleep
   var RECONNECT_MS = 15000;
   // The SDK stops reconnecting once the server's seat hold is over (SDK 0.12 giveUpAfterMs).
-  var REALTIME_OPTIONS = { reconnect: { giveUpAfterMs: RECONNECT_MS } };
+  // Its pauses between tries grow up to 15 s by default, which could sleep through the rest of the hold.
+  var REALTIME_OPTIONS = { reconnect: { giveUpAfterMs: RECONNECT_MS, maxDelayMs: 1000 } };
   // After a server restart, coop.resume is retried with backoff for this long. A
   // maintenance answer with retryAt can stretch the window, up to RESUME_MAINT_MAX_MS.
   var RESUME_WINDOW_MS = 180000;
@@ -47,6 +48,7 @@
     checkpoint_missing: 1, match_finished: 1, not_in_roster: 1, version_mismatch: 1,
     rejected: 1, capacity_dark: 1, wrong_scope: 1, bad_json: 1, blocked: 1,
   };
+  var SEAT_MS = 8000; // the server answers a HELLO on its next step; after this long the connection is not there
   var RESUME_FAILED = 'Server checkpoint could not resume. This tab did not become host.';
   var RESTARTING = 'Server restarting — reconnecting…';
   var ALPHABET = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ';
@@ -74,6 +76,10 @@
       if (id !== 'aktree' && id !== 'solanadelray') ids.push(i);
     }
     return ids;
+  }
+  // Can this page play on a server with these versions?
+  function speaks(protocol, fingerprint) {
+    return Number(protocol) === PROTOCOL && (fingerprint === FINGERPRINT || LEGACY_ROSTER_SLOTS.has(fingerprint));
   }
   function normalizeCode(input) {
     var code = String(input || '').toUpperCase().replace(/[\s-]/g, '');
@@ -186,6 +192,11 @@
   function errorCode(err) {
     if (!err) return '';
     return String(err.code || err.error || err.message || '');
+  }
+  // A refusal with its reason, as the hub SDK's own error where that is loaded.
+  function coded(code) {
+    var Kind = root.HubSDK && root.HubSDK.HubSdkError;
+    return Kind ? new Kind(code, code) : Object.assign(new Error(code), { code: code });
   }
   // retryAt from a maintenance error, as unix ms. Accepts ms, seconds or an ISO date,
   // on the error itself, its details, or as "retryAt=<n>" in the message.
@@ -589,6 +600,8 @@
       state.generation = msg.generation | 0;
       state.yours = Array.isArray(msg.yours) ? msg.yours.slice() : [];
       state.seats = readSeats(msg.seats) || [];
+      // The answer to a release and a claim in the same server step has the seat, but no device in `yours`.
+      if (!state.yours.length && state.accountId) state.yours = state.seats.filter(function (row) { return row.human && row.accountId === state.accountId; }).map(function (row) { return row.device; });
       learnAccount(state);
       // A new socket or a new run has its own timing; claiming a device mid-run does not.
       if (op === OP.RESUME || state.phase !== 'playing') resetTiming(state);
@@ -638,6 +651,7 @@
       noteReject(state, String(msg.reason || 'rejected'));
       if (msg.reason === 'version_mismatch') state.message = 'Sim version does not match the server';
       else if (msg.reason === 'rejected') state.message = 'The server rejected that command';
+      else if (msg.reason === 'match_full') state.message = 'No place is free for that device now';
       return;
     }
     if (op === OP.END) {
@@ -760,6 +774,7 @@
     var leaving = false;
     var retry = null;
     var expiryTimer = null;
+    var saidReady = false; // this player has pressed READY
     function now() { return opts.now ? opts.now() : Date.now(); }
     function wallNow() { return opts.wallNow ? opts.wallNow() : Date.now(); }
     function later(fn, ms) {
@@ -770,9 +785,10 @@
       var clear = opts.clearTimeout || root.clearTimeout;
       if (timer != null && clear) clear(timer);
     }
+    function subscribe(fn) { subs.push(fn); return function () { subs = subs.filter(function (item) { return item !== fn; }); }; }
     function emit() {
       var view = viewOf(state, now());
-      for (var i = 0; i < subs.length; i++) subs[i](view);
+      subs.slice().forEach(function (fn) { fn(view); });
     }
     function send(op, body) {
       if (opts.onSend) opts.onSend(op, body, state);
@@ -1028,7 +1044,7 @@
         emit();
         return false;
       }
-      if (version.protocol !== PROTOCOL || (version.fingerprint !== FINGERPRINT && !LEGACY_ROSTER_SLOTS.has(version.fingerprint))) {
+      if (!speaks(version.protocol, version.fingerprint)) {
         state.phase = 'dark';
         state.banked = false;
         state.message = 'Sim version does not match this client';
@@ -1072,6 +1088,48 @@
       emit();
       return handle;
     }
+    // Waits for the server's answer to a HELLO: done() tells when it is there. Throws when it is a refusal.
+    function answered(done) {
+      var before = state.rejects.length;
+      return new Promise(function (resolve, reject) {
+        var off = null, timer = null;
+        function check() {
+          var why = leaving ? 'left' : state.rejects.length > before ? state.rejects[before] : state.replaced ? 'replaced' : state.phase === 'ended' ? 'match_ended' : '';
+          if (!why && !done()) return;
+          off();
+          cancel(timer);
+          if (why) reject(coded(why)); else resolve();
+        }
+        off = subscribe(check);
+        timer = later(function () { off(); reject(coded('rt_timeout')); }, SEAT_MS);
+        check();
+      });
+    }
+    // The room that the hub opened for this account's party (party.js): no code, only its match id.
+    // Resolves once this account has a place there, else throws with the server's reason in err.code.
+    // After a reload the account still has the devices it had, so `dev` is claimed only when it has
+    // none. True when it was.
+    async function joinMatch(matchId, dev) {
+      state.banked = true;
+      state.phase = 'queue';
+      emit();
+      var opened = await openTransport();
+      if (leaving) {
+        if (opened.disconnect) opened.disconnect();
+        throw coded('left');
+      }
+      if (!await checkVersion()) throw coded(state.enabled ? 'version_mismatch' : 'capacity_dark');
+      if (!await join(matchId)) throw coded('left');
+      send(OP.HELLO, helloBody());
+      await answered(function () { return state.generation > 0; });
+      var fresh = !state.yours.length;
+      if (fresh) {
+        claim(dev);
+        await answered(function () { return state.yours.length > 0; });
+      }
+      state.wanted = state.yours.slice();
+      return fresh;
+    }
     async function openRoom() {
       var created = await rpc('coop.room_create', { v: PROTOCOL, sim: state.fingerprint });
       state.code = created.code || '';
@@ -1101,7 +1159,20 @@
       var left = [];
       for (var i = 0; i < state.wanted.length; i++) if (state.wanted[i] !== dev) left.push(state.wanted[i]);
       state.wanted = left;
+      if (!left.length) saidReady = false;
       if (state.yours.indexOf(dev) >= 0) send(OP.RELEASE, { t: 'release', device: dev });
+    }
+    function ready() {
+      if (state.phase !== 'lobby') return;
+      saidReady = true;
+      send(OP.READY, { t: 'ready' });
+    }
+    // The place goes from one device to another. For the server a player without a device is not ready any more.
+    function move(from, to) {
+      var again = saidReady;
+      release(from);
+      claim(to);
+      if (again) ready();
     }
     function draft(seat, store, id) {
       var pick = store[id];
@@ -1237,13 +1308,14 @@
       state: state,
       view: function () { return viewOf(state, now()); },
       accountId: function () { return state.accountId; },
-      subscribe: function (fn) { subs.push(fn); return function () { subs = subs.filter(function (item) { return item !== fn; }); }; },
+      subscribe: subscribe,
       claim: claim,
       release: release,
       cycle: cycle,
       pick: pickSeat,
       pickCpu: pickCpu,
-      ready: function () { if (state.phase === 'lobby') send(OP.READY, { t: 'ready' }); },
+      move: move,
+      ready: ready,
       toggleHold: function () {
         state.held = !state.held;
         state.message = state.held ? 'Your inputs are held. The match continues.' : '';
@@ -1349,6 +1421,7 @@
         emit();
         return state;
       },
+      joinMatch: joinMatch,
       cancel: async function () { await leave(); },
       rejoin: async function () {
         if (!state.matchId) throw new Error('no match');
@@ -1374,7 +1447,7 @@
     });
     var lastStage = -1;
     var paidMode = '', endedRead = false;
-    ctl.subscribe(function (view) {
+    function show(view) {
       // main.js let go of this controller (MAIN MENU, Esc, a new practice run, an account change).
       // leave() still emits a round trip later; that must not pull the app back into the match.
       if (app.authority !== ctl) return;
@@ -1414,8 +1487,11 @@
           root.Render.enterStage(view.stageIndex || 0); // also prefetches the next stage when allowed
         }
       } else if (view.phase === 'lobby' || view.phase === 'queue') app.screen = 'lobby';
-    });
-    app.authority = ctl;
+    }
+    ctl.subscribe(show);
+    // hooks.offScreen: a room on the way (party.js). enter() brings it on, as it stands by then.
+    ctl.enter = function () { app.authority = ctl; show(ctl.view()); };
+    if (!hooks.offScreen) app.authority = ctl;
     return ctl;
   }
 
@@ -1430,6 +1506,7 @@
     RESUME_WINDOW_MS: RESUME_WINDOW_MS,
     resumeDelay: resumeDelay,
     retryAtMs: retryAtMs,
+    speaks: speaks,
     normalizeCode: normalizeCode,
     payoutCopy: payoutCopy,
     createState: createState,
