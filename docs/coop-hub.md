@@ -8,11 +8,11 @@ This phase is session init, Ticket balance, and return only. It does not award T
 
 | Item | Value |
 |---|---|
-| Package | `@metaverse/hub-sdk` 0.17.0 |
-| Hub commit | `3ef8171c` (hub pull request 275) |
+| Package | `@metaverse/hub-sdk` 0.17.3 |
+| Hub commit | `ed8c85a3` (hub pull request 309) |
 | Classic script | `vendor/hub-sdk/dist/hub-sdk.iife.js` |
 | Global | `HubSDK` |
-| IIFE sha256 | `e00f8d989115b9421e9d7ebdd24869c24bd06a110c6425fea3603baf6a0949da` |
+| IIFE sha256 | `43c02d4e36587cf20ed51416d7f19d64da4025467a963808dd23948475d8172c` |
 | Pin | `vendor/hub-sdk/SOURCE.pin.json` |
 
 Vendored with the hub repo's `npm run vendor:sdk -- <this repo> --with-mock` at that commit. The mock hub (`dist/hub-mock.iife.js`) is for the tests and never gets into `dist/`. The page loads the file from the game origin (`vendor/hub-sdk/dist/hub-sdk.iife.js` in `dist/`). It is not loaded from a CDN. `npm run build` copies that file into `dist/` and refuses to build if the hash or pin drifts, or if the script contains an HTTP key.
