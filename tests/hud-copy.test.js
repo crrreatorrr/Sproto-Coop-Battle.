@@ -106,6 +106,17 @@ assert.ok(!main.includes('earnTickets') && !hub.includes('tickets.earn'));
       assert.ok(inside.y <= text.y - text.size / 2 && inside.y + inside.h >= text.y + text.size / 2 && inside.h < 18, label + ' fits its row');
     }
   }
+
+  // The title of a phone on its side: every button shows other words, inside its own edges.
+  world.Phone = { compact: () => true, touch: () => true };
+  words = []; rects = [];
+  const taps = [], items = ['LOCAL PLAY', 'HOST ONLINE', 'JOIN ONLINE', 'HUB QUICK', 'HUB ROOM', 'JOIN HUB', 'RETURN TO BAR', 'SETTINGS'];
+  world.PierMenus.title(g, { hit: (x, y, w, h, _go, _hover, name) => taps.push({ x, y, w, h, name }) }, { menu: 0 }, items, () => {});
+  const shown = taps.filter(t => !t.name.endsWith(' gate')).map(t => ({ ...t, text: words.filter(w => w.x > t.x && w.x < t.x + t.w && w.y > t.y && w.y < t.y + t.h) }));
+  assert.strictEqual(shown.length, items.length, 'every item has a button');
+  const said = shown.map(t => t.text.map(w => w.s).join(' '));
+  assert.strictEqual(new Set(said).size, said.length, 'two buttons show the same words: ' + said.join(', '));
+  for (const t of shown) for (const w of t.text) assert.ok(w.s.length * w.size <= t.w - 8 && w.size >= 8, w.s + ' fits its button');
 }
 
 console.log('hud copy ok');
