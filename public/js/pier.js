@@ -574,10 +574,11 @@
     gate(420, 156, 'HUB QUICK');
     tap(g, ui, 77, 286, 142, 48, 'PLAY', pick('LOCAL PLAY'), { label: 'LOCAL PLAY', main: true, size: 14 });
     tap(g, ui, 243, 286, 73, 48, 'HOST', pick('HOST ONLINE'), { label: 'HOST ONLINE', size: 12 });
-    tap(g, ui, 320, 286, 73, 48, 'JOIN', pick('JOIN ONLINE'), { label: 'JOIN ONLINE', size: 12 });
+    // Two buttons join something, so each says what.
+    tap(g, ui, 320, 286, 73, 48, 'JOIN ONLINE', pick('JOIN ONLINE'), { lines: 2 });
     tap(g, ui, 404, 286, 64, 48, 'QUICK', pick('HUB QUICK'), { label: 'HUB QUICK' });
     tap(g, ui, 472, 286, 64, 48, 'ROOM', pick('HUB ROOM'), { label: 'HUB ROOM' });
-    tap(g, ui, 540, 286, 64, 48, 'JOIN', pick('JOIN HUB'), { label: 'JOIN HUB' });
+    tap(g, ui, 540, 286, 64, 48, 'JOIN HUB', pick('JOIN HUB'), { lines: 2 });
     // CONTROLLER SETTINGS is a row of SETTINGS here.
     const tools = ['SETTINGS', 'ITEMS', 'SIGN IN', 'CREATE ACCOUNT', 'FULL SCREEN', 'RETURN TO BAR'].filter((key) => at(key) >= 0),
       w = Math.floor(376 / tools.length);
