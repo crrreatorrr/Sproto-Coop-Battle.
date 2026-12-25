@@ -17,6 +17,8 @@
   };
   var DEVICES = ['k1', 'k2', 'gp0', 'gp1', 'gp2', 'gp3'];
   var SEATS = 4; // Sim.SLOTS: up to four Sprotos; a seat nobody holds stays empty
+  // The server makes a group of two or three only after two rounds of 15 s, a full one sooner.
+  var SEARCH_MS = 35000;
   var BANNED = { god: 1, stage: 1, state: 1, seed: 1, earn: 1, score: 1, pause: 1, snapshot: 1, result: 1 };
   var RPC_OK = { 'coop.version': 1, 'coop.room_create': 1, 'coop.room_join': 1, 'coop.queue_cancel': 1, 'coop.resume': 1, 'coop.metrics': 1 };
   // The server steps 3 frames every 50 ms and takes input only for the next step's 3 frames, so
@@ -753,6 +755,7 @@
     var match = null;
     var transport = null;
     var ticket = '';
+    var searchTimer = null;
     var subs = [];
     var leaving = false;
     var retry = null;
@@ -1069,6 +1072,15 @@
       emit();
       return handle;
     }
+    async function openRoom() {
+      var created = await rpc('coop.room_create', { v: PROTOCOL, sim: state.fingerprint });
+      state.code = created.code || '';
+      state.rewards = 0;
+      state.hostTakeover = 0;
+      await join(created.matchId);
+      state.message = 'Room ' + state.code + ' — TICKETS PAID BY SERVER, SEE BALANCE';
+      emit();
+    }
     async function resume(matchId) {
       if (!matchId || leaving) return null;
       await openTransport();
@@ -1203,6 +1215,8 @@
       }
       cancel(expiryTimer);
       expiryTimer = null;
+      cancel(searchTimer);
+      searchTimer = null;
       var opened = transport;
       if (ticket && opened && opened.removeMatchmaker) {
         try { await opened.removeMatchmaker(ticket); } catch (err) { /* already gone */ }
@@ -1261,30 +1275,47 @@
         leaving = false;
         state.banked = true;
         state.phase = 'queue';
-        state.message = 'Finding a server run…';
+        state.message = 'Looking for players… Your own room opens if nobody comes within ' + SEARCH_MS / 1000 + ' seconds.';
         emit();
         var opened = await openTransport();
         if (!await checkVersion()) return state;
+        var found = false;
+        opened.onMatched(function (match) {
+          var id = match && (match.matchId || match.match_id);
+          if (!id || leaving) return;
+          found = true;
+          ticket = '';
+          cancel(searchTimer);
+          join(id).catch(failed);
+        });
         var queued = await opened.addMatchmaker({
-          query: '*',
-          minCount: 1,
+          query: '+properties.game:' + GAME_ID + ' +properties.sim:' + state.fingerprint,
+          minCount: 2, // the server refuses less
           maxCount: SEATS, // one account per seat at most; the 6-seat build used 6
           stringProperties: { game: GAME_ID, v: '1', sim: state.fingerprint },
         });
+        if (found) return state;
         ticket = queued && queued.ticket || '';
-        opened.onMatched(function (found) {
-          if (!found || leaving) return;
-          var id = found.matchId || found.match_id;
-          if (!id) return;
-          ticket = '';
-          join(id).catch(function (err) {
-            state.phase = 'dark';
-            state.banked = false;
-            state.message = err && err.message ? err.message : 'Join failed';
-            emit();
-          });
-        });
+        if (!leaving) searchTimer = later(alone, SEARCH_MS);
         return state;
+
+        // Nobody came. A match can still be made until the hub has taken the search back.
+        async function alone() {
+          var id = ticket;
+          ticket = '';
+          try { if (id) await opened.removeMatchmaker(id); } catch (err) { /* already gone */ }
+          try { await rpc('coop.queue_cancel', {}); } catch (err) { /* not queued */ }
+          if (found || leaving) return;
+          state.message = 'Nobody else is looking right now. Opening your own room…';
+          emit();
+          try { await openRoom(); } catch (err) { if (!found && !leaving) failed(err); }
+        }
+        function failed(err) {
+          state.phase = 'dark';
+          state.banked = false;
+          state.message = err && err.message ? err.message : 'Join failed';
+          emit();
+        }
       },
       createRoom: async function () {
         leaving = false;
@@ -1293,14 +1324,7 @@
         state.message = 'Creating a server room…';
         emit();
         await openTransport();
-        if (!await checkVersion()) return state;
-        var created = await rpc('coop.room_create', { v: PROTOCOL, sim: state.fingerprint });
-        state.code = created.code || '';
-        state.rewards = 0;
-        state.hostTakeover = 0;
-        await join(created.matchId);
-        state.message = 'Room ' + state.code + ' — TICKETS PAID BY SERVER, SEE BALANCE';
-        emit();
+        if (await checkVersion()) await openRoom();
         return state;
       },
       joinCode: async function (code) {
@@ -1395,6 +1419,7 @@
 
   var NetHub = {
     PROTOCOL: PROTOCOL,
+    SEARCH_MS: SEARCH_MS,
     GAME_ID: GAME_ID,
     FINGERPRINT: FINGERPRINT,
     OP: OP,

@@ -462,8 +462,10 @@ function restartHarness(rpcImpl, opts) {
     await ctl.quickQueue();
     assert.strictEqual(asks.length, 1);
     assert.strictEqual(asks[0].maxCount, 4);
-    assert.strictEqual(asks[0].minCount, 1);
-    console.log('quick play matchmakes up to four accounts');
+    assert.strictEqual(asks[0].minCount, 2, 'the server refuses a search for fewer than two');
+    assert.strictEqual(asks[0].query, '+properties.game:sproto-coop-battle +properties.sim:' + NetHub.FINGERPRINT);
+    ctl.leave();
+    console.log('quick play matchmakes two to four accounts of the same game and version');
     assert.strictEqual(ctl.state.inputBatch, false, 'no features: no batching');
     assert.strictEqual(ctl.state.snapshotDelta, false, 'no features: full snapshots only');
     const offered = NetHub.create({
@@ -475,9 +477,90 @@ function restartHarness(rpcImpl, opts) {
       keepSocket: true,
     });
     await offered.quickQueue();
+    offered.leave();
     assert.strictEqual(offered.state.inputBatch, true);
     assert.strictEqual(offered.state.snapshotDelta, true);
     console.log('coop.version features turn on input batches and snapshot deltas');
+  }
+
+  {
+    // Nobody else searches: the player gets a room of their own instead of waiting for ever.
+    const quick = (answers = {}) => {
+      const calls = [], timers = [];
+      let matched;
+      const ctl = NetHub.create({
+        accountId: 'acc_a',
+        setTimeout: (fn, ms) => { const timer = { fn, ms, off: false }; timers.push(timer); return timer; },
+        clearTimeout: timer => { timer.off = true; },
+        transport: {
+          rpc: async id => {
+            calls.push(id);
+            if (answers[id]) return answers[id]();
+            if (id === 'coop.version') return { enabled: true, protocol: NetHub.PROTOCOL, fingerprint: NetHub.FINGERPRINT };
+            if (id === 'coop.room_create') return { code: 'ABCDEFGHJKLM', matchId: 'own' };
+            return {};
+          },
+          addMatchmaker: async () => { calls.push('search'); return { ticket: 't1' }; },
+          removeMatchmaker: async id => { calls.push('stop ' + id); if (answers.stop) await answers.stop(); },
+          onMatched: fn => { matched = fn; },
+          joinMatch: async id => { calls.push('join ' + id); return { send() {}, leave: async () => {} }; },
+          disconnect: () => {},
+        },
+        keepSocket: true,
+      });
+      const settle = async () => { for (let i = 0; i < 20; i++) await null; };
+      return { ctl, calls, found: id => matched({ matchId: id }), settle,
+        search: timers, wait: async () => { const t = timers.find(one => one.ms === NetHub.SEARCH_MS); if (t && !t.off) t.fn(); await settle(); } };
+    };
+
+    const alone = quick();
+    await alone.ctl.quickQueue();
+    assert.match(alone.ctl.state.message, /own room opens/);
+    await alone.wait();
+    assert.deepStrictEqual(alone.calls, ['coop.version', 'search', 'stop t1', 'coop.queue_cancel', 'coop.room_create', 'join own']);
+    assert.strictEqual(alone.ctl.state.phase, 'lobby');
+    assert.strictEqual(alone.ctl.state.code, 'ABCDEFGHJKLM');
+    assert.match(alone.ctl.state.message, /ABCDEFGHJKLM/);
+
+    const pair = quick();
+    await pair.ctl.quickQueue();
+    pair.found('both');
+    await pair.settle();
+    await pair.wait();
+    assert.deepStrictEqual(pair.calls, ['coop.version', 'search', 'join both'], 'a match ends the wait');
+
+    // The match is made while the search is being taken back.
+    const late = quick({ stop: () => { late.found('both'); } });
+    await late.ctl.quickQueue();
+    await late.wait();
+    assert.ok(!late.calls.includes('coop.room_create'), String(late.calls));
+    assert.strictEqual(late.ctl.state.matchId, 'both');
+
+    // Or while the room is being opened: the hub refuses the room, and the match counts.
+    const later = quick({ 'coop.room_create': () => { later.found('both'); throw new Error('already_in_match'); } });
+    await later.ctl.quickQueue();
+    await later.wait();
+    assert.strictEqual(later.ctl.state.matchId, 'both');
+    assert.strictEqual(later.ctl.state.phase, 'lobby');
+
+    const gone = quick();
+    await gone.ctl.quickQueue();
+    await gone.ctl.leave();
+    await gone.wait();
+    assert.ok(!gone.calls.includes('coop.room_create'), 'who has left gets no room');
+
+    const leaves = quick({ stop: () => { leaves.ctl.leave(); } });
+    await leaves.ctl.quickQueue();
+    await leaves.wait();
+    assert.ok(!leaves.calls.includes('coop.room_create'), 'nor who leaves meanwhile');
+
+    const refused = quick({ 'coop.room_create': () => { throw new Error('maintenance'); } });
+    await refused.ctl.quickQueue();
+    await refused.wait();
+    assert.strictEqual(refused.ctl.state.phase, 'dark');
+    assert.strictEqual(refused.ctl.state.banked, false);
+    assert.strictEqual(refused.ctl.state.message, 'maintenance');
+    console.log('a search that finds nobody opens an own room');
   }
 })().catch(err => {
   console.error(err);
