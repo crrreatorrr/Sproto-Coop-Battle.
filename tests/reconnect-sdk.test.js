@@ -104,7 +104,7 @@ function world(opts) {
     // The socket drops and comes back: RECONNECTING with the 15 s countdown, then playing again.
     const w = world();
     await w.start();
-    assert.deepStrictEqual(w.captured && w.captured.reconnect, { giveUpAfterMs: NetHub.RECONNECT_MS }, 'net-hub caps the SDK reconnect at the seat hold');
+    assert.deepStrictEqual(w.captured && w.captured.reconnect, { giveUpAfterMs: NetHub.RECONNECT_MS, maxDelayMs: 1000 }, 'net-hub tries at least once a second for as long as the seat is held');
     w.clock = 1000;
     w.socket().drop();
     await w.flush();

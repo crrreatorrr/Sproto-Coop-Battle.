@@ -35,7 +35,8 @@
   var PUMP_GAP_MS = 500; // a longer gap between pumps means this tab was asleep
   var RECONNECT_MS = 15000;
   // The SDK stops reconnecting once the server's seat hold is over (SDK 0.12 giveUpAfterMs).
-  var REALTIME_OPTIONS = { reconnect: { giveUpAfterMs: RECONNECT_MS } };
+  // Its pauses between tries grow up to 15 s by default, which could sleep through the rest of the hold.
+  var REALTIME_OPTIONS = { reconnect: { giveUpAfterMs: RECONNECT_MS, maxDelayMs: 1000 } };
   // After a server restart, coop.resume is retried with backoff for this long. A
   // maintenance answer with retryAt can stretch the window, up to RESUME_MAINT_MAX_MS.
   var RESUME_WINDOW_MS = 180000;
