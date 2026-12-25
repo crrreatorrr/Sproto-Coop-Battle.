@@ -5,9 +5,9 @@
   "assetMegabytesDecimal": 429.055561,
   "assetMebibytes": 409.179,
   "publicFileCount": 2479,
-  "publicBytes": 488633717,
+  "publicBytes": 488634167,
   "assetTreeSha256": "b699553c8000e6b1377be6e176aa92d868c10ad8af69f8df190e4307a318e74b",
-  "publicTreeSha256": "7c8a6e2be0c13a74eba1c1a834cb0d8bed1d75b3e9dd76e1190fd1421ea4dc6d",
+  "publicTreeSha256": "4c2221ec4f4086e655fb5ed0f0eee7a97050889512b9b4dd46413dc11d2b91e1",
   "preloadCount": 2,
   "preloadBytes": 89488,
   "preloadGzipBytes": 89549,
@@ -65,7 +65,7 @@
       "decodedBytes": 58261504
     }
   },
-  "basePublicBytes": 10326050,
+  "basePublicBytes": 10326500,
   "optionalMediaCount": 2325,
   "optionalMediaBytes": 478307667,
   "optionalMediaTreeSha256": "2398df39d0b7da2886e91dead170a4681db8a62d8f61376a1ccd749073da2039",

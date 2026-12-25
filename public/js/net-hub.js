@@ -689,6 +689,7 @@
       state.rewards = 0;
       state.message = state.resume === 'server'
         ? 'Server restart. Rejoining from the server checkpoint.'
+        : state.endReason === 'room_expired' ? 'The room closed: not everybody was ready in time.'
         : 'Match ended (' + (state.endReason || 'done') + '). TICKETS PAID BY SERVER, SEE BALANCE.';
       return;
     }
@@ -1115,7 +1116,10 @@
         if (opened.disconnect && !opts.keepSocket) { try { opened.disconnect(); } catch (err) { /* already closed */ } }
         return null;
       }
-      if (state.matchId !== matchId) saidReady = readyDue = false;
+      if (state.matchId !== matchId) {
+        // READY pressed during the search counts in the room it finds, as soon as there is a place. One for an earlier room does not.
+        saidReady = readyDue = saidReady && state.phase === 'queue';
+      }
       state.matchId = matchId;
       state.banked = true;
       if (state.phase !== 'playing') state.phase = 'lobby';
@@ -1198,6 +1202,7 @@
       if (state.yours.indexOf(dev) >= 0) send(OP.RELEASE, { t: 'release', device: dev });
     }
     function ready() {
+      if (state.phase === 'queue') saidReady = true; // there is no room yet: join() passes it on
       if (state.phase !== 'lobby') return;
       saidReady = true;
       send(OP.READY, { t: 'ready' });
@@ -1379,7 +1384,7 @@
         leave();
       },
       quickQueue: async function () {
-        leaving = false;
+        leaving = saidReady = readyDue = false;
         state.banked = true;
         state.phase = 'queue';
         state.message = 'Looking for players… Your own room opens if nobody comes within ' + SEARCH_MS / 1000 + ' seconds.';
@@ -1427,7 +1432,7 @@
         }
       },
       createRoom: async function () {
-        leaving = false;
+        leaving = saidReady = readyDue = false;
         state.banked = true;
         state.phase = 'queue';
         state.message = 'Creating a server room…';
@@ -1437,7 +1442,7 @@
         return state;
       },
       joinCode: async function (code) {
-        leaving = false;
+        leaving = saidReady = readyDue = false;
         var normalized = normalizeCode(code);
         if (!normalized) {
           state.message = 'Room codes are 12 characters';
