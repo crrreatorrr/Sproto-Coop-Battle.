@@ -2228,7 +2228,7 @@ function frameStep(now) {
   const cut = linkPanel(now);
   app.cutOff = !!cut;
   if (cut) drawLinkPanel(cut); else { if (!app.panel) saidPanel = ''; drawMenuButton(); }
-  if (app.role === 'banked' && app.authority && app.msgT < 30 && waiting(app.authority.view())) { app.msg = app.queued ? 'Finding a server run…' : 'Opening the server room…'; app.msgT = 30; }
+  if (app.role === 'banked' && app.authority && app.msgT < 30 && waiting(app.authority.view())) { app.msg = app.queued ? app.authority.view().message : 'Opening the server room…'; app.msgT = 30; }
   if (app.pauseMenu) drawPauseMenu();
   if (app.radio) drawRadioSettings();
   if (app.controls) drawControls();
