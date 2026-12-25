@@ -1286,6 +1286,8 @@
           found = true;
           ticket = '';
           cancel(searchTimer);
+          state.message = 'Players found. You are in one room now.';
+          emit();
           join(id).catch(failed);
         });
         var queued = await opened.addMatchmaker({

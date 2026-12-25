@@ -528,6 +528,7 @@ function restartHarness(rpcImpl, opts) {
     await pair.settle();
     await pair.wait();
     assert.deepStrictEqual(pair.calls, ['coop.version', 'search', 'join both'], 'a match ends the wait');
+    assert.match(pair.ctl.state.message, /Players found/, 'and the line no longer says that the search goes on');
 
     // The match is made while the search is being taken back.
     const late = quick({ stop: () => { late.found('both'); } });
