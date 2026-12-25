@@ -970,7 +970,7 @@ function startHub(item, dev) {
   job.catch(err => {
     // The player left this room, and may have opened another one since.
     if (app.role !== 'banked' || (app.authority && app.authority !== ctl)) return;
-    toast((err && err.message) || 'Hub match failed'); sfx('error');
+    toast(window.NetHub.reasonText(err, 'Could not start the server match. Try again.')); sfx('error');
     if (!app.authority || !app.authority.view().matchId) {
       app.role = 'local';
       app.screen = 'title';
@@ -1676,13 +1676,13 @@ function enterRoom({ kind, code, name }) {
   app.queued = false;
   const ctl = app.authority;
   return ctl.joinCode(code).then(() => { app.hubBack = null; return true; }, err => {
-    const why = (err && err.message) || 'Room not found', gone = /(room|match).(not.found|ended|expired|finished)/i.test((err && err.code) + ' ' + why); // a sign-in can end too
+    const why = window.NetHub.reasonText(err, 'Could not join that room.'), said = (err && err.code) + ' ' + (err && err.message), gone = /(room|match).(not.found|ended|expired|finished)/i.test(said); // a sign-in can end too
     const mine = app.authority === ctl && !ctl.view().matchId; // not when the player has left
     if (mine) { // close the socket the lookup opened, and leave the server role
       ctl.leave(); app.authority = null; app.role = 'local'; app.screen = 'title';
     }
     // A hub that is dark or of another version was let go before this (attach in net-hub.js).
-    if (!gone && (mine || (!app.authority && app.screen === 'title' && /dark|version/i.test(why)))) tryLater('hub', code, why);
+    if (!gone && (mine || (!app.authority && app.screen === 'title' && /dark|version/i.test(said)))) tryLater('hub', code, why);
     else toast(back && gone ? 'That room is closed now' : why);
     sfx('error');
     return false;
@@ -1691,7 +1691,7 @@ function enterRoom({ kind, code, name }) {
 // Not now, for a reason that can pass (no network, a full room): the code stays in the join dialog.
 function tryLater(kind, code, why = '') {
   showJoin(kind, code);
-  joinError.textContent = (/full/i.test(why) ? 'That room is full.' : /dark|version/i.test(why) ? why + '.' : 'Could not join just now.') + ' Your code is kept: try again in a moment.';
+  joinError.textContent = (/full/i.test(why) ? 'That room is full.' : /dark|version|closed just now|out of date/i.test(why) ? why.replace(/\.?$/, '.') : 'Could not join just now.') + ' Your code is kept: try again in a moment.';
   joinError.hidden = false;
 }
 

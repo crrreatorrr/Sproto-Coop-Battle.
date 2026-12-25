@@ -487,7 +487,8 @@ function restartHarness(rpcImpl, opts) {
     // Nobody else searches: the player gets a room of their own instead of waiting for ever.
     const quick = (answers = {}) => {
       const calls = [], timers = [];
-      let matched;
+      let matched, hear;
+      const sent = [];
       const ctl = NetHub.create({
         accountId: 'acc_a',
         setTimeout: (fn, ms) => { const timer = { fn, ms, off: false }; timers.push(timer); return timer; },
@@ -503,13 +504,15 @@ function restartHarness(rpcImpl, opts) {
           addMatchmaker: async () => { calls.push('search'); return { ticket: 't1' }; },
           removeMatchmaker: async id => { calls.push('stop ' + id); if (answers.stop) await answers.stop(); },
           onMatched: fn => { matched = fn; },
-          joinMatch: async id => { calls.push('join ' + id); return { send() {}, leave: async () => {} }; },
+          joinMatch: async id => { calls.push('join ' + id); return { send: op => { sent.push(op); }, onMessage: fn => { hear = fn; }, leave: async () => {} }; },
           disconnect: () => {},
         },
         keepSocket: true,
       });
       const settle = async () => { for (let i = 0; i < 20; i++) await null; };
       return { ctl, calls, found: id => matched({ matchId: id }), settle,
+        ready: () => sent.filter(op => op === OP.READY).length,
+        welcome: () => hear({ opCode: OP.WELCOME, json: () => ({ t: 'welcome', phase: 'lobby', generation: 1, yours: ['k1'], seats: [{ slot: 0, accountId: 'acc_a', device: 'k1', human: 1, ctrl: 'local' }] }) }),
         search: timers, wait: async () => { const t = timers.find(one => one.ms === NetHub.SEARCH_MS); if (t && !t.off) t.fn(); await settle(); } };
     };
 
@@ -529,6 +532,23 @@ function restartHarness(rpcImpl, opts) {
     await pair.wait();
     assert.deepStrictEqual(pair.calls, ['coop.version', 'search', 'join both'], 'a match ends the wait');
     assert.match(pair.ctl.state.message, /Players found/, 'and the line no longer says that the search goes on');
+
+    // READY pressed while the search goes on counts once there is a place, and not in a later room.
+    for (const pressed of [true, false]) {
+      const eager = quick();
+      await eager.ctl.quickQueue();
+      if (pressed) eager.ctl.ready();
+      eager.found('both');
+      await eager.settle();
+      assert.strictEqual(eager.ready(), 0, 'not before the server has given a place');
+      eager.welcome();
+      eager.welcome();
+      assert.strictEqual(eager.ready(), pressed ? 1 : 0);
+      await eager.ctl.createRoom();
+      eager.welcome();
+      assert.strictEqual(eager.ready(), pressed ? 1 : 0, 'the next room asks again');
+      eager.ctl.leave();
+    }
 
     // The match is made while the search is being taken back.
     const late = quick({ stop: () => { late.found('both'); } });
@@ -560,8 +580,28 @@ function restartHarness(rpcImpl, opts) {
     await refused.wait();
     assert.strictEqual(refused.ctl.state.phase, 'dark');
     assert.strictEqual(refused.ctl.state.banked, false);
-    assert.strictEqual(refused.ctl.state.message, 'maintenance');
+    assert.strictEqual(refused.ctl.state.message, 'The hub is restarting. Try again in a minute.');
     console.log('a search that finds nobody opens an own room');
+  }
+
+  {
+    // The player reads words of the game or a sentence of the hub, never a code or a line of a program.
+    const say = (code, message) => NetHub.reasonText(code ? Object.assign(new Error(message), { code }) : new Error(message), 'No match.');
+    const ending = 'Your last match is still ending. Try again in a few seconds.';
+    assert.strictEqual(say('already_in_match', 'Error: already_in_match at noteAdd (index.js:12898:19(76))'), ending);
+    assert.strictEqual(say('match_rejected:already_in_match', 'already_in_match'), ending);
+    assert.strictEqual(say('', 'already_in_match'), ending);
+    assert.strictEqual(say('room_not_found', 'Room not found'), 'Room not found');
+    assert.strictEqual(say('', 'Sim version does not match this client'), 'Sim version does not match this client');
+    const warn = console.warn, log = []; console.warn = (...line) => log.push(line.join(' '));
+    try {
+      assert.strictEqual(say('new_code', 'Error: new_code at someHook (index.js:1:2(3))'), 'No match.');
+      assert.strictEqual(say('', "TypeError: Cannot read properties of null (reading 'send')"), 'No match.');
+      assert.strictEqual(say('constructor', 'constructor'), 'No match.');
+      assert.strictEqual(NetHub.reasonText(null, 'No match.'), 'No match.');
+    } finally { console.warn = warn; }
+    assert.deepStrictEqual(log.slice(0, 1), ['[hub] match refused new_code'], 'the console has the reason');
+    console.log('a refusal has words for the player');
   }
 })().catch(err => {
   console.error(err);

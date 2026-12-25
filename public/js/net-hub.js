@@ -193,6 +193,32 @@
     if (!err) return '';
     return String(err.code || err.error || err.message || '');
   }
+  // What the player reads when the hub says no. A refusal at the socket arrives as
+  // "Error: already_in_match at noteAdd (index.js:…)", and that is for the console.
+  var UNREACHED = 'Could not reach the hub. Try again.';
+  var REFUSALS = {
+    // The server keeps the seats of a run for a moment after somebody has left it.
+    already_in_match: 'Your last match is still ending. Try again in a few seconds.',
+    already_queued: 'You are already looking for players in another tab or on another device.',
+    maintenance: 'The hub is restarting. Try again in a minute.',
+    capacity_dark: 'Server matches are closed just now.',
+    version_mismatch: 'This page is out of date. Reload it to play on the server.',
+    match_full: 'That room is full.',
+    match_ended: 'That room is closed now.',
+    match_not_found: 'That room is closed now.',
+    not_in_roster: 'That room is not open to you.',
+    rate_limited: 'That was too often. Wait a moment, then try again.',
+    room_failed: 'Could not open a room. Try again.',
+    timeout: UNREACHED, rt_timeout: UNREACHED, rt_connect_failed: UNREACHED, rt_disconnected: UNREACHED, rt_closed: UNREACHED,
+  };
+  function reasonText(err, fallback) {
+    var code = errorCode(err).replace(/^match_rejected:/, ''), said = String(err && err.message || '');
+    if (Object.prototype.hasOwnProperty.call(REFUSALS, code)) return REFUSALS[code];
+    // A sentence of the hub or of this file goes through. A bare code or a line of a program does not.
+    if (/^[A-Z][^\n]* /.test(said) && !/^\w*Error\b|\.js:\d| at \S+ \(/.test(said)) return said;
+    try { if (root.console) root.console.warn('[hub] match refused', code || said); } catch (e) { /* no console */ }
+    return fallback;
+  }
   // A refusal with its reason, as the hub SDK's own error where that is loaded.
   function coded(code) {
     var Kind = root.HubSDK && root.HubSDK.HubSdkError;
@@ -663,6 +689,7 @@
       state.rewards = 0;
       state.message = state.resume === 'server'
         ? 'Server restart. Rejoining from the server checkpoint.'
+        : state.endReason === 'room_expired' ? 'The room closed: not everybody was ready in time.'
         : 'Match ended (' + (state.endReason || 'done') + '). TICKETS PAID BY SERVER, SEE BALANCE.';
       return;
     }
@@ -1089,7 +1116,10 @@
         if (opened.disconnect && !opts.keepSocket) { try { opened.disconnect(); } catch (err) { /* already closed */ } }
         return null;
       }
-      if (state.matchId !== matchId) saidReady = readyDue = false;
+      if (state.matchId !== matchId) {
+        // READY pressed during the search counts in the room it finds, as soon as there is a place. One for an earlier room does not.
+        saidReady = readyDue = saidReady && state.phase === 'queue';
+      }
       state.matchId = matchId;
       state.banked = true;
       if (state.phase !== 'playing') state.phase = 'lobby';
@@ -1172,6 +1202,7 @@
       if (state.yours.indexOf(dev) >= 0) send(OP.RELEASE, { t: 'release', device: dev });
     }
     function ready() {
+      if (state.phase === 'queue') saidReady = true; // there is no room yet: join() passes it on
       if (state.phase !== 'lobby') return;
       saidReady = true;
       send(OP.READY, { t: 'ready' });
@@ -1353,7 +1384,7 @@
         leave();
       },
       quickQueue: async function () {
-        leaving = false;
+        leaving = saidReady = readyDue = false;
         state.banked = true;
         state.phase = 'queue';
         state.message = 'Looking for players… Your own room opens if nobody comes within ' + SEARCH_MS / 1000 + ' seconds.';
@@ -1396,12 +1427,12 @@
         function failed(err) {
           state.phase = 'dark';
           state.banked = false;
-          state.message = err && err.message ? err.message : 'Join failed';
+          state.message = reasonText(err, 'Could not find a match. Try again.');
           emit();
         }
       },
       createRoom: async function () {
-        leaving = false;
+        leaving = saidReady = readyDue = false;
         state.banked = true;
         state.phase = 'queue';
         state.message = 'Creating a server room…';
@@ -1411,7 +1442,7 @@
         return state;
       },
       joinCode: async function (code) {
-        leaving = false;
+        leaving = saidReady = readyDue = false;
         var normalized = normalizeCode(code);
         if (!normalized) {
           state.message = 'Room codes are 12 characters';
@@ -1515,6 +1546,7 @@
     RESUME_WINDOW_MS: RESUME_WINDOW_MS,
     resumeDelay: resumeDelay,
     retryAtMs: retryAtMs,
+    reasonText: reasonText,
     speaks: speaks,
     normalizeCode: normalizeCode,
     payoutCopy: payoutCopy,
